@@ -9,6 +9,14 @@ client/dist/
 client/dist-cvm/
 server/dist/
 .generated/
+# Exception: the generated privileged-contract descriptor IS checked in.
+# The standalone (Render) build resolves `@space/privileged` to it via
+# tsconfig paths, and no Muse runtime exists on Render to regenerate
+# it. The Muse build regenerates the same file from
+# server/src/privileged.ts, so the checked-in copy cannot drift in
+# content — only in staleness if the contracts change without a rebuild.
+!server/.generated/
+!server/.generated/privileged.contract.ts
 *.tsbuildinfo*
 
 # Secrets — never commit credentials of any kind. The Supabase `anon` key in

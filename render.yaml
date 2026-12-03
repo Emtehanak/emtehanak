@@ -42,7 +42,13 @@ services:
     autoDeployTrigger: commit
     envVars:
       - key: BUN_VERSION
-        value: 1.3.10
+        # 1.4.4, not the older 1.3.10: the client build's actionFields
+        # macro loads server/src/actions.ts, whose `@space/privileged`
+        # import resolves through tsconfig paths to the checked-in
+        # server/.generated/privileged.contract.ts — Bun only honours
+        # that resolution from 1.4.x on (verified: 1.3.10 fails the
+        # client build with a macro error, 1.4.4 builds cleanly).
+        value: 1.4.4
       - key: NODE_ENV
         value: production
       - key: DATA_DIR
