@@ -1,0 +1,54 @@
+# ============================================================================
+# Emtehanak — Render Blueprint (public launch on Render's free plan)
+# ============================================================================
+# GitHub (Emtehanak/emtehanak) is the permanent publishing source: Render
+# builds and deploys this service automatically on every push to main.
+# In the Render dashboard: New → Blueprint → connect the repo → Apply.
+# (Creating the service by hand works too: New → Web Service → the same
+# build/start commands below.)
+#
+# Why Render and not Netlify: *.netlify.app addresses are blocked in
+# Egypt, where the platform's students are. *.onrender.com works there,
+# and — unlike a static host — Render runs the platform's OWN server
+# (standalone/server.ts), so sign-in, exams, games and progress saving
+# all work from the same origin.
+#
+# FREE-PLAN LIMITS (honest, verified against Render's docs):
+#   • The service spins down after ~15 minutes without traffic; the
+#     first visit afterwards takes about a minute to wake it.
+#   • The filesystem is EPHEMERAL and free services cannot attach a
+#     persistent disk: the SQLite database and uploaded files under
+#     DATA_DIR are wiped on every deploy / restart / spin-down.
+#     Accounts and progress on the free copy are therefore NOT durable
+#     (Supabase keeps its mirror + Auth accounts, but the server's own
+#     database is the working store). For durable data: upgrade this
+#     service to a paid instance and attach a persistent disk mounted
+#     at the DATA_DIR path below — no code change needed.
+#   • AI features (assistant, explanations, …) need INFERENCE_API_KEY
+#     set in the dashboard (an OpenAI-compatible API key); without it
+#     those features answer "not configured" and everything else works.
+# ============================================================================
+
+services:
+  - type: web
+    name: emtehanak
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: bash standalone/render-build.sh
+    startCommand: bun standalone/dist/server.js
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: BUN_VERSION
+        value: 1.3.10
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /opt/render/project/src/standalone-data
+      # Optional — set in the dashboard to enable the AI features:
+      # - key: INFERENCE_API_KEY
+      #   sync: false
+      # - key: INFERENCE_BASE_URL   (default https://api.openai.com/v1)
+      # - key: INFERENCE_MODEL      (default gpt-4o-mini)

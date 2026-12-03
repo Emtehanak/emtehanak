@@ -1,0 +1,645 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 38px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 42px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+
+  --font-sans: "Tajawal", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Cairo", "Tajawal", "Segoe UI", system-ui, sans-serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-ink: var(--text);
+  --color-dim: var(--dim);
+  --color-line: var(--border);
+  --color-accent: var(--accent);
+  --color-accentsoft: var(--accent-soft);
+  --color-gold: var(--gold);
+  --color-goldsoft: var(--gold-soft);
+  --color-good: var(--good);
+  --color-goodsoft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-badsoft: var(--bad-soft);
+}
+
+:root {
+  color-scheme: light;
+  --bg: #f7f5ef;
+  --surface: #ffffff;
+  --surface-2: #efe9db;
+  --text: #17352d;
+  --dim: #5d7169;
+  --border: #e2dbc9;
+  --accent: #0e6b5c;
+  --accent-soft: #e2f1ec;
+  --gold: #b97e10;
+  --gold-soft: #f7ecd2;
+  --good: #178a50;
+  --good-soft: #e0f3e7;
+  --bad: #c93a3a;
+  --bad-soft: #fbe7e4;
+  --radius: 14px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1512;
+  --surface: #17251f;
+  --surface-2: #1f3129;
+  --text: #ecf3ee;
+  --dim: #9db3a8;
+  --border: #2a3f35;
+  --accent: #2fbfa3;
+  --accent-soft: #173a31;
+  --gold: #e0a83a;
+  --gold-soft: #3a2f14;
+  --good: #3fce8b;
+  --good-soft: #143527;
+  --bad: #ff7a6e;
+  --bad-soft: #3d1d1a;
+}
+
+html {
+  font-family: var(--font-sans);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Phone tap targets: at least 36px tall. */
+@layer base {
+  button, [role="button"], select, summary {
+    min-height: 2.25rem;
+  }
+}
+
+/* Screen transitions: a soft rise + fade, disabled for reduced motion. */
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.screen-in {
+  animation: screen-in 240ms ease-out both;
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.pop-in {
+  animation: pop-in 200ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-in, .pop-in { animation: none; }
+}
+
+/* ---- educational games: feedback motion ---- */
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+.anim-shake { animation: shake-x 320ms ease-in-out; }
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(6px) scale(0.85); }
+  18% { opacity: 1; transform: translateY(0) scale(1.08); }
+  30% { transform: translateY(-2px) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-16px) scale(1); }
+}
+.anim-float-up { animation: float-up 900ms ease-out both; }
+@keyframes combo-pop {
+  0% { transform: scale(0.6); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.anim-combo { animation: combo-pop 260ms ease-out; }
+@keyframes heart-lost {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.45) rotate(-10deg); }
+  100% { transform: scale(1); }
+}
+.anim-heart-lost { animation: heart-lost 380ms ease-out; }
+@keyframes drop-glow {
+  0% { box-shadow: 0 0 0 0 rgba(23, 138, 80, 0.0); }
+  35% { box-shadow: 0 0 0 6px rgba(23, 138, 80, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(23, 138, 80, 0); }
+}
+.anim-drop-glow { animation: drop-glow 450ms ease-out; }
+/* Memory / flashcard 3D flip. NOTE: .flip-inner is a <span> in the
+   markup, i.e. inline by default — without display:block its
+   width/height are ignored and it is not a transformable box, so the
+   absolutely-positioned faces collapse into a narrow strip and the
+   rotateY flip never happens (the flashcard bug: empty card, judge
+   buttons visible, nothing flips). display:block on both classes is
+   what makes the whole mechanism work. */
+.flip-scene { display: block; perspective: 700px; }
+.flip-inner {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.flip-inner.flipped { transform: rotateY(180deg); }
+.flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-face.back { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .anim-shake, .anim-float-up, .anim-combo, .anim-heart-lost, .anim-drop-glow { animation: none; }
+  .flip-inner { transition: none; }
+}
+
+/* ---- smart-assistant robot: floating chat bubble + mood motion ----
+   The robot's expression images swap by chat state (waving / thinking /
+   happy / laughing) and each mood carries a small looping motion so the
+   character feels alive without distracting from the conversation. */
+@keyframes bot-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+.anim-bot-float { animation: bot-float 3.2s ease-in-out infinite; }
+@keyframes bot-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-3.5deg); }
+  75% { transform: rotate(3.5deg); }
+}
+.anim-bot-wiggle { animation: bot-wiggle 0.55s ease-in-out infinite; transform-origin: 50% 92%; }
+@keyframes bot-bounce-soft {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-10px) scale(1.03); }
+  55% { transform: translateY(0) scale(1); }
+  75% { transform: translateY(-5px) scale(1.015); }
+}
+.anim-bot-bounce { animation: bot-bounce-soft 0.9s ease-out infinite; }
+@keyframes bot-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+.anim-bot-sway { animation: bot-sway 2.4s ease-in-out infinite; transform-origin: 50% 92%; }
+@keyframes bot-grow-in {
+  0% { opacity: 0; transform: scale(0.5) translateY(26px); }
+  60% { opacity: 1; transform: scale(1.06) translateY(-3px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.anim-bot-grow { animation: bot-grow-in 380ms cubic-bezier(0.3, 0.7, 0.4, 1) both; transform-origin: bottom center; }
+@keyframes chat-panel-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.anim-chat-panel { animation: chat-panel-in 240ms ease-out both; transform-origin: bottom center; }
+@keyframes bubble-ping {
+  0% { transform: scale(1); opacity: 0.5; }
+  80%, 100% { transform: scale(1.5); opacity: 0; }
+}
+.anim-bubble-ping { animation: bubble-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+/* ---- robot customization: signature motions (تخصيص الروبوت) ----
+   Extra idle movements the student unlocks for the assistant robot:
+   a happy dance, a star spin, a rocket float and a hero wave. Each
+   replaces the plain float while it is equipped. */
+@keyframes bot-dance {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  20% { transform: translateY(-9px) rotate(-5deg); }
+  40% { transform: translateY(0) rotate(4deg); }
+  60% { transform: translateY(-11px) rotate(5deg); }
+  80% { transform: translateY(0) rotate(-4deg); }
+}
+.anim-bot-dance { animation: bot-dance 1.15s ease-in-out infinite; transform-origin: 50% 92%; }
+@keyframes bot-spin-star {
+  0%, 52% { transform: translateY(0) rotate(0deg); }
+  62% { transform: translateY(-8px) rotate(0deg); }
+  88% { transform: translateY(-8px) rotate(360deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+.anim-bot-spin { animation: bot-spin-star 3.4s ease-in-out infinite; transform-origin: 50% 60%; }
+@keyframes bot-rocket {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-17px) rotate(1.5deg); }
+}
+.anim-bot-rocket { animation: bot-rocket 2.3s ease-in-out infinite; }
+@keyframes bot-hero-wave {
+  0%, 100% { transform: rotate(-4.5deg) translateY(0); }
+  50% { transform: rotate(4.5deg) translateY(-4px); }
+}
+.anim-bot-wave2 { animation: bot-hero-wave 0.95s ease-in-out infinite; transform-origin: 50% 88%; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-bot-float, .anim-bot-wiggle, .anim-bot-bounce, .anim-bot-sway, .anim-bubble-ping, .anim-bot-grow,
+  .anim-bot-dance, .anim-bot-spin, .anim-bot-rocket, .anim-bot-wave2 { animation: none; }
+  .anim-chat-panel { animation: none; }
+}
+
+/* ---- robot customization wave 2 (تخصيصات الروبوت — الموجة الثانية) ----
+   More signature motions, the articulated DANCES, and the particle
+   effects. A dance is NOT a whole-body transform and uses NO drawn
+   overlays: the robot portrait is stacked in clipped copies of
+   itself — torso, BOTH arms as two-segment limbs (upper arm on the
+   shoulder pivot, forearm + own hand nested on the elbow pivot) and
+   each leg on its hip — so the robot itself dances with its real
+   arms, hands, legs and torso. Layer geometry matches the waving
+   pose shared by the classic robot and every outfit artwork. */
+@keyframes bot-pulse-heart {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.045); }
+  24% { transform: scale(1); }
+  36% { transform: scale(1.035); }
+  52% { transform: scale(1); }
+}
+.anim-bot-pulse { animation: bot-pulse-heart 1.6s ease-in-out infinite; transform-origin: 50% 60%; }
+@keyframes bot-pendulum {
+  0%, 100% { transform: rotate(5deg); }
+  50% { transform: rotate(-5deg); }
+}
+.anim-bot-pendulum { animation: bot-pendulum 2.6s ease-in-out infinite; transform-origin: 50% 4%; }
+@keyframes bot-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(1.5%) scale(1.03, 0.96); }
+  42% { transform: translateY(-7%) scale(0.98, 1.03); }
+  62% { transform: translateY(0) scale(1, 1); }
+  76% { transform: translateY(-3.5%) scale(1, 1.01); }
+  90% { transform: translateY(0) scale(1, 1); }
+}
+.anim-bot-hop { animation: bot-hop 1.05s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bot-meditate {
+  0%, 100% { transform: translateY(-2.5%) scale(1); }
+  50% { transform: translateY(-5%) scale(1.012); }
+}
+.anim-bot-meditate { animation: bot-meditate 4.2s ease-in-out infinite; transform-origin: 50% 60%; }
+@keyframes bot-rainbow-hue {
+  from { filter: hue-rotate(0deg) saturate(1.3); }
+  to { filter: hue-rotate(360deg) saturate(1.3); }
+}
+.anim-bot-rainbow { animation: bot-rainbow-hue 5s linear infinite; }
+
+/* Dance stage: the ARTICULATED RIG. The robot dances with its OWN
+   body — there are no drawn hands or stickers anywhere. The portrait
+   is stacked in clipped copies of itself, one per body part, and
+   every part moves on its real joint:
+     • base — head + torso (cut around BOTH arms),
+     • arm R (viewer-left, the raised arm): upper arm rotating on the
+       SHOULDER (33%, 27%) with the forearm + the robot's own hand
+       nested inside it, rotating on the ELBOW (22%, 30%),
+     • arm L (viewer-right, the hanging arm): upper arm on the
+       SHOULDER (79%, 27%), forearm + own hand on the ELBOW (85%, 41%),
+     • each leg rotating on its hip (38% / 71%, 56%).
+   Because the moving parts are pieces of the portrait itself, the
+   dancing hands are the robot's real hands, still attached to its
+   real arms. Clip polygons and pivots were measured on the artwork
+   (alpha scans of robot-wave.webp; every outfit shares the same
+   waving pose, so one rig fits them all). */
+.dance-stage { position: relative; display: inline-block; aspect-ratio: 640 / 1357; }
+.dance-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.dance-layer--base { position: relative; transform-origin: 50% 56%; }
+.dance-layer--leg-r { transform-origin: 38% 56%; z-index: 1; }
+.dance-layer--leg-l { transform-origin: 71% 56%; z-index: 1; }
+.dance-arm, .dance-fore { position: absolute; inset: 0; pointer-events: none; }
+.dance-arm--r { transform-origin: 33% 27%; z-index: 3; }
+.dance-arm--l { transform-origin: 79% 27%; z-index: 2; }
+.dance-fore--r { transform-origin: 22% 30%; }
+.dance-fore--l { transform-origin: 85% 41%; }
+
+/* Joint motion templates. Each dance only sets the CSS variables
+   (--j0 rest angle, --j1 main pose, --j2 variant pose, --jx/--jy
+   travel) and the duration, so all four dances share one small
+   set of keyframes while every joint still travels its own arc. */
+@keyframes jt-cycle {
+  0%, 100% { transform: rotate(var(--j0, 0deg)) translate(0, 0); }
+  30% { transform: rotate(var(--j1, 0deg)) translate(var(--jx, 0%), var(--jy, 0%)); }
+  55% { transform: rotate(var(--j2, var(--j1, 0deg))) translate(var(--jx, 0%), var(--jy, 0%)); }
+  80% { transform: rotate(var(--j1, 0deg)) translate(var(--jx, 0%), var(--jy, 0%)); }
+}
+@keyframes jt-beat {
+  0%, 100% { transform: rotate(var(--j1, 0deg)) translate(var(--jx1, 0%), var(--jy1, 0%)); }
+  50% { transform: rotate(var(--j2, 0deg)) translate(var(--jx2, 0%), var(--jy2, 0%)); }
+}
+@keyframes jt-fore {
+  0%, 100% { transform: rotate(var(--j0, 0deg)); }
+  50% { transform: rotate(var(--j1, 10deg)); }
+}
+@keyframes jt-leg-a {
+  0%, 100% { transform: rotate(0deg) translate(0, 0); }
+  25% { transform: rotate(var(--j1, 0deg)) translate(var(--jx, 0%), var(--jy, 0%)); }
+  50% { transform: rotate(0deg) translate(0, 0); }
+}
+@keyframes jt-leg-b {
+  0%, 50%, 100% { transform: rotate(0deg) translate(0, 0); }
+  75% { transform: rotate(var(--j1, 0deg)) translate(var(--jx, 0%), var(--jy, 0%)); }
+}
+@keyframes jt-body {
+  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate(var(--bx, 0%), var(--by, 0%)) rotate(var(--br, 0deg)) scale(var(--bs, 1)); }
+}
+@keyframes jt-sway {
+  0%, 100% { transform: translate(var(--bx1, 0%), 0) rotate(var(--j1, 0deg)); }
+  50% { transform: translate(var(--bx2, 0%), var(--by, 0%)) rotate(var(--j2, 0deg)); }
+}
+
+/* -- groove (رقصة الإيقاع): both arms swing on the beat in opposite
+   phases, forearms bending, feet stepping in turn, body bouncing -- */
+.dance-groove .dance-arm--r { --j1: -16deg; --j2: 18deg; animation: jt-beat 1.16s ease-in-out infinite; }
+.dance-groove .dance-arm--l { --j1: 16deg; --j2: -18deg; animation: jt-beat 1.16s ease-in-out -0.58s infinite; }
+.dance-groove .dance-fore--r { --j0: 0deg; --j1: -14deg; animation: jt-fore 1.16s ease-in-out infinite; }
+.dance-groove .dance-fore--l { --j0: 0deg; --j1: 12deg; animation: jt-fore 1.16s ease-in-out -0.58s infinite; }
+.dance-groove .dance-layer--leg-r { --j1: -5.5deg; --jy: -2.4%; animation: jt-leg-a 1.16s ease-in-out infinite; }
+.dance-groove .dance-layer--leg-l { --j1: 5.5deg; --jy: -2.4%; animation: jt-leg-b 1.16s ease-in-out infinite; }
+.dance-groove .dance-layer--base { --by: -2.2%; animation: jt-body 0.58s ease-in-out infinite; }
+
+/* -- moonwalk (مشية القمر): feet glide back in turn, arms swing like
+   walking in opposite phase, body leans and drifts back -- */
+.dance-moonwalk .dance-arm--r { --j1: 8deg; --j2: -12deg; animation: jt-beat 1.5s ease-in-out infinite; }
+.dance-moonwalk .dance-arm--l { --j1: -12deg; --j2: 10deg; animation: jt-beat 1.5s ease-in-out -0.75s infinite; }
+.dance-moonwalk .dance-fore--r { --j0: 0deg; --j1: -8deg; animation: jt-fore 1.5s ease-in-out infinite; }
+.dance-moonwalk .dance-fore--l { --j0: 0deg; --j1: 8deg; animation: jt-fore 1.5s ease-in-out -0.75s infinite; }
+.dance-moonwalk .dance-layer--leg-r { --j0: 0deg; --j1: -3deg; --j2: 0deg; --jx: -6.5%; animation: jt-cycle 1.5s ease-in-out infinite; }
+.dance-moonwalk .dance-layer--leg-l { --j0: 0deg; --j1: -3deg; --j2: 0deg; --jx: -6.5%; animation: jt-cycle 1.5s ease-in-out -0.75s infinite; }
+.dance-moonwalk .dance-layer--base { --bx: -2.4%; --br: -2deg; animation: jt-body 1.5s ease-in-out infinite; }
+
+/* -- twist (رقصة الالتواء): both hands sweep to the same side
+   together, feet pivot heel-toe against the body's twist -- */
+.dance-twist .dance-arm--r { --j1: -18deg; --j2: 18deg; animation: jt-beat 0.72s ease-in-out infinite; }
+.dance-twist .dance-arm--l { --j1: 20deg; --j2: -20deg; animation: jt-beat 0.72s ease-in-out infinite; }
+.dance-twist .dance-fore--r { --j0: 0deg; --j1: -10deg; animation: jt-fore 0.72s ease-in-out infinite; }
+.dance-twist .dance-fore--l { --j0: 0deg; --j1: 10deg; animation: jt-fore 0.72s ease-in-out infinite; }
+.dance-twist .dance-layer--leg-r { --j1: -6.5deg; animation: jt-leg-a 0.72s ease-in-out infinite; }
+.dance-twist .dance-layer--leg-l { --j1: 6.5deg; animation: jt-leg-b 0.72s ease-in-out infinite; }
+.dance-twist .dance-layer--base { --j1: -3.4deg; --j2: 3.4deg; animation: jt-sway 0.72s ease-in-out infinite; }
+
+/* -- breakdance (بريك دانس): big alternating arm pumps with bent
+   elbows, feet split and hop, body bouncing twice per cycle -- */
+.dance-breakdance .dance-arm--r { --j1: -16deg; --j2: 22deg; animation: jt-beat 0.95s ease-in-out infinite; }
+.dance-breakdance .dance-arm--l { --j1: 28deg; --j2: -24deg; animation: jt-beat 0.95s ease-in-out -0.475s infinite; }
+.dance-breakdance .dance-fore--r { --j0: 0deg; --j1: -20deg; animation: jt-fore 0.95s ease-in-out infinite; }
+.dance-breakdance .dance-fore--l { --j0: 0deg; --j1: 20deg; animation: jt-fore 0.95s ease-in-out -0.475s infinite; }
+.dance-breakdance .dance-layer--leg-r { --j1: -9deg; --jy: -3.8%; animation: jt-leg-a 0.95s ease-in-out infinite; }
+.dance-breakdance .dance-layer--leg-l { --j1: 9deg; --jy: -3.8%; animation: jt-leg-b 0.95s ease-in-out infinite; }
+.dance-breakdance .dance-layer--base { --by: -5.5%; animation: jt-body 0.475s ease-in-out infinite; }
+
+/* ---- robot customization wave 3 (تخصيصات الروبوت — الموجة الثالثة) ----
+   Whole-body motions with personalities of their own (dizzy, sneaking,
+   a full flip, a pulsing galaxy glow). */
+@keyframes bot-dizzy {
+  0%, 100% { transform: rotate(0deg) translateX(0); }
+  20% { transform: rotate(6deg) translateX(2.5%); }
+  40% { transform: rotate(-5deg) translateX(-2%); }
+  60% { transform: rotate(7deg) translateX(2%); }
+  80% { transform: rotate(-6deg) translateX(-2.5%); }
+}
+.anim-bot-dizzy { animation: bot-dizzy 2.8s ease-in-out infinite; transform-origin: 50% 96%; }
+@keyframes bot-sneak {
+  0%, 100% { transform: translateX(-3.5%) translateY(1.2%) scaleY(0.965); }
+  25% { transform: translateX(-1%) translateY(0.4%) scaleY(0.985); }
+  50% { transform: translateX(3.5%) translateY(1.2%) scaleY(0.965); }
+  75% { transform: translateX(1%) translateY(0.4%) scaleY(0.985); }
+}
+.anim-bot-sneak { animation: bot-sneak 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bot-flip {
+  0%, 55%, 100% { transform: translateY(0) rotateY(0deg); }
+  68% { transform: translateY(-7%) rotateY(150deg); }
+  82% { transform: translateY(-3%) rotateY(300deg); }
+  92% { transform: translateY(0) rotateY(360deg); }
+}
+.anim-bot-flip { animation: bot-flip 2.6s ease-in-out infinite; transform-origin: 50% 60%; }
+@keyframes bot-galaxy {
+  0% { filter: hue-rotate(0deg) saturate(1.5) brightness(1.05); }
+  50% { filter: hue-rotate(180deg) saturate(1.9) brightness(1.22); }
+  100% { filter: hue-rotate(360deg) saturate(1.5) brightness(1.05); }
+}
+.anim-bot-galaxy { animation: bot-galaxy 6s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bot-dizzy, .anim-bot-sneak, .anim-bot-flip, .anim-bot-galaxy,
+  .dance-arm, .dance-fore, .dance-layer--base, .dance-layer--leg-r, .dance-layer--leg-l { animation: none; }
+}
+
+/* -- surrounding effects (التأثيرات حول الروبوت): particles that rise,
+   drift or fall around the portrait; positions/delays are inline. -- */
+.fx-layer { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.fx-p { position: absolute; line-height: 0; }
+@keyframes fx-rise {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  15% { opacity: 1; }
+  80% { opacity: 0.9; }
+  100% { transform: translateY(-46px) scale(1.05); opacity: 0; }
+}
+.anim-fx-rise { animation: fx-rise 2.8s ease-in-out infinite; }
+@keyframes fx-fall {
+  0% { transform: translateY(-8px) translateX(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 0.95; }
+  100% { transform: translateY(52px) translateX(7px) rotate(160deg); opacity: 0; }
+}
+.anim-fx-fall { animation: fx-fall 3.6s linear infinite; }
+@keyframes fx-twinkle {
+  0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.25; }
+  50% { transform: scale(1.1) rotate(35deg); opacity: 1; }
+}
+.anim-fx-twinkle { animation: fx-twinkle 1.9s ease-in-out infinite; }
+@keyframes fx-aura-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.55; }
+  50% { transform: translate(-50%, -50%) scale(1.07); opacity: 0.85; }
+}
+.anim-fx-aura { animation: fx-aura-pulse 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-bot-pulse, .anim-bot-pendulum, .anim-bot-hop, .anim-bot-meditate, .anim-bot-rainbow,
+  .anim-fx-rise, .anim-fx-fall, .anim-fx-twinkle, .anim-fx-aura { animation: none; }
+}
+
+/* ---- virtual chemistry lab (معمل الكيمياء الافتراضي) ----
+   Gas bubbles rising through the beaker liquid during and after a
+   fizzing reaction, and gentle steam wisps when a reaction warms the
+   mixture. Bubbles are positioned per-instance with inline styles. */
+@keyframes chem-bubble {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  12% { opacity: 0.9; }
+  88% { opacity: 0.75; }
+  100% { transform: translateY(-118px) scale(1.05); opacity: 0; }
+}
+.anim-chem-bubble { animation: chem-bubble 1.6s ease-in infinite; }
+@keyframes chem-steam {
+  0% { transform: translateY(0) scaleX(1); opacity: 0; }
+  30% { opacity: 0.55; }
+  100% { transform: translateY(-30px) scaleX(1.5); opacity: 0; }
+}
+.anim-chem-steam { animation: chem-steam 2.2s ease-out infinite; }
+@keyframes chem-foam {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.35); }
+}
+.anim-chem-foam { animation: chem-foam 0.9s ease-in-out infinite; transform-origin: bottom; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-chem-bubble, .anim-chem-steam, .anim-chem-foam { animation: none; }
+}
+
+/* ---- progress report printing (تقرير التقدم) ----
+   While the report screen's "Save as PDF" flow runs, the body carries
+   .report-printing: everything except the report sheet is hidden and
+   the sheet is laid out as the page itself, so the browser's print
+   dialog saves/prints the report alone. Without the class, printing
+   the app behaves exactly as before. */
+.report-sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print {
+  @page { margin: 10mm; }
+  body.report-printing * { visibility: hidden; }
+  body.report-printing #progress-report-sheet,
+  body.report-printing #progress-report-sheet * { visibility: visible; }
+  body.report-printing #progress-report-sheet {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    border: none !important;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* ---- interactive map pins (Explore → Egypt map) ----
+   Numbered markers rendered by the Meta maps control; the number
+   matches the place list under the map. */
+.pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.pin--on {
+  background: var(--gold);
+  transform: scale(1.2);
+}
+
+/* ---- volcano & earthquake simulation (محاكاة البراكين والزلازل) ----
+   Ground shaking at three intensities for the quake station and the
+   volcano's rumble, a pulsing glow for lava and the magma chamber,
+   ash drifting up from the crater, and seismic rings spreading from
+   the epicentre. Amplitudes stay small so text remains readable. */
+@keyframes quake-jitter-weak {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(1.5px, -1px); }
+  50% { transform: translate(-1.5px, 1px); }
+  75% { transform: translate(1px, 0.5px); }
+}
+.anim-quake-weak { animation: quake-jitter-weak 0.28s linear infinite; }
+@keyframes quake-jitter-med {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-4px, 1.5px) rotate(-0.4deg); }
+  40% { transform: translate(4px, -1.5px) rotate(0.4deg); }
+  60% { transform: translate(-3px, -1px) rotate(-0.3deg); }
+  80% { transform: translate(3px, 1px) rotate(0.3deg); }
+}
+.anim-quake-med { animation: quake-jitter-med 0.22s linear infinite; }
+@keyframes quake-jitter-strong {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-7px, 3px) rotate(-0.8deg); }
+  30% { transform: translate(7px, -3px) rotate(0.8deg); }
+  45% { transform: translate(-6px, -2px) rotate(-0.6deg); }
+  60% { transform: translate(6px, 2px) rotate(0.6deg); }
+  75% { transform: translate(-4px, 3px) rotate(-0.4deg); }
+  90% { transform: translate(4px, -2px) rotate(0.4deg); }
+}
+.anim-quake-strong { animation: quake-jitter-strong 0.18s linear infinite; }
+@keyframes lava-pulse {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+.anim-lava-pulse { animation: lava-pulse 0.9s ease-in-out infinite; }
+@keyframes ash-rise {
+  0% { transform: translateY(4px); opacity: 0.35; }
+  50% { opacity: 0.8; }
+  100% { transform: translateY(-7px); opacity: 0.4; }
+}
+.anim-ash-rise { animation: ash-rise 1.8s ease-in-out infinite; }
+@keyframes seismic-ring {
+  0% { transform: scale(0.25); opacity: 0.85; }
+  100% { transform: scale(3.4); opacity: 0; }
+}
+.anim-seismic { animation: seismic-ring 1.5s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-quake-weak, .anim-quake-med, .anim-quake-strong,
+  .anim-lava-pulse, .anim-ash-rise, .anim-seismic { animation: none; }
+}
+
+/* ---- water cycle simulation (محاكاة دورة الماء) ----
+   The sun slowly breathes, vapour wisps curl upward off the sea,
+   the cloud sways as it drifts, the sea surface rocks gently and
+   the river's dashes flow toward the sea during collection. */
+@keyframes wc-sun-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+.anim-wc-sun { animation: wc-sun-breathe 3.6s ease-in-out infinite; }
+@keyframes wc-rise-curl {
+  0% { transform: translateY(3px); opacity: 0.35; }
+  50% { opacity: 0.95; }
+  100% { transform: translateY(-5px); opacity: 0.4; }
+}
+.anim-wc-rise { animation: wc-rise-curl 1.7s ease-in-out infinite; }
+@keyframes wc-drift-sway {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -2.5px; }
+}
+.anim-wc-drift { animation: wc-drift-sway 3s ease-in-out infinite; }
+@keyframes wc-wave-rock {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(2.5px); }
+}
+.anim-wc-wave { animation: wc-wave-rock 2.8s ease-in-out infinite; }
+@keyframes wc-flow-dash {
+  to { stroke-dashoffset: -26; }
+}
+.anim-wc-flow { animation: wc-flow-dash 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-wc-sun, .anim-wc-rise, .anim-wc-drift, .anim-wc-wave, .anim-wc-flow { animation: none; }
+}
+
+/* ---- sound & waves lab (مختبر الصوت والموجات) ----
+   A ring that keeps expanding out of the speaker badge while a
+   tone is playing, so the sound you hear has a visible pulse. */
+@keyframes sound-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.anim-sound-ring { animation: sound-ring 1.1s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-sound-ring { animation: none; }
+}

@@ -1,0 +1,279 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796060156932,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796060156932,
+      "tag": "0002_attempts_and_settings_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796065781313,
+      "tag": "0003_accounts_and_auth_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796066954875,
+      "tag": "0004_game_results_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796073217711,
+      "tag": "0005_stable_account_id_and_login_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796078109113,
+      "tag": "0006_add_supabase_id_to_users",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796088902724,
+      "tag": "0007_usage_minutes_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796089948300,
+      "tag": "0008_promote_owner_account_to_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796090506038,
+      "tag": "0009_add_account_ban_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796091104972,
+      "tag": "0010_add_avatar_fields_to_users",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796124282158,
+      "tag": "0011_avatar_frames_duels_and_certificates",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796127511244,
+      "tag": "0012_remove_avatar_frames",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796128154973,
+      "tag": "0013_add_topic_to_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796134098954,
+      "tag": "0014_board_game_matches_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796135690817,
+      "tag": "0015_add_ref_to_game_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796136968460,
+      "tag": "0016_add_visibility_to_board_matches_and_new_board_games",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796139804552,
+      "tag": "0017_flashcards_store_placement_and_profile_style",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796191269879,
+      "tag": "0018_community_questions_and_answers",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796192685037,
+      "tag": "0019_admin_level_and_rank_overrides",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796193678431,
+      "tag": "0020_owner_points_reset_to_two_and_automatic_rank",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796209646156,
+      "tag": "0021_quests_rewards_friends_teams_tournaments",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796212155633,
+      "tag": "0022_notifications_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796213845197,
+      "tag": "0023_live_contests_and_team_battles",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796214750153,
+      "tag": "0024_friend_requests_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796218889755,
+      "tag": "0025_companion_customization_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796228941954,
+      "tag": "0026_curriculum_facts_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796231335055,
+      "tag": "0027_assistant_answers_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1796233000271,
+      "tag": "0028_add_robot_customization_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1796234305364,
+      "tag": "0029_cheat_events_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796234788799,
+      "tag": "0030_word_races_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1796234937679,
+      "tag": "0031_rebuild_word_races_tables_clean",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1796235922890,
+      "tag": "0032_official_announcements_and_contests",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796238499381,
+      "tag": "0033_study_rooms_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796241266270,
+      "tag": "0034_exam_challenges_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796241821264,
+      "tag": "0035_term_favorites_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1796242165288,
+      "tag": "0036_photo_translations_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1796247022424,
+      "tag": "0037_smart_notes_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1796249289981,
+      "tag": "0038_lesson_dialogues_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796301450752,
+      "tag": "0039_robot_hat_accessory_effect_slots",
+      "breakpoints": true
+    }
+  ]
+}
