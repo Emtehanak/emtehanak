@@ -1,0 +1,485 @@
+// أطلس حيوانات ونباتات مصر — atlas of Egypt's animals & plants.
+//
+// Real Egyptian species across the country's five great habitats:
+// the deserts, the Nile Valley & Delta, the Red Sea, the
+// Mediterranean coast and the oases. Every entry is a real species
+// that lives (or grows) in Egypt, with its real scientific name, a
+// plain-words description, one true fact and one quick question —
+// standard school-biology knowledge about Egypt's nature, written
+// for the platform. Nothing is fetched; no invented species.
+
+export type HabitatId = "desert" | "nile" | "redsea" | "med" | "oases";
+export type SpeciesKind = "animal" | "plant";
+export type SpeciesStatus = "safe" | "watch" | "danger" | "domestic";
+
+export interface HabitatDef {
+  id: HabitatId;
+  nameAr: string; nameEn: string;
+  descAr: string; descEn: string;
+}
+
+export const HABITATS: HabitatDef[] = [
+  {
+    id: "desert",
+    nameAr: "الصحراء", nameEn: "The Deserts",
+    descAr: "أكتر من ٩٠٪ من مساحة مصر صحراء — شرقية وغربية وسيناء. كائناتها أبطال في تحمّل الحر والعطش وقلة الأكل.",
+    descEn: "Over 90% of Egypt is desert — eastern, western and Sinai. Its creatures are champions at enduring heat, thirst and scarce food.",
+  },
+  {
+    id: "nile",
+    nameAr: "وادي النيل والدلتا", nameEn: "Nile Valley & Delta",
+    descAr: "شريط الحياة الأخضر حوالين أطول أنهار العالم، وبحيرات الدلتا الشمالية — بيت الأسماك والطيور والنباتات المائية من آلاف السنين.",
+    descEn: "The green ribbon of life around the world's longest river, plus the northern Delta lakes — home to fish, birds and water plants for thousands of years.",
+  },
+  {
+    id: "redsea",
+    nameAr: "البحر الأحمر", nameEn: "The Red Sea",
+    descAr: "من أغنى بحار العالم بالشعاب المرجانية والكائنات البحرية الملونة — مياهه الدافئة الصافية جنّة للسلاحف والدلافين والأسماك.",
+    descEn: "One of the world's richest seas for coral reefs and colourful marine life — its warm, clear water is a paradise for turtles, dolphins and fish.",
+  },
+  {
+    id: "med",
+    nameAr: "ساحل البحر المتوسط", nameEn: "Mediterranean Coast",
+    descAr: "شواطئ مصر الشمالية من رفح لبورسعيد لدمياط لإسكندرية للعلمين — بحر أبرد من البحر الأحمر، وكائناته بتيجي وتهاجر مع الفصول.",
+    descEn: "Egypt's northern shore from Rafah to Port Said, Damietta, Alexandria and El Alamein — a cooler sea than the Red Sea, whose creatures arrive and migrate with the seasons.",
+  },
+  {
+    id: "oases",
+    nameAr: "الواحات", nameEn: "The Oases",
+    descAr: "جزر خضراء وسط بحر الرمل — سيوة والبحرية والفرافرة والداخلة والخارجة — عيون ماء ونخيل وكائنات اتأقلمت تعيش منعزلة عن العالم.",
+    descEn: "Green islands in a sea of sand — Siwa, Bahariya, Farafra, Dakhla and Kharga — springs, palm groves and creatures adapted to life cut off from the world.",
+  },
+];
+
+export interface SpeciesDef {
+  id: string;
+  habitat: HabitatId;
+  kind: SpeciesKind;
+  status: SpeciesStatus;
+  emoji: string;
+  nameAr: string; nameEn: string;
+  latin: string;
+  descAr: string; descEn: string;
+  factAr: string; factEn: string;
+  quiz: {
+    qAr: string; qEn: string;
+    optsAr: string[]; optsEn: string[];
+    answer: number;
+    whyAr: string; whyEn: string;
+  };
+}
+
+export const SPECIES: SpeciesDef[] = [
+  // ---------------------------------------------------------- desert
+  {
+    id: "fennec",
+    habitat: "desert", kind: "animal", status: "safe",
+    emoji: "🦊",
+    nameAr: "ثعلب الفنك", nameEn: "Fennec Fox",
+    latin: "Vulpes zerda",
+    descAr: "أصغر ثعلب في العالم كله — جسمه أصغر من قطة البيت! يعيش في صحاري مصر الرملية، ويخرج بالليل بس عشان يصطاد القوارض والطيور الصغيرة، وينام النهار كله في جحر تحت الرمل هربًا من الحر.",
+    descEn: "The smallest fox in the whole world — its body is smaller than a house cat! It lives in Egypt's sandy deserts, comes out only at night to hunt rodents and small birds, and sleeps all day in a burrow under the sand, away from the heat.",
+    factAr: "ودان الفنك طولها لحد ١٥ سم — أكبر ودان بالنسبة لحجم جسمه بين الثعالب كلها — وبتساعده يبدّد حرارة جسمه ويسمع صوت فريسته وهي بتتحرك تحت الرمل.",
+    factEn: "A fennec's ears can reach 15 cm — the largest ears relative to body size of any fox — and they help it shed body heat and hear prey moving under the sand.",
+    quiz: {
+      qAr: "ليه ودان ثعلب الفنك كبيرة أوي كده؟",
+      qEn: "Why are the fennec fox's ears so huge?",
+      optsAr: ["عشان شكله يبقى حلو", "لتبديد حرارة الجسم وسماع الفريسة تحت الرمل", "عشان يعرف يطير", "لخزن الماء فيها"],
+      optsEn: ["To make it look cute", "To shed body heat and hear prey under the sand", "So it can fly", "To store water in them"],
+      answer: 1,
+      whyAr: "الودان الكبيرة مليانة أوعية دموية بتبرّد الجسم في حر الصحراء، وفي نفس الوقت بتشتغل زي رادار يلقط أضعف صوت تحت الرمل.",
+      whyEn: "The big ears are full of blood vessels that cool the body in the desert heat, and at the same time they work like radar, catching the faintest sound under the sand.",
+    },
+  },
+  {
+    id: "camel",
+    habitat: "desert", kind: "animal", status: "domestic",
+    emoji: "🐪",
+    nameAr: "الجمل العربي", nameEn: "Dromedary Camel",
+    latin: "Camelus dromedarius",
+    descAr: "«سفينة الصحراء» بسنام واحد، رفيق المصريين في الصحاري من آلاف السنين. جسمه مصمم للعطش والحر: يقدر يخسر ربع ماء جسمه من غير ما يتعب، ورموشه مزدوجة وخياشيمه بتتقفل عشان تحميه من العواصف الرملية.",
+    descEn: "The “ship of the desert” with a single hump, companion of Egyptians in the deserts for thousands of years. Its body is built for thirst and heat: it can lose a quarter of its body water without harm, and its double eyelashes and closing nostrils protect it from sandstorms.",
+    factAr: "سنام الجمل مش مخزن ماء زي ما ناس كتير فاكرة — هو مخزن دهن بيتحوّل لطاقة لما الأكل يقل. وبعد العطش الطويل الجمل يقدر يشرب حوالي ١٠٠ لتر ماء في ١٠ دقائق بس!",
+    factEn: "The camel's hump is not a water tank as many people think — it stores fat that turns into energy when food is scarce. And after a long thirst a camel can drink about 100 litres of water in just 10 minutes!",
+    quiz: {
+      qAr: "الجمل بيخزّن إيه في سنامه؟",
+      qEn: "What does the camel store in its hump?",
+      optsAr: ["الماء", "الرمل", "الدهن (طاقة)", "الهواء"],
+      optsEn: ["Water", "Sand", "Fat (energy)", "Air"],
+      answer: 2,
+      whyAr: "السنام مخزن دهن: لما الأكل والماء يقلّوا في السفر الطويل، جسم الجمل بيحرقه وبيطلّع منه طاقة وماء داخلي.",
+      whyEn: "The hump is a fat store: when food and water run short on a long journey, the camel's body burns it and gets energy and internal water from it.",
+    },
+  },
+  {
+    id: "dorcas",
+    habitat: "desert", kind: "animal", status: "watch",
+    emoji: "🦌",
+    nameAr: "غزال دوركاس", nameEn: "Dorcas Gazelle",
+    latin: "Gazella dorcas",
+    descAr: "غزال رشيق بلون الرمل يعيش في صحاري مصر وسيناء والوديان الجافة. التمويه لونه بيخفيه عن أعدائه، ولو اتكشف بيجري بسرعة توصل لأكتر من ٦٠ كيلومتر في الساعة بقفزات طويلة.",
+    descEn: "A graceful, sand-coloured gazelle living in Egypt's deserts, Sinai and dry wadis. Its camouflage hides it from enemies, and if it is spotted it runs at more than 60 kilometres per hour in long leaps.",
+    factAr: "غزال دوركاس يقدر يعيش من غير ما يشرب ماء خالص لفترات طويلة — بياخد كل الرطوبة اللي محتاجها من النباتات اللي بياكلها.",
+    factEn: "The dorcas gazelle can live for long periods without drinking water at all — it gets all the moisture it needs from the plants it eats.",
+    quiz: {
+      qAr: "إزاي لون غزال دوركاس بيحميه في الصحراء؟",
+      qEn: "How does the dorcas gazelle's colour protect it in the desert?",
+      optsAr: ["بيخوّف الأعداء", "بيخفيه بالتمويه لأنه زي لون الرمل", "بيخليه أسرع", "بيبرّد جسمه"],
+      optsEn: ["It scares enemies away", "It hides it by camouflage, matching the sand", "It makes it faster", "It cools its body"],
+      answer: 1,
+      whyAr: "لونه الرملي بيخليه شبه مش باين وسط الرمل والصخور، فالأعداء بيلاقوا صعوبة يشوفوه من بعيد.",
+      whyEn: "Its sandy colour makes it almost invisible among sand and rocks, so enemies struggle to spot it from far away.",
+    },
+  },
+  {
+    id: "acacia",
+    habitat: "desert", kind: "plant", status: "safe",
+    emoji: "🌳",
+    nameAr: "شجرة السنط", nameEn: "Umbrella Thorn Acacia",
+    latin: "Vachellia tortilis",
+    descAr: "ملكة أشجار الصحراء: تاجها عامل زي المظلة، وجذعها قصير وفروعها مليانة شوك يحميها من الحيوانات الجعانة. بتعيش في الوديان الجافة في صحاري مصر وسيناء، وظلها ملجأ للطيور والحيوانات والمسافرين.",
+    descEn: "Queen of the desert trees: its crown is shaped like an umbrella, its trunk is short and its branches are full of thorns that protect it from hungry animals. It grows in the dry wadis of Egypt's deserts and Sinai, and its shade shelters birds, animals and travellers.",
+    factAr: "جذور السنط بتنزل في الأرض عشرات الأمتار لحد ما توصل للمياه الجوفية العميقة — عشان كده بتفضل خضرا حتى في عز الجفاف.",
+    factEn: "Acacia roots dive tens of metres into the ground until they reach deep groundwater — that is why it stays green even in the worst drought.",
+    quiz: {
+      qAr: "إزاي شجرة السنط بتوصل للماء في الصحراء الجافة؟",
+      qEn: "How does the acacia reach water in the dry desert?",
+      optsAr: ["بتخزن الماء في أوراقها", "جذورها بتنزل عشرات الأمتار للمياه الجوفية", "بتشرب من الندى بس", "ما بتحتاجش ماء خالص"],
+      optsEn: ["It stores water in its leaves", "Its roots dive tens of metres to groundwater", "It drinks only dew", "It needs no water at all"],
+      answer: 1,
+      whyAr: "جذور السنط من أعمق جذور الأشجار: بتنزل عشرات الأمتار تحت الأرض لحد المياه الجوفية اللي ما بتوصلش لها حرارة الشمس.",
+      whyEn: "Acacia roots are among the deepest of any tree: they go down tens of metres underground to groundwater the sun's heat cannot reach.",
+    },
+  },
+  {
+    id: "jerboa",
+    habitat: "desert", kind: "animal", status: "safe",
+    emoji: "🐭",
+    nameAr: "الجربوع المصري", nameEn: "Lesser Egyptian Jerboa",
+    latin: "Jaculus jaculus",
+    descAr: "قارض صغير برجلين خلفيتين طوال وذيل طويل، بيتحرك في رمل صحاري مصر بالقفز زي الكنغر الصغير! بيطلع بالليل يدور على البذور والحشرات، وبيقضي النهار نايم في جحر غميق بارد.",
+    descEn: "A tiny rodent with long back legs and a long tail that moves across Egypt's desert sands by hopping, like a miniature kangaroo! It comes out at night to look for seeds and insects, and spends the day asleep in a deep, cool burrow.",
+    factAr: "الجربوع يقدر يقفز قفزة واحدة طولها حوالي ٣ أمتار — يعني أكتر من ١٠ أضعاف طول جسمه — عشان يهرب من الثعالب والبوم.",
+    factEn: "A jerboa can leap about 3 metres in a single jump — more than 10 times its own body length — to escape foxes and owls.",
+    quiz: {
+      qAr: "الجربوع بيتحرك في الرمل إزاي؟",
+      qEn: "How does the jerboa move across the sand?",
+      optsAr: ["بيزحف على بطنه", "بيقفز برجليه الخلفيتين الطوال زي الكنغر", "بيحفر ويمشي تحت الرمل", "بيركب على ظهر الجمل"],
+      optsEn: ["It crawls on its belly", "It hops on its long back legs like a kangaroo", "It digs and walks under the sand", "It rides on the camel's back"],
+      answer: 1,
+      whyAr: "رجليه الخلفيتين طوال وقويين زي نوابض، فبيتحرك بقفزات سريعة متعرجة بتصعّب على أي عدو يمسكه.",
+      whyEn: "Its back legs are long and strong like springs, so it moves in fast zigzag hops that make it very hard for any enemy to catch.",
+    },
+  },
+  // ------------------------------------------------------------ nile
+  {
+    id: "crocodile",
+    habitat: "nile", kind: "animal", status: "watch",
+    emoji: "🐊",
+    nameAr: "تمساح النيل", nameEn: "Nile Crocodile",
+    latin: "Crocodylus niloticus",
+    descAr: "من أكبر زواحف العالم، وكان بيعيش طول نهر النيل في مصر زمان — دلوقتي مكانه الأساسي عندنا بحيرة ناصر جنوب أسوان. صياد صبور بيستنى فريسته ساكت على ضفة الماء وبينقض عليها في لحظة.",
+    descEn: "One of the world's largest reptiles, which once lived along the whole Nile in Egypt — today its main home here is Lake Nasser, south of Aswan. A patient hunter that waits silently at the water's edge and strikes at its prey in a flash.",
+    factAr: "أنثى التمساح أم حنينة على عكس المتوقع: بعد ما البيض يفقس بتشيل صغارها في بُقها بحرص شديد وتودّيهم للماء بأمان.",
+    factEn: "The female crocodile is a caring mother, contrary to expectations: after the eggs hatch she carries her babies gently in her mouth and takes them safely to the water.",
+    quiz: {
+      qAr: "فين بيعيش تمساح النيل في مصر دلوقتي بشكل أساسي؟",
+      qEn: "Where does the Nile crocodile mainly live in Egypt today?",
+      optsAr: ["في دلتا النيل", "في بحيرة ناصر جنوب أسوان", "في البحر الأحمر", "في واحة سيوة"],
+      optsEn: ["In the Nile Delta", "In Lake Nasser, south of Aswan", "In the Red Sea", "In Siwa Oasis"],
+      answer: 1,
+      whyAr: "زمان كان التمساح منتشر بطول النيل، لكن بعد بناء السد العالي وبسبب الصيد بقى وجوده الأساسي في بحيرة ناصر في أقصى الجنوب.",
+      whyEn: "Long ago crocodiles spread along the whole Nile, but after the High Dam was built and because of hunting, their main home became Lake Nasser in the far south.",
+    },
+  },
+  {
+    id: "egret",
+    habitat: "nile", kind: "animal", status: "safe",
+    emoji: "🦢",
+    nameAr: "أبو قردان", nameEn: "Cattle Egret",
+    latin: "Bubulcus ibis",
+    descAr: "طائر أبيض صديق الفلاح المصري: بيمشي في الحقول ورا المحراث والبهائم ويلقط الحشرات والديدان اللي بتضر الزرع. هتلاقيه في كل حتة فيها خضرة وماء من الدلتا لحد الصعيد.",
+    descEn: "A white bird and the Egyptian farmer's friend: it walks in the fields behind the plough and the cattle, picking up the insects and worms that harm the crops. You will find it wherever there is greenery and water, from the Delta to Upper Egypt.",
+    factAr: "في موسم التزاوج ريش أبو قردان الأبيض بيتلون بلمحات ذهبية برتقالية على راسه وظهره — كأنه لبس لبس الفرح!",
+    factEn: "In the breeding season the cattle egret's white feathers gain golden-orange touches on its head and back — as if it dressed up for a celebration!",
+    quiz: {
+      qAr: "ليه الفلاحين بيحبوا أبو قردان وبيسموه صديق الفلاح؟",
+      qEn: "Why do farmers love the cattle egret and call it the farmer's friend?",
+      optsAr: ["لأنه بيحرث الأرض", "لأنه بياكل الحشرات والديدان اللي بتضر الزرع", "لأنه بيروي الزرع", "لأنه بيخوّف الغربان بس"],
+      optsEn: ["Because it ploughs the land", "Because it eats the insects and worms that harm crops", "Because it waters the crops", "Because it only scares crows"],
+      answer: 1,
+      whyAr: "أبو قردان بياكل أعداد كبيرة من الحشرات الضارة بالمحاصيل كل يوم، فهو مبيد حشري طبيعي بيحمي الزرع من غير أي كيماويات.",
+      whyEn: "The cattle egret eats large numbers of crop-harming insects every day, so it is a natural pesticide that protects crops without any chemicals.",
+    },
+  },
+  {
+    id: "tilapia",
+    habitat: "nile", kind: "animal", status: "safe",
+    emoji: "🐟",
+    nameAr: "البلطي النيلي", nameEn: "Nile Tilapia",
+    latin: "Oreochromis niloticus",
+    descAr: "أشهر سمكة في مصر وأهم سمكة في النيل من أيام الفراعنة — هتلاقيها مرسومة على جدران المعابد! بتعيش في النيل والبحيرات والمزارع السمكية، وهي من أكتر الأسماك اللي المصريين بياكلوها.",
+    descEn: "Egypt's most famous fish and the Nile's most important fish since the pharaohs — you can find it drawn on temple walls! It lives in the Nile, the lakes and fish farms, and is one of the fish Egyptians eat most.",
+    factAr: "أنثى البلطي بتحمي صغارها بطريقة عجيبة: لو حسّت بخطر بتبلعهم في بُقها وتخبيهم جواه لحد ما الخطر يعدي، وبعدين تطلّعهم تاني!",
+    factEn: "The female tilapia protects her young in an amazing way: if she senses danger she takes them into her mouth and hides them inside until the danger passes, then lets them out again!",
+    quiz: {
+      qAr: "أنثى البلطي النيلي بتحمي صغارها من الخطر إزاي؟",
+      qEn: "How does the female Nile tilapia protect her young from danger?",
+      optsAr: ["بتدفنهم في الطين", "بتخبيهم جوه بُقها لحد ما الخطر يعدي", "بتبني لهم عش من الحجارة", "بتسيبهم وتهرب"],
+      optsEn: ["She buries them in the mud", "She hides them inside her mouth until danger passes", "She builds them a nest of stones", "She leaves them and flees"],
+      answer: 1,
+      whyAr: "البلطي من الأسماك «حاضنة الفم»: الأم بتشيل البيض والصغار في بُقها، وده بيحميهم من الأسماك الكبيرة لحد ما يكبروا شوية.",
+      whyEn: "Tilapia are “mouth-brooders”: the mother carries the eggs and fry in her mouth, which protects them from bigger fish until they grow a little.",
+    },
+  },
+  {
+    id: "papyrus",
+    habitat: "nile", kind: "plant", status: "watch",
+    emoji: "🌾",
+    nameAr: "نبات البردي", nameEn: "Papyrus",
+    latin: "Cyperus papyrus",
+    descAr: "نبات طويل بيكبر على ضفاف النيل والمستنقعات، ساقه مثلثة وعلى آخرها شعيرات زي الشمسية. منه صنع الفراعنة أول ورق في التاريخ — ورق البردي اللي كتبوا ورسموا عليه حضارتهم كلها.",
+    descEn: "A tall plant growing on the Nile banks and in marshes, with a triangular stem topped by rays like an umbrella. From it the pharaohs made the first paper in history — the papyrus sheets on which they wrote and drew their whole civilisation.",
+    factAr: "كلمة «Paper» الإنجليزية أصلها من اسم نبات البردي «Papyrus» — لأن ورق البردي المصري هو جدّ كل الورق اللي في العالم.",
+    factEn: "The English word “paper” comes from the name of this plant, “papyrus” — because Egyptian papyrus sheets are the grandfather of all the world's paper.",
+    quiz: {
+      qAr: "الفراعنة كانوا بيصنعوا إيه من نبات البردي؟",
+      qEn: "What did the pharaohs make from the papyrus plant?",
+      optsAr: ["الخبز", "أول ورق في التاريخ للكتابة والرسم", "العطور", "الملابس الصوف"],
+      optsEn: ["Bread", "The first paper in history, for writing and drawing", "Perfumes", "Woollen clothes"],
+      answer: 1,
+      whyAr: "كانوا بيقطّعوا ساق البردي شرائح رفيعة ويرصّوها ويضغطوها ويجففوها، فتطلع صفحة ناعمة يكتبوا عليها بالحبر.",
+      whyEn: "They cut the papyrus stem into thin strips, laid them in layers, pressed and dried them, producing a smooth sheet to write on with ink.",
+    },
+  },
+  {
+    id: "lotus",
+    habitat: "nile", kind: "plant", status: "watch",
+    emoji: "🪷",
+    nameAr: "اللوتس المصري", nameEn: "Egyptian Lotus",
+    latin: "Nymphaea lotus",
+    descAr: "زهرة مائية جميلة بتطفو أوراقها العريضة على وش ماء النيل والبرك الهادية، وزهرتها البيضاء بتفتح بالليل وتقفل مع الشروق. كانت رمزًا مقدسًا عند الفراعنة وبتمثل الشمس والبعث والحياة الجديدة.",
+    descEn: "A beautiful water flower whose wide leaves float on the surface of the Nile and quiet ponds, and whose white flower opens at night and closes at sunrise. It was sacred to the pharaohs, symbolising the sun, rebirth and new life.",
+    factAr: "هتلاقي اللوتس مرسوم ومنحوت في كل حتة في الفن الفرعوني — على أعمدة المعابد والتيجان والمجوهرات — لأنه كان من أقدس رموز مصر القديمة.",
+    factEn: "You will find the lotus drawn and carved everywhere in pharaonic art — on temple columns, crowns and jewellery — because it was one of ancient Egypt's most sacred symbols.",
+    quiz: {
+      qAr: "اللوتس المصري كان بيرمز لإيه عند الفراعنة؟",
+      qEn: "What did the Egyptian lotus symbolise for the pharaohs?",
+      optsAr: ["الحرب والقوة", "الشمس والبعث والحياة الجديدة", "المطر والفيضان", "الذهب والغنى"],
+      optsEn: ["War and strength", "The sun, rebirth and new life", "Rain and the flood", "Gold and wealth"],
+      answer: 1,
+      whyAr: "لأن زهرته بتقفل وتختفي تحت الماء بالليل وترجع تفتح مع شروق الشمس، الفراعنة شافوا فيها رمز للشمس وللبدايات الجديدة.",
+      whyEn: "Because its flower closes and sinks under the water at night and opens again at sunrise, the pharaohs saw it as a symbol of the sun and new beginnings.",
+    },
+  },
+  // ---------------------------------------------------------- red sea
+  {
+    id: "dugong",
+    habitat: "redsea", kind: "animal", status: "danger",
+    emoji: "🌊",
+    nameAr: "الأطوم (بقرة البحر)", nameEn: "Dugong (Sea Cow)",
+    latin: "Dugong dugon",
+    descAr: "حيوان بحري ضخم ووديع بيعيش في الخلجان الهادية في البحر الأحمر زي مرسى علم، وبيتغذى على أعشاب البحر بس. بيطلع على وش الماء كل شوية عشان يتنفس، وبيتحرك ببطء وهدوء زي البقرة اللي بترعى في مرعى أخضر تحت الماء.",
+    descEn: "A huge, gentle sea mammal living in the Red Sea's quiet bays such as Marsa Alam, feeding only on seagrass. It rises to the surface every little while to breathe, moving slowly and calmly like a cow grazing in a green meadow underwater.",
+    factAr: "الأطوم هو أصل أسطورة «عروس البحر» عند البحارة القدام — كانوا بيشوفوه من بعيد ويفتكروه إنسان بيسبح! وهو قريب بعيد للفيل رغم إنه عايش في البحر.",
+    factEn: "The dugong is the origin of the old sailors' “mermaid” legend — they saw it from far away and thought it was a person swimming! And despite living in the sea, it is a distant relative of the elephant.",
+    quiz: {
+      qAr: "الأطوم (بقرة البحر) بيتغذى على إيه؟",
+      qEn: "What does the dugong (sea cow) feed on?",
+      optsAr: ["الأسماك الصغيرة", "أعشاب البحر بس", "الشعاب المرجانية", "قناديل البحر"],
+      optsEn: ["Small fish", "Seagrass only", "Coral reefs", "Jellyfish"],
+      answer: 1,
+      whyAr: "الأطوم حيوان عاشب تمامًا: بيرعى أعشاب البحر في الخلجان الهادية، وعشان كده حماية مروج الأعشاب دي مهمة جدًا لبقائه.",
+      whyEn: "The dugong is fully herbivorous: it grazes seagrass in quiet bays, which is why protecting those seagrass meadows matters so much for its survival.",
+    },
+  },
+  {
+    id: "greenturtle",
+    habitat: "redsea", kind: "animal", status: "danger",
+    emoji: "🐢",
+    nameAr: "السلحفاة الخضراء", nameEn: "Green Sea Turtle",
+    latin: "Chelonia mydas",
+    descAr: "سلحفاة بحرية كبيرة بتعيش في البحر الأحمر والمتوسط، وبتتغذى الكبيرة منها على أعشاب البحر والطحالب. بتسافر آلاف الكيلومترات في البحر، وترجع الأنثى لنفس الشاطئ الرملي اللي اتولدت عليه عشان تحط بيضها.",
+    descEn: "A large sea turtle living in the Red Sea and the Mediterranean, whose adults feed on seagrass and algae. It travels thousands of kilometres at sea, and the female returns to the very same sandy beach where she was born to lay her eggs.",
+    factAr: "رغم اسمها «الخضراء»، قوقعة السلحفاة الخضراء لونها بني وزيتوني — الاسم جاي من لون دهنها الأخضر اللي تحت القوقعة!",
+    factEn: "Despite its name, the green turtle's shell is brown and olive — the name comes from the green fat under its shell!",
+    quiz: {
+      qAr: "أنثى السلحفاة البحرية بتحط بيضها فين؟",
+      qEn: "Where does the female sea turtle lay her eggs?",
+      optsAr: ["في عش على الشجر", "في حفرة في رمل نفس الشاطئ اللي اتولدت عليه", "على الشعاب المرجانية", "في أعماق البحر"],
+      optsEn: ["In a nest in a tree", "In a hole in the sand of the same beach where she was born", "On the coral reef", "In the deep sea"],
+      answer: 1,
+      whyAr: "الأنثى بتطلع على الشاطئ بالليل وتحفر في الرمل وتحط حوالي ١٠٠ بيضة، وذاكرتها الملاحية بترجّعها لنفس شاطئ ولادتها بعد سنين طويلة.",
+      whyEn: "The female comes ashore at night, digs in the sand and lays about 100 eggs, and her navigation memory brings her back to her birth beach after many years.",
+    },
+  },
+  {
+    id: "dolphin",
+    habitat: "redsea", kind: "animal", status: "watch",
+    emoji: "🐬",
+    nameAr: "الدولفين الدوّار", nameEn: "Spinner Dolphin",
+    latin: "Stenella longirostris",
+    descAr: "من أذكى كائنات البحر الأحمر وأشهرها في أماكن زي شعاب صمداي قرب مرسى علم. اسمه جاي من لعبته المفضلة: بيقفز بره الماء ويلف حوالين نفسه في الهواء قبل ما ينزل تاني!",
+    descEn: "One of the Red Sea's smartest and most famous creatures, in places like the Samadai reef near Marsa Alam. Its name comes from its favourite trick: it leaps out of the water and spins around itself in the air before splashing back down!",
+    factAr: "الدلافين بتنام بنص مخ صاحي ونص نايم — عشان تفضل تطلع تتنفس وتحس بأي خطر وهي نايمة!",
+    factEn: "Dolphins sleep with half their brain awake and half asleep — so they can keep surfacing to breathe and sense danger while they rest!",
+    quiz: {
+      qAr: "ليه الدولفين ده اسمه «الدوّار»؟",
+      qEn: "Why is this dolphin called the “spinner”?",
+      optsAr: ["لأنه بيلف حوالين السفن", "لأنه بيقفز ويلف حوالين نفسه في الهواء", "لأن عينه بتلف", "لأنه بيعيش في دوّامات الماء"],
+      optsEn: ["Because it circles ships", "Because it leaps and spins around itself in the air", "Because its eyes spin", "Because it lives in whirlpools"],
+      answer: 1,
+      whyAr: "قفزته الدوّارة هي علامته المميزة: بيطلع من الماء ويلف لفات كاملة حوالين محوره قبل ما يرجع يغطس.",
+      whyEn: "Its spinning leap is its signature: it bursts out of the water and turns full rotations around its own axis before diving back in.",
+    },
+  },
+  {
+    id: "mangrove",
+    habitat: "redsea", kind: "plant", status: "watch",
+    emoji: "🌱",
+    nameAr: "المانجروف (الشورى)", nameEn: "Grey Mangrove",
+    latin: "Avicennia marina",
+    descAr: "شجرة عجيبة بتنمو في ماء البحر المالح نفسه على شواطئ البحر الأحمر في أماكن زي محمية رأس محمد ونبق. جذورها بتطلع من الماء لفوق زي أصابع صغيرة عشان تتنفس، وهي بيت وحضانة لصغار الأسماك والسلطعونات.",
+    descEn: "An amazing tree that grows in salty seawater itself on Red Sea shores, in places like Ras Mohammed and Nabq reserves. Its roots poke up out of the water like little fingers so it can breathe, and it is a home and nursery for baby fish and crabs.",
+    factAr: "المانجروف بيقدر يشرب ماء البحر المالح ويتخلص من الملح الزايد عن طريق أوراقه — وبيخزّن كربون أكتر من غابات كتير، فهو بطل في حماية المناخ والشواطئ من التآكل.",
+    factEn: "The mangrove can drink salty seawater and get rid of the extra salt through its leaves — and it stores more carbon than many forests, making it a hero for the climate and for protecting shores from erosion.",
+    quiz: {
+      qAr: "جذور المانجروف اللي بتطلع من الماء لفوق فايدتها إيه؟",
+      qEn: "What are the mangrove roots that poke up out of the water for?",
+      optsAr: ["اصطياد الأسماك", "تنفّس الشجرة لأن جذورها مغطاة بالماء والطين", "تخويف الطيور", "تخزين الثمار"],
+      optsEn: ["Catching fish", "Letting the tree breathe, since its roots are covered by water and mud", "Scaring birds", "Storing fruit"],
+      answer: 1,
+      whyAr: "الطين اللي حوالين الجذور مفيهوش هواء، فالشجرة بتطلّع جذور تنفسية لفوق بتشفط الأكسجين من الجو على طول.",
+      whyEn: "The mud around the roots holds no air, so the tree grows breathing roots upward that draw oxygen straight from the air.",
+    },
+  },
+  // ------------------------------------------------------------ med
+  {
+    id: "monkseal",
+    habitat: "med", kind: "animal", status: "danger",
+    emoji: "🦭",
+    nameAr: "فقمة الراهب", nameEn: "Mediterranean Monk Seal",
+    latin: "Monachus monachus",
+    descAr: "أندر فقمة في العالم ومن أندر الحيوانات البحرية كلها. كانت بتعيش على شواطئ مصر الشمالية زمان، ودلوقتي أعدادها قليلة جدًا في البحر المتوسط وبتعيش في كهوف بحرية هادية بعيد عن الناس.",
+    descEn: "The rarest seal in the world and one of the rarest sea animals of all. It once lived on Egypt's northern shores, and today its numbers in the Mediterranean are very few, living in quiet sea caves far from people.",
+    factAr: "اسمها «الراهب» لأن لونها البني الغامق مع بقعة فاتحة على بطنها بيخلي شكلها شبه راهب لابس عباءة — وهي من أكتر الثدييات البحرية المهددة بالانقراض في العالم.",
+    factEn: "It is called the “monk” seal because its dark brown colour with a pale patch on its belly makes it look like a monk in a robe — and it is among the world's most endangered marine mammals.",
+    quiz: {
+      qAr: "فقمة الراهب بتحب تعيش وتخلف فين؟",
+      qEn: "Where does the monk seal like to live and raise its pups?",
+      optsAr: ["في الموانئ الزحمة", "في كهوف بحرية هادية بعيد عن الناس", "في أقفاص الأسماك", "على الجليد"],
+      optsEn: ["In busy harbours", "In quiet sea caves far from people", "In fish cages", "On the ice"],
+      answer: 1,
+      whyAr: "فقمة الراهب خجولة جدًا: بتختار كهوف بحرية مدخلها تحت الماء عشان ترتاح وتولد صغارها في أمان بعيد عن أي إزعاج.",
+      whyEn: "The monk seal is very shy: it chooses sea caves whose entrance is underwater so it can rest and give birth to its pups in safety, away from any disturbance.",
+    },
+  },
+  {
+    id: "loggerhead",
+    habitat: "med", kind: "animal", status: "watch",
+    emoji: "🐢",
+    nameAr: "السلحفاة ضخمة الرأس", nameEn: "Loggerhead Turtle",
+    latin: "Caretta caretta",
+    descAr: "سلحفاة البحر المتوسط الأشهر، اسمها جاي من راسها الكبيرة وفكها القوي اللي بيكسّر بيه القواقع والسلطعونات. بتيجي لشواطئ مصر الشمالية الرملية في الصيف عشان تحط بيضها، خصوصًا حوالين العريش ومحمية الزرانيق.",
+    descEn: "The Mediterranean's most famous turtle, named for its big head and strong jaws that crush shells and crabs. It comes to Egypt's northern sandy beaches in summer to lay its eggs, especially around El Arish and the Zaranik reserve.",
+    factAr: "صغار السلاحف أول ما بتفقس بتجري على طول ناحية ضوء القمر المنعكس على البحر — عشان كده أضواء الشواطئ الصناعية بالليل ممكن تلخبطها وتضيّعها.",
+    factEn: "As soon as baby turtles hatch they run straight toward the moonlight reflected on the sea — which is why artificial beach lights at night can confuse and mislead them.",
+    quiz: {
+      qAr: "صغار السلاحف البحرية بتعرف طريقها للبحر بعد الفقس إزاي؟",
+      qEn: "How do baby sea turtles find their way to the sea after hatching?",
+      optsAr: ["بيتبعوا صوت أمهم", "بيتجهوا ناحية ضوء القمر المنعكس على الماء", "الرياح بتدفعهم", "بيحفروا نفق للماء"],
+      optsEn: ["They follow their mother's voice", "They head toward the moonlight reflected on the water", "The wind pushes them", "They dig a tunnel to the water"],
+      answer: 1,
+      whyAr: "البحر أفتح وألمع من الشاطئ بفضل ضوء القمر والنجوم، فالصغار مبرمجة تمشي ناحية النور — وأي نور صناعي أقوى ممكن يضلّلها.",
+      whyEn: "The sea is brighter than the beach thanks to moonlight and starlight, so the babies are programmed to walk toward the light — and any stronger artificial light can lead them astray.",
+    },
+  },
+  {
+    id: "tamarisk",
+    habitat: "med", kind: "plant", status: "safe",
+    emoji: "🌿",
+    nameAr: "الأثل النيلي", nameEn: "Nile Tamarisk",
+    latin: "Tamarix nilotica",
+    descAr: "شجيرة قوية بتنمو على شواطئ البحر المتوسط وحول السبخات المالحة وضفاف الترع في مصر. بتتحمل الملح والرياح والجفاف، وأغصانها الرفيعة المتهدلة وزهورها الوردية الصغيرة بتخليها مصدّ رياح طبيعي بيحمي الأرض اللي وراها.",
+    descEn: "A tough shrub growing on Mediterranean shores, around salty flats and along canal banks in Egypt. It endures salt, wind and drought, and its fine drooping branches and tiny pink flowers make it a natural windbreak protecting the land behind it.",
+    factAr: "الأثل بيتخلص من الملح الزايد عن طريق غدد صغيرة في أوراقه بتفرز الملح على سطحها — ممكن تلاقي بلورات ملح بيضاء على أغصانه في الصباح!",
+    factEn: "The tamarisk gets rid of extra salt through tiny glands in its leaves that push the salt out onto their surface — you can find white salt crystals on its branches in the morning!",
+    quiz: {
+      qAr: "الأثل بيتخلص من الملح الزايد اللي بيشربه من التربة إزاي؟",
+      qEn: "How does the tamarisk get rid of the extra salt it takes in from the soil?",
+      optsAr: ["بيخزنه في جذعه", "بيفرزه من غدد صغيرة في أوراقه على سطحها", "بيحوّله لسكر", "ما بيشربش ماء مالح أصلًا"],
+      optsEn: ["It stores it in its trunk", "It pushes it out through tiny glands in its leaves", "It turns it into sugar", "It never takes in salty water at all"],
+      answer: 1,
+      whyAr: "غدد الملح في أوراق الأثل بتطلّع الملح بره على سطح الورقة، والرياح والندى بيغسلوه — كده الشجرة تعيش في تربة مالحة تقتل نباتات تانية.",
+      whyEn: "Salt glands in the tamarisk's leaves push the salt out onto the leaf surface, and wind and dew wash it away — so the tree survives salty soil that would kill other plants.",
+    },
+  },
+  // ----------------------------------------------------------- oases
+  {
+    id: "datepalm",
+    habitat: "oases", kind: "plant", status: "safe",
+    emoji: "🌴",
+    nameAr: "نخلة البلح", nameEn: "Date Palm",
+    latin: "Phoenix dactylifera",
+    descAr: "ملكة الواحات المصرية وشجرة الحياة في الصحراء: بتدي البلح المغذي، وظلها بيحمي الزرع اللي تحتها، وكل حتة فيها نافعة — الخوص للسلال والجريد للأثاث والليف للحبال. واحات سيوة مشهورة عالميًا ببلحها.",
+    descEn: "Queen of Egypt's oases and the tree of life in the desert: it gives nourishing dates, its shade protects the crops beneath it, and every part of it is useful — fronds for baskets, midribs for furniture and fibre for ropes. Siwa Oasis is world-famous for its dates.",
+    factAr: "النخلة الواحدة ممكن تنتج أكتر من ٥٠ كيلوجرام بلح في السنة وتعيش وتثمر أكتر من ١٠٠ سنة — جدّك ممكن يكون أكل من نخلة زرعها جدّه!",
+    factEn: "A single palm can produce more than 50 kilograms of dates a year and keep fruiting for over 100 years — your grandfather may have eaten from a palm planted by his own grandfather!",
+    quiz: {
+      qAr: "ليه النخلة مهمة جدًا لأهل الواحات؟",
+      qEn: "Why is the date palm so important to the people of the oases?",
+      optsAr: ["لأنها أطول شجرة بس", "لأنها بتدي البلح والظل وكل أجزائها نافعة في الصناعات", "لأنها بتطرد الذباب", "لأنها ما بتحتاجش ماء خالص"],
+      optsEn: ["Only because it is the tallest tree", "Because it gives dates and shade, and every part of it is useful for crafts", "Because it repels flies", "Because it needs no water at all"],
+      answer: 1,
+      whyAr: "النخلة اقتصاد الواحة كلها: ثمرها غذاء وتجارة، وظلها بيمكّن زراعة محاصيل تحتها، وخوصها وجريدها وليفها مواد لصناعات يدوية كتير.",
+      whyEn: "The palm is the oasis's whole economy: its fruit is food and trade, its shade allows crops to grow beneath it, and its fronds, midribs and fibre are materials for many crafts.",
+    },
+  },
+  {
+    id: "doum",
+    habitat: "oases", kind: "plant", status: "safe",
+    emoji: "🥥",
+    nameAr: "نخلة الدوم", nameEn: "Doum Palm",
+    latin: "Hyphaene thebaica",
+    descAr: "نخلة مصرية أصيلة من أيام الفراعنة، شكلها مميز لأن جذعها بيتفرع لفوق زي الشجرة عكس باقي النخيل. بتنمو في صعيد مصر والواحات ووديان البحر الأحمر، وثمرتها البنية الصلبة بتتاكل وبيتعمل منها مشروب منعش.",
+    descEn: "A truly Egyptian palm since the pharaohs' time, easy to recognise because its trunk forks upward like a tree, unlike other palms. It grows in Upper Egypt, the oases and the Red Sea wadis, and its hard brown fruit is eaten and made into a refreshing drink.",
+    factAr: "لقى علماء الآثار ثمار دوم في مقبرة الملك توت عنخ آمون — كانت محطوطة معاه من أكتر من ٣٠٠٠ سنة ولسه محافظة على شكلها!",
+    factEn: "Archaeologists found doum fruits in King Tutankhamun's tomb — placed with him more than 3,000 years ago and still keeping their shape!",
+    quiz: {
+      qAr: "إيه اللي بيميّز شكل نخلة الدوم عن باقي النخيل؟",
+      qEn: "What makes the doum palm's shape different from other palms?",
+      optsAr: ["أوراقها زرقاء", "جذعها بيتفرع لفوق زي الشجرة", "ما لهاش جذور", "ثمرتها بتطير"],
+      optsEn: ["Its leaves are blue", "Its trunk forks upward like a tree", "It has no roots", "Its fruit can fly"],
+      answer: 1,
+      whyAr: "أغلب النخيل جذعه واحد مستقيم، لكن الدوم جذعه بيتقسم لفروع وكل فرع بيتقسم تاني، فشكله عامل زي شجرة متفرعة من بعيد.",
+      whyEn: "Most palms have one straight trunk, but the doum's trunk splits into branches and each branch splits again, so from afar it looks like a branching tree.",
+    },
+  },
+  {
+    id: "hoopoe",
+    habitat: "oases", kind: "animal", status: "safe",
+    emoji: "🐦",
+    nameAr: "الهدهد", nameEn: "Hoopoe",
+    latin: "Upupa epops",
+    descAr: "طائر جميل بتاج من الريش على راسه بيفتح ويقفل زي المروحة، وأجنحته مخططة أبيض وأسود. هتلاقيه في الواحات والحدائق والحقول في مصر بيحفر بمنقاره الطويل في الأرض يدور على الحشرات والديدان.",
+    descEn: "A beautiful bird with a feather crest on its head that opens and closes like a fan, and black-and-white striped wings. You will find it in Egypt's oases, gardens and fields, probing the ground with its long bill for insects and worms.",
+    factAr: "الهدهد مشهور في ثقافتنا من قصة سيدنا سليمان وملكة سبأ في القرآن الكريم — وكان هو الرسول اللي جاب خبر الملكة بلقيس.",
+    factEn: "The hoopoe is famous in our culture from the Quranic story of Prophet Solomon and the Queen of Sheba — it was the messenger who brought news of Queen Bilqis.",
+    quiz: {
+      qAr: "إيه أشهر علامة في شكل الهدهد؟",
+      qEn: "What is the hoopoe's most famous feature?",
+      optsAr: ["ذيله الطويل الملون", "تاج الريش على راسه اللي بيفتح زي المروحة", "منقاره القصير العريض", "رجليه الحمرا"],
+      optsEn: ["Its long colourful tail", "The feather crest on its head that opens like a fan", "Its short wide bill", "Its red legs"],
+      answer: 1,
+      whyAr: "تاج الهدهد البرتقالي بأطراف سوداء بيفتح ويقفل حسب حالته — بيفتحه لما يتحمس أو يخاف — وهو علامته اللي ما تتلخبطش مع أي طائر تاني.",
+      whyEn: "The hoopoe's orange crest with black tips opens and closes with its mood — opening when it is excited or alarmed — and it is a mark that cannot be confused with any other bird.",
+    },
+  },
+];
+
+export const STATUS_LABEL: Record<SpeciesStatus, { ar: string; en: string }> = {
+  safe: { ar: "آمن نسبيًا", en: "Fairly safe" },
+  watch: { ar: "يحتاج حماية", en: "Needs protection" },
+  danger: { ar: "مهدد بالانقراض", en: "Endangered" },
+  domestic: { ar: "حيوان مستأنس", en: "Domesticated" },
+};
