@@ -21,13 +21,20 @@
 //     mirrors them (subject/score/total per attempt, game/points per
 //     result), so the account record in Supabase stays the same shape.
 //
-// Features that fundamentally need the platform server — the AI
-// assistant and its voice, photo OCR/translation, handwriting review,
-// live multiplayer (duels, word races, board matches, study rooms,
-// team battles, tournaments, contests), the community, friends, and the
-// admin panel — are NOT faked here: their actions answer with a clear
-// "not available in the GitHub Pages edition" error. See PUBLISHING.md
-// for the full honest list.
+// The smart assistant works in this edition too, in the browser: a
+// local engine answering from the shipped banks + curriculum facts,
+// and optional Gemini with the student's own key (localAi.ts) — the
+// chat surfaces call that engine directly rather than these actions.
+// Assistant voice here is the browser's own speech synthesis (the
+// platform's natural server voice stays hosted-only). Online BOARD
+// matches by code also work, over Supabase Realtime broadcast
+// channels (realtimeMatch.ts, handlers below). Features that still
+// fundamentally need the platform server — photo OCR/translation
+// without a Gemini key, handwriting review, live duels and word
+// races, study rooms, team battles, tournaments, contests, the
+// community, friends, and the admin panel — are NOT faked here:
+// their actions answer with a clear "not available in the GitHub
+// Pages edition" error. See PUBLISHING.md for the full honest list.
 //
 // Only the public anon key is used (supabasePublic.ts). No secret of
 // any kind ships in this file.
@@ -96,7 +103,7 @@ interface SbResult { status: number; body: unknown }
 
 async function sbFetch(path: string, init: RequestInit, accessToken?: string): Promise<SbResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 12000);
   try {
     const res = await fetch(`${SUPABASE_URL}${path}`, {
       ...init,
@@ -937,9 +944,14 @@ const handlers: Record<string, Handler> = {
         retryAfterSeconds: sent.retryAfter,
       };
     }
-    // Unknown email or send failure: answer "none", like the hosted
-    // edition does for unknown identifiers (no account enumeration).
-    return none;
+    // The send itself failed — Supabase answered with an error (its
+    // email/SMTP step is down) or could not be reached at all. Answer
+    // with an explicit `email_send_failed` (NOT the "none" the hosted
+    // edition uses for unknown identifiers): the sign-in screen shows
+    // a clear "email service has a problem — password sign-in works"
+    // message instead of a code box that can never succeed or an
+    // endless spinner.
+    return { ...none, error: "email_send_failed" };
   },
 
   verifyLoginCode: async (args) => {
@@ -2107,6 +2119,81 @@ Object.assign(handlers, {
     else if (slot === "effect") extras.robotEffect = itemId;
     saveExtras(session.userId, extras);
     return { ok: true, error: null };
+  },
+});
+
+// ---------- online board matches (Supabase Realtime, no server) ----------
+//
+// Code matches run over Realtime broadcast channels (realtimeMatch.ts):
+// the two browsers talk through Supabase with the public anon key — no
+// table, no platform server. Quick match / the open-challenges lobby
+// stay server-only in this edition (they need a shared waiting list),
+// so those two actions keep the honest not-available answer.
+
+async function rtPlayer(): Promise<import("./realtimeMatch").RtPlayer> {
+  const session = await requireSession();
+  const profile = await fetchProfile(session);
+  const pub = profile ? toPublicUser(session, profile) : null;
+  return {
+    userId: session.userId,
+    name: profile?.name ?? "",
+    avatarPreset: pub?.avatarPreset ?? null,
+    stage: profile?.stage ?? null,
+  };
+}
+
+Object.assign(handlers, {
+  createBoardMatch: async (args: Args) => {
+    const { rtCreateMatch } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    return rtCreateMatch(me, str(args.game) as import("../../server/src/boardgames").BoardGameKind);
+  },
+  joinBoardMatch: async (args: Args) => {
+    const { rtJoinMatch } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    return rtJoinMatch(me, str(args.code));
+  },
+  getBoardMatch: async (args: Args) => {
+    const { rtGetMatch, rtMatchState } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    const m = rtGetMatch(me, num(args.matchId));
+    if (!m || (m.host.userId !== me.userId && m.guest?.userId !== me.userId)) {
+      return { ok: false, error: "match_not_found", match: null };
+    }
+    return { ok: true, error: null, match: rtMatchState(m, me) };
+  },
+  submitBoardMove: async (args: Args) => {
+    const { rtSubmitMove } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    return rtSubmitMove(me, num(args.matchId), str(args.move));
+  },
+  leaveBoardMatch: async (args: Args) => {
+    const { rtLeaveMatch } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    return rtLeaveMatch(me, num(args.matchId));
+  },
+  getBoardMatchHistory: async () => {
+    const session = await currentSession();
+    if (!session) return { matches: [], wins: 0, openMatchId: null, openMatchGame: null };
+    const { rtHistory } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    const { matches, wins, openMatch } = rtHistory(me);
+    return {
+      matches: matches.map((m) => {
+        const opponent = m.host.userId === me.userId ? m.guest : m.host;
+        const mySide = m.host.userId === me.userId ? "host" : "guest";
+        return {
+          id: m.id,
+          game: m.game,
+          opponentName: opponent?.name ?? "",
+          result: m.winnerSide === "draw" ? ("draw" as const) : m.winnerSide === mySide ? ("win" as const) : ("loss" as const),
+          finishedAt: m.finishedAt ? new Date(m.finishedAt).toISOString() : null,
+        };
+      }),
+      wins,
+      openMatchId: openMatch?.id ?? null,
+      openMatchGame: openMatch?.game ?? null,
+    };
   },
 });
 

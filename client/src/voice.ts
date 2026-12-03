@@ -214,6 +214,115 @@ export class AnswerSpeaker {
   }
 }
 
+// ---------- browser speech (Pages edition voice) ----------
+//
+// In the GitHub Pages edition there is no platform server to voice an
+// answer with the natural production voice, so assistant answers from
+// the local/Gemini engines are spoken by the BROWSER's own speech
+// synthesis, with the best Arabic/English voice the device offers.
+// Quality therefore depends on the device (some phones have a good
+// Arabic voice, some only a robotic one, and a few have none) — the UI
+// says this plainly wherever it offers this voice, and the written
+// answer is always there regardless. The hosted edition keeps using
+// the platform voice above for server answers; this speaker is used
+// only for answers that have no server audio (local/Gemini).
+
+export function browserSpeechSupported(): boolean {
+  return typeof window !== "undefined" && "speechSynthesis" in window;
+}
+
+function pickVoice(lang: "ar" | "en"): SpeechSynthesisVoice | null {
+  if (!browserSpeechSupported()) return null;
+  const voices = window.speechSynthesis.getVoices();
+  const want = lang === "ar" ? "ar" : "en";
+  const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(want));
+  if (matching.length === 0) return null;
+  // Prefer natural/neural-sounding voices and the Egyptian Arabic
+  // dialect when the device offers it.
+  const score = (v: SpeechSynthesisVoice): number => {
+    let s = 0;
+    const name = v.name.toLowerCase();
+    if (lang === "ar" && v.lang.toLowerCase().startsWith("ar-eg")) s += 40;
+    if (/natural|neural|premium|enhanced/.test(name)) s += 30;
+    if (name.includes("google")) s += 20;
+    if (name.includes("microsoft")) s += 15;
+    if (v.localService) s += 5;
+    return s;
+  };
+  return [...matching].sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
+/** True when the device has ANY voice for the language (else text-only). */
+export function browserVoiceAvailable(lang: "ar" | "en"): boolean {
+  if (!browserSpeechSupported()) return false;
+  // getVoices() can be empty until voiceschanged fires; an empty list
+  // means "unknown yet", so only a populated list with no match is a
+  // definite no.
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length === 0) return true;
+  return pickVoice(lang) !== null;
+}
+
+/**
+ * Speaks arbitrary assistant text with the device voice, sentence by
+ * sentence so a long answer can be stopped cleanly. One instance per
+ * chat surface, mirroring AnswerSpeaker's contract.
+ */
+export class BrowserSpeaker {
+  private session = 0;
+
+  constructor(private onState: (speaking: boolean) => void) {}
+
+  stop(): void {
+    this.session += 1;
+    if (browserSpeechSupported()) window.speechSynthesis.cancel();
+    this.onState(false);
+  }
+
+  speak(text: string, lang: "ar" | "en"): void {
+    if (!browserSpeechSupported()) return;
+    this.stop();
+    const session = ++this.session;
+    const clean = text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    const sentences = clean.match(/[^.!؟?…]+[.!؟?…]*/g) ?? [clean];
+    const voice = pickVoice(lang);
+    let index = 0;
+    this.onState(true);
+    const next = () => {
+      if (session !== this.session) return;
+      const sentence = sentences[index]?.trim();
+      if (!sentence) {
+        this.onState(false);
+        return;
+      }
+      index += 1;
+      const u = new SpeechSynthesisUtterance(sentence);
+      u.lang = lang === "ar" ? "ar-EG" : "en-US";
+      if (voice) u.voice = voice;
+      u.rate = 0.98;
+      u.onend = next;
+      u.onerror = next;
+      window.speechSynthesis.speak(u);
+    };
+    // Voices may load asynchronously; a short defer lets pickVoice see
+    // them on first use without delaying feedback noticeably.
+    if (window.speechSynthesis.getVoices().length === 0) {
+      const onVoices = () => {
+        window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
+        next();
+      };
+      window.speechSynthesis.addEventListener("voiceschanged", onVoices);
+      window.setTimeout(() => {
+        window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
+        next();
+      }, 600);
+    } else {
+      next();
+    }
+  }
+}
+
 /** Plays one short standalone clip (a pronunciation model sentence). */
 export function playClip(url: string): HTMLAudioElement {
   const el = new Audio();

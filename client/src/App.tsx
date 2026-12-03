@@ -252,6 +252,16 @@ function passwordChecks(pw: string): { len: boolean; mix: boolean; varied: boole
   };
 }
 
+/** Races a promise against a hard timeout so an auth button can never spin forever. */
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_resolve, reject) => {
+      window.setTimeout(() => reject(new Error(message)), ms);
+    }),
+  ]);
+}
+
 function passwordIsWeakClient(pw: string): boolean {
   const c = passwordChecks(pw);
   return !(c.len && c.mix && c.varied);
@@ -976,17 +986,17 @@ function AuthScreen({
   };
 
   const loginM = useMutation({
-    mutationFn: async () => await api.login({ identifier, password, remember }),
+    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), 25000, "auth_timeout"),
     onSuccess: finish,
     onError: () => setError(t(lang, "authErrGeneric")),
   });
   const registerM = useMutation({
-    mutationFn: async () => await api.register({
+    mutationFn: async () => await withTimeout(api.register({
       name: name.trim(), identifier, password, role,
       stage: role === "student" ? stage : null,
       grade: role === "student" ? grade : null,
       remember,
-    }),
+    }), 30000, "auth_timeout"),
     onSuccess: (res) => {
       if (!res.ok && res.error === "identifier_taken") {
         // Not a dead end: the account exists, so offer to sign in with
@@ -1027,8 +1037,18 @@ function AuthScreen({
     onError: () => setError(t(lang, "authErrGeneric")),
   });
   const requestOtpM = useMutation({
-    mutationFn: async () => await api.requestLoginCode({ identifier }),
+    mutationFn: async () => await withTimeout(api.requestLoginCode({ identifier }), 20000, "otp_send_timeout"),
     onSuccess: (res) => {
+      if (res.error === "email_send_failed") {
+        // The email could not be sent at all (Supabase's email/SMTP
+        // step failed or is unreachable): say so plainly and point to
+        // password sign-in, which does not depend on email delivery.
+        setOtpCode(null);
+        setOtpChannel(null);
+        setOtpNoAccount(false);
+        setError(t(lang, "otpSendFailed"));
+        return;
+      }
       if (res.error === "account_banned") {
         // Banned account: no code is issued on any channel — say so
         // plainly instead of showing a code box that can never succeed.
@@ -1055,7 +1075,7 @@ function AuthScreen({
         setOtpWait(0);
       }
     },
-    onError: () => setError(t(lang, "authErrGeneric")),
+    onError: (e) => setError(e instanceof Error && e.message === "otp_send_timeout" ? t(lang, "otpSendFailed") : t(lang, "authErrGeneric")),
   });
   const verifyOtpM = useMutation({
     mutationFn: async () => await api.verifyLoginCode({ identifier, code: otpInput.trim(), remember }),
@@ -1068,9 +1088,10 @@ function AuthScreen({
     onError: () => setError(t(lang, "authErrGeneric")),
   });
   const resendPendingM = useMutation({
-    mutationFn: async () => await api.requestLoginCode({ identifier }),
+    mutationFn: async () => await withTimeout(api.requestLoginCode({ identifier }), 20000, "otp_send_timeout"),
     onSuccess: (res) => {
       if (res.error === "account_banned") { setError(t(lang, "authErrBanned")); return; }
+      if (res.error === "email_send_failed") { setError(t(lang, "otpSendFailed")); return; }
       if (res.channel === "none") { setError(t(lang, "otpNoAccount")); return; }
       setPendingVerify((prev) => prev ? {
         ...prev,
@@ -1089,7 +1110,7 @@ function AuthScreen({
         setPendingWait(0);
       }
     },
-    onError: () => setError(t(lang, "authErrGeneric")),
+    onError: (e) => setError(e instanceof Error && e.message === "otp_send_timeout" ? t(lang, "otpSendFailed") : t(lang, "authErrGeneric")),
   });
 
   const submitAuth = () => {

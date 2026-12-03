@@ -93,6 +93,7 @@ function numFmt(lang: Lang): Intl.NumberFormat {
 function matchErrText(lang: Lang, error: string | null): string {
   switch (error) {
     case "match_not_found": return t(lang, "arcadeErrNotFound");
+    case "realtime_unreachable": return t(lang, "arcadeErrRealtime");
     case "match_own": return t(lang, "arcadeErrOwn");
     case "match_full": return t(lang, "arcadeErrFull");
     default: return t(lang, "arcadeErrGeneric");

@@ -20,8 +20,12 @@ GRADE_SUBJECTS, gradeName, subjectName, t, type DictKey, type Lang,
 } from "./i18n";
 import { prepareQuestionPhoto, type PreparedPhoto } from "./photoAsk";
 import {
-AnswerSpeaker, speechRecognitionSupported, startListening, type ListenHandle,
+AnswerSpeaker, BrowserSpeaker, browserSpeechSupported, speechRecognitionSupported, startListening, type ListenHandle,
 } from "./voice";
+import {
+askAssistantPhotoSmart, askAssistantSmart, type AiUsedSource,
+} from "./localAi";
+import { AiSettingsButton, AiSettingsPanel, AiSourceBadge } from "./AiSettings";
 import { PronunciationPanel } from "./Pronunciation";
 import { robotAnimClass, robotArtOf, robotColorFilter, robotColorFilterAnim, robotDanceOf, robotOutfitImage } from "./robotCustom";
 import { RobotFigure } from "./RobotFigure";
@@ -37,6 +41,8 @@ interface Msg {
   answerId?: number;
   imageUrl?: string;
   recognized?: string;
+  /** Which engine produced this answer (server / local / Gemini) — badged under the answer. */
+  source?: AiUsedSource;
 }
 
 const SUGGESTION_KEYS: DictKey[] = ["assistantSug1", "assistantSug2", "assistantSug3"];
@@ -78,6 +84,8 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState(false);
   const [pronOpen, setPronOpen] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [photoNeedsGemini, setPhotoNeedsGemini] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
@@ -87,35 +95,57 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
   if (!speakerRef.current) {
     speakerRef.current = new AnswerSpeaker((on) => setSpeaking(on));
   }
+  // Browser-voice speaker for local/Gemini answers (no server audio):
+  // the device's own speech synthesis, best voice for the language.
+  const browserSpeakerRef = useRef<BrowserSpeaker | null>(null);
+  if (!browserSpeakerRef.current) {
+    browserSpeakerRef.current = new BrowserSpeaker((on) => setSpeaking(on));
+  }
 
   useEffect(() => () => {
     listenRef.current?.stop();
     speakerRef.current?.stop();
+    browserSpeakerRef.current?.stop();
   }, []);
+
+  /** Speaks an answer: the platform voice for server answers, the browser voice otherwise. */
+  const speakAnswer = (res: { answerId?: number; answer: string }) => {
+    if (res.answerId !== undefined && token) {
+      void speakerRef.current?.play(token, res.answerId, lang);
+    } else {
+      browserSpeakerRef.current?.speak(res.answer, lang);
+    }
+  };
+  const stopSpeaking = () => {
+    speakerRef.current?.stop();
+    browserSpeakerRef.current?.stop();
+  };
 
   const askM = useMutation({
     mutationFn: async (args: { question: string; referenceWhy?: string; referenceAnswer?: string; subjectName?: string }) =>
-      await api.askAssistant({
+      await askAssistantSmart({
         token: token ?? "",
         lang,
         question: args.question,
-        subject: args.subjectName ?? (subject ? subjectName(subject, lang) : undefined),
+        grade,
+        subjectId: subject,
+        subjectLabel: args.subjectName,
         referenceWhy: args.referenceWhy,
         referenceAnswer: args.referenceAnswer,
       }),
     onSuccess: (res) => {
-      setMessages((m) => [...m, { role: "assistant", text: res.answer, answerId: res.answerId }]);
-      if (voiceOn && token) void speakerRef.current?.play(token, res.answerId, lang);
+      setMessages((m) => [...m, { role: "assistant", text: res.answer, answerId: res.answerId, source: res.source }]);
+      if (voiceOn) speakAnswer(res);
     },
     onError: () => setFailed(true),
   });
 
   const photoM = useMutation({
     mutationFn: async (args: { photo: PreparedPhoto; note: string }) =>
-      await api.askAssistantPhoto({
+      await askAssistantPhotoSmart({
         token: token ?? "",
         lang,
-        subject: subject ? subjectName(subject, lang) : undefined,
+        subjectId: subject,
         note: args.note || undefined,
         imageMime: args.photo.mimeType,
         imageData: args.photo.dataBase64,
@@ -126,10 +156,14 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
         text: res.answer,
         answerId: res.answerId,
         recognized: res.questionText,
+        source: res.source,
       }]);
-      if (voiceOn && token) void speakerRef.current?.play(token, res.answerId, lang);
+      if (voiceOn) speakAnswer(res);
     },
-    onError: () => setFailed(true),
+    onError: (e) => {
+      if (e instanceof Error && e.message === "photo_needs_gemini") setPhotoNeedsGemini(true);
+      else setFailed(true);
+    },
   });
 
   const pending = askM.isPending || photoM.isPending;
@@ -140,6 +174,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
     if (photo) {
       if (question.length > 0 && question.length < 2) return;
       setFailed(false);
+      setPhotoNeedsGemini(false);
       setMessages((m) => [...m, {
         role: "user",
         text: question || t(lang, "assistantPhoto"),
@@ -153,6 +188,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
     }
     if (question.length < 2) return;
     setFailed(false);
+    setPhotoNeedsGemini(false);
     setMessages((m) => [...m, { role: "user", text: question }]);
     setInput("");
     askM.mutate({ question });
@@ -235,7 +271,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
           <span className="truncate">{t(lang, "assistantTitle")}</span>
         </h1>
         <button type="button"
-          onClick={() => { if (speaking) speakerRef.current?.stop(); setVoiceOn((v) => !v); }}
+          onClick={() => { if (speaking) stopSpeaking(); setVoiceOn((v) => !v); }}
           aria-pressed={voiceOn}
           aria-label={voiceOn ? t(lang, "assistantVoiceOn") : t(lang, "assistantVoiceOff")}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition active:scale-95"
@@ -244,6 +280,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
             : { borderColor: "var(--border)", background: "var(--surface)", color: "var(--ink)" }}>
           {voiceOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
         </button>
+        <AiSettingsButton lang={lang} open={aiSettingsOpen} onToggle={() => setAiSettingsOpen((v) => !v)} />
         <button type="button" onClick={onToggleTheme}
           aria-label={theme === "dark" ? t(lang, "switchToLight") : t(lang, "switchToDark")}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink">
@@ -284,6 +321,12 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
           {lang === "ar" ? "تدريب نطق الإنجليزية" : "English pronunciation training"}
         </button>
       </div>
+
+      {aiSettingsOpen && (
+        <div className="mb-3">
+          <AiSettingsPanel lang={lang} onClose={() => setAiSettingsOpen(false)} />
+        </div>
+      )}
 
       {pronOpen && token && (
         <div className="mb-3 rounded-3xl border border-line bg-surface p-4 shadow-sm">
@@ -346,12 +389,15 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
                   </span>
                 )}
                 {m.text}
-                {m.role === "assistant" && m.answerId !== undefined && token && (
+                {m.role === "assistant" && m.source && (
+                  <span className="block"><AiSourceBadge lang={lang} source={m.source} /></span>
+                )}
+                {m.role === "assistant" && (m.answerId !== undefined || browserSpeechSupported()) && (
                   <span className="mt-2 block">
                     <button type="button"
                       onClick={() => {
-                        if (speaking) speakerRef.current?.stop();
-                        else void speakerRef.current?.play(token, m.answerId!, lang);
+                        if (speaking) stopSpeaking();
+                        else speakAnswer({ answerId: m.answerId, answer: m.text });
                       }}
                       aria-label={speaking ? t(lang, "assistantStopAnswer") : t(lang, "assistantSpeakAnswer")}
                       className="flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-bg px-3 text-xs font-bold text-accent">
@@ -396,6 +442,9 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
       )}
       {photoError && (
         <p className="pt-2 text-xs font-bold" style={{ color: "var(--bad)" }} role="alert">{t(lang, "assistantPhotoInvalid")}</p>
+      )}
+      {photoNeedsGemini && (
+        <p className="pt-2 text-xs font-bold" style={{ color: "var(--gold)" }} role="alert">{t(lang, "aiPhotoNeedsGemini")}</p>
       )}
       {voiceNote && (
         <p className="pt-2 text-xs font-bold" style={{ color: "var(--gold)" }} role="alert">{t(lang, "assistantVoiceUnsupported")}</p>

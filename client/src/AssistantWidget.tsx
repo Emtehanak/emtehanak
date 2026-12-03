@@ -41,8 +41,12 @@ GRADE_SUBJECTS, gradeName, subjectName, t, type DictKey, type Lang,
 } from "./i18n";
 import { prepareQuestionPhoto, type PreparedPhoto } from "./photoAsk";
 import {
-AnswerSpeaker, speechRecognitionSupported, startListening, type ListenHandle,
+AnswerSpeaker, BrowserSpeaker, browserSpeechSupported, speechRecognitionSupported, startListening, type ListenHandle,
 } from "./voice";
+import {
+askAssistantPhotoSmart, askAssistantSmart, type AiUsedSource,
+} from "./localAi";
+import { AiSettingsButton, AiSettingsPanel, AiSourceBadge } from "./AiSettings";
 import { PronunciationPanel } from "./Pronunciation";
 import { robotAnimClass, robotArtOf, robotColorFilter, robotColorFilterAnim, robotDanceOf, robotOutfitImage } from "./robotCustom";
 import { RobotFigure } from "./RobotFigure";
@@ -78,6 +82,8 @@ interface Msg {
   answerId?: number;
   imageUrl?: string;
   recognized?: string;
+  /** Which engine produced this answer (server / local / Gemini) — badged under the answer. */
+  source?: AiUsedSource;
 }
 
 const SUGGESTION_KEYS: DictKey[] = ["assistantSug1", "assistantSug2", "assistantSug3"];
@@ -115,6 +121,8 @@ export function AssistantWidget({ lang, token, user }: {
   const [voiceNote, setVoiceNote] = useState(false);
   const [pronOpen, setPronOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [photoNeedsGemini, setPhotoNeedsGemini] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const moodTimer = useRef<number | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
@@ -124,6 +132,11 @@ export function AssistantWidget({ lang, token, user }: {
   const speakerRef = useRef<AnswerSpeaker | null>(null);
   if (!speakerRef.current) {
     speakerRef.current = new AnswerSpeaker((on) => setSpeaking(on));
+  }
+  // Browser-voice speaker for local/Gemini answers (no server audio).
+  const browserSpeakerRef = useRef<BrowserSpeaker | null>(null);
+  if (!browserSpeakerRef.current) {
+    browserSpeakerRef.current = new BrowserSpeaker((on) => setSpeaking(on));
   }
 
   // Robot customization (تخصيص الروبوت): the equipped outfit artwork
@@ -151,24 +164,39 @@ export function AssistantWidget({ lang, token, user }: {
     if (moodTimer.current) window.clearTimeout(moodTimer.current);
     listenRef.current?.stop();
     speakerRef.current?.stop();
+    browserSpeakerRef.current?.stop();
   }, []);
 
-  const celebrate = (answerId: number) => {
+  /** Speaks an answer: the platform voice for server answers, the browser voice otherwise. */
+  const speakAnswer = (res: { answerId?: number; answer: string }) => {
+    if (res.answerId !== undefined) {
+      void speakerRef.current?.play(token, res.answerId, lang);
+    } else {
+      browserSpeakerRef.current?.speak(res.answer, lang);
+    }
+  };
+  const stopSpeaking = () => {
+    speakerRef.current?.stop();
+    browserSpeakerRef.current?.stop();
+  };
+
+  const celebrate = (res: { answerId?: number; answer: string }) => {
     settleMood("happy", 3500);
-    if (voiceOn) void speakerRef.current?.play(token, answerId, lang);
+    if (voiceOn) speakAnswer(res);
   };
 
   const askM = useMutation({
     mutationFn: async (args: { question: string }) =>
-      await api.askAssistant({
+      await askAssistantSmart({
         token,
         lang,
         question: args.question,
-        subject: subject ? subjectName(subject, lang) : undefined,
+        grade,
+        subjectId: subject,
       }),
     onSuccess: (res) => {
-      setMessages((m) => [...m, { role: "assistant", text: res.answer, answerId: res.answerId }]);
-      celebrate(res.answerId);
+      setMessages((m) => [...m, { role: "assistant", text: res.answer, answerId: res.answerId, source: res.source }]);
+      celebrate(res);
     },
     onError: () => {
       setFailed(true);
@@ -178,10 +206,10 @@ export function AssistantWidget({ lang, token, user }: {
 
   const photoM = useMutation({
     mutationFn: async (args: { photo: PreparedPhoto; note: string }) =>
-      await api.askAssistantPhoto({
+      await askAssistantPhotoSmart({
         token,
         lang,
-        subject: subject ? subjectName(subject, lang) : undefined,
+        subjectId: subject,
         note: args.note || undefined,
         imageMime: args.photo.mimeType,
         imageData: args.photo.dataBase64,
@@ -192,11 +220,13 @@ export function AssistantWidget({ lang, token, user }: {
         text: res.answer,
         answerId: res.answerId,
         recognized: res.questionText,
+        source: res.source,
       }]);
-      celebrate(res.answerId);
+      celebrate(res);
     },
-    onError: () => {
-      setFailed(true);
+    onError: (e) => {
+      if (e instanceof Error && e.message === "photo_needs_gemini") setPhotoNeedsGemini(true);
+      else setFailed(true);
       setMood("wave");
     },
   });
@@ -210,6 +240,7 @@ export function AssistantWidget({ lang, token, user }: {
     if (photo) {
       if (question.length > 0 && question.length < 2) return;
       setFailed(false);
+      setPhotoNeedsGemini(false);
       setMessages((m) => [...m, {
         role: "user",
         text: question || t(lang, "assistantPhoto"),
@@ -223,6 +254,7 @@ export function AssistantWidget({ lang, token, user }: {
     }
     if (question.length < 2) return;
     setFailed(false);
+    setPhotoNeedsGemini(false);
     setMessages((m) => [...m, { role: "user", text: question }]);
     setInput("");
     askM.mutate({ question });
@@ -370,6 +402,7 @@ export function AssistantWidget({ lang, token, user }: {
                     : t(lang, "assistantStatus")}
               </p>
             </div>
+            <AiSettingsButton lang={lang} open={aiSettingsOpen} onToggle={() => { setAiSettingsOpen((v) => !v); setPronOpen(false); }} />
             <button
               type="button"
               onClick={() => setStudioOpen(true)}
@@ -381,7 +414,7 @@ export function AssistantWidget({ lang, token, user }: {
             <button
               type="button"
               onClick={() => {
-                if (speaking) speakerRef.current?.stop();
+                if (speaking) stopSpeaking();
                 setVoiceOn((v) => !v);
               }}
               aria-pressed={voiceOn}
@@ -432,7 +465,12 @@ export function AssistantWidget({ lang, token, user }: {
           </button>
         </div>
 
-        {pronOpen ? (
+        {aiSettingsOpen ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3"
+            style={{ background: "color-mix(in srgb, var(--bg) 68%, transparent)" }}>
+            <AiSettingsPanel lang={lang} onClose={() => setAiSettingsOpen(false)} />
+          </div>
+        ) : pronOpen ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3"
             style={{ background: "color-mix(in srgb, var(--bg) 68%, transparent)" }}>
             <PronunciationPanel lang={lang} token={token} />
@@ -476,12 +514,15 @@ export function AssistantWidget({ lang, token, user }: {
                       </span>
                     )}
                     {m.text}
-                    {m.role === "assistant" && m.answerId !== undefined && (
+                    {m.role === "assistant" && m.source && (
+                      <span className="block"><AiSourceBadge lang={lang} source={m.source} /></span>
+                    )}
+                    {m.role === "assistant" && (m.answerId !== undefined || browserSpeechSupported()) && (
                       <span className="mt-1.5 block">
                         <button type="button"
                           onClick={() => {
-                            if (speaking) speakerRef.current?.stop();
-                            else void speakerRef.current?.play(token, m.answerId!, lang);
+                            if (speaking) stopSpeaking();
+                            else speakAnswer({ answerId: m.answerId, answer: m.text });
                           }}
                           aria-label={speaking ? t(lang, "assistantStopAnswer") : t(lang, "assistantSpeakAnswer")}
                           className="flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-bg px-2.5 text-[11px] font-bold text-accent">
@@ -535,6 +576,11 @@ export function AssistantWidget({ lang, token, user }: {
         {voiceNote && (
           <p className="border-t border-line bg-surface px-3 pt-2 text-xs font-bold" style={{ color: "var(--gold)" }} role="alert">
             {t(lang, "assistantVoiceUnsupported")}
+          </p>
+        )}
+        {photoNeedsGemini && (
+          <p className="border-t border-line bg-surface px-3 pt-2 text-xs font-bold" style={{ color: "var(--gold)" }} role="alert">
+            {t(lang, "aiPhotoNeedsGemini")}
           </p>
         )}
         {listening && (
