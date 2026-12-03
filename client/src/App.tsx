@@ -98,6 +98,7 @@ import { ProgressReportScreen } from "./ProgressReport";
 import { CertificateVerifyBox } from "./CertQr";
 import { profileStyleOf } from "./profileStyles";
 import { api, type ApiRequest, type ApiResponse } from "./api";
+import { isStaticEdition } from "./edition";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import {
@@ -899,6 +900,10 @@ function AuthScreen({
   const [error, setError] = useState<string | null>(null);
   const [resetCode, setResetCode] = useState<string | null>(null);
   const [resetNoAccount, setResetNoAccount] = useState(false);
+  // GitHub Pages edition only: the reset code is emailed by Supabase
+  // (no on-screen code exists), so a successful request shows the
+  // code-entry form with an "check your email" note instead.
+  const [resetSent, setResetSent] = useState(false);
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [resetDone, setResetDone] = useState(false);
@@ -998,6 +1003,16 @@ function AuthScreen({
   const requestResetM = useMutation({
     mutationFn: async () => await api.requestPasswordReset({ identifier }),
     onSuccess: (res) => {
+      if (isStaticEdition()) {
+        // Static edition: the code went to the student's email via
+        // Supabase/Brevo — open the entry form, never claim the
+        // account does not exist (this edition cannot check that
+        // without trying the code, by design).
+        setResetCode(null);
+        setResetNoAccount(false);
+        setResetSent(true);
+        return;
+      }
       setResetCode(res.code);
       setResetNoAccount(res.code === null);
     },
@@ -1223,7 +1238,7 @@ function AuthScreen({
               <input {...FIELDS.requestPasswordReset.identifier} id="reset-identifier" type="text" dir="ltr" value={identifier} onChange={(e) => setIdentifier(e.target.value)}
                 placeholder={t(lang, "identifierPh")} className={inputCls} autoComplete="username" />
               <button type="button" disabled={requestResetM.isPending || identifier.trim().length < 3}
-                onClick={() => { setError(null); setResetNoAccount(false); requestResetM.mutate(); }}
+                onClick={() => { setError(null); setResetNoAccount(false); setResetSent(false); requestResetM.mutate(); }}
                 className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-accent font-display font-bold text-accent disabled:opacity-50">
                 <KeyRound className="h-5 w-5" /> {t(lang, "resetSendCode")}
               </button>
@@ -1239,7 +1254,13 @@ function AuthScreen({
                   <p className="mt-1 text-xs leading-relaxed text-dim">{t(lang, "resetCodeNote")}</p>
                 </div>
               )}
-              {resetCode && (
+              {resetSent && !resetCode && (
+                <div className="pop-in mt-3 rounded-2xl bg-goldsoft p-3.5">
+                  <p className="text-sm text-ink">{t(lang, "otpSentSupabase")}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-dim">{t(lang, "otpSentSupabaseNote")}</p>
+                </div>
+              )}
+              {(resetCode || resetSent) && (
                 <>
                   <label htmlFor="reset-code" className="mb-1.5 mt-4 block text-sm font-bold">{t(lang, "resetCodeLabel")}</label>
                   <input {...FIELDS.resetPassword.code} id="reset-code" type="text" inputMode="numeric" dir="ltr" value={code}
@@ -1253,7 +1274,7 @@ function AuthScreen({
                   {error && (
                     <p className="mt-3 rounded-xl px-3.5 py-2.5 text-sm font-bold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }}>{error}</p>
                   )}
-                  <button type="button" disabled={resetM.isPending || code.length !== 6 || passwordIsWeakClient(newPassword)}
+                  <button type="button" disabled={resetM.isPending || (isStaticEdition() ? code.length !== 8 : code.length !== 6) || passwordIsWeakClient(newPassword)}
                     onClick={() => { setError(null); resetM.mutate(); }}
                     className="mt-3 min-h-12 w-full rounded-2xl bg-accent font-display font-bold text-white disabled:opacity-50">
                     {t(lang, "resetSubmit")}
@@ -1658,8 +1679,9 @@ function AdminPanel({
     queryKey: ["adminOverview", token],
     queryFn: () => api.adminOverview({ token }),
   });
-  // Public launch (النشر العام): live readiness for the Render launch —
-  // real Supabase probe + real platform counts from the admin action.
+  // Public launch (النشر العام): live readiness for the GitHub Pages
+  // launch — real Supabase probe + real platform counts from the admin
+  // action.
   const publishQ = useQuery({
     queryKey: ["adminPublishReadiness", token],
     queryFn: () => api.adminPublishReadiness({ token }),
@@ -2048,7 +2070,7 @@ function AdminPanel({
         )}
       </section>
 
-      {/* ---- public launch readiness (النشر العام على Render) ---- */}
+      {/* ---- public launch readiness (النشر العام على GitHub Pages) ---- */}
       <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-label={t(lang, "publishTitle")}>
         <h2 className="mb-1.5 flex items-center gap-2 font-display text-base font-bold">
           <Rocket className="h-5 w-5 text-accent" /> {t(lang, "publishTitle")}
@@ -2064,9 +2086,9 @@ function AdminPanel({
             <ul className="flex flex-col gap-1.5">
               {[
                 {
-                  ok: publishQ.data.renderConfigReady,
-                  title: t(lang, "publishRenderCfg"),
-                  desc: publishQ.data.renderConfigReady ? t(lang, "publishRenderCfgDesc") : t(lang, "publishRenderCfgMissing"),
+                  ok: publishQ.data.pagesConfigReady,
+                  title: t(lang, "publishPagesCfg"),
+                  desc: publishQ.data.pagesConfigReady ? t(lang, "publishPagesCfgDesc") : t(lang, "publishPagesCfgMissing"),
                 },
                 {
                   ok: publishQ.data.supabaseAuthOk,
@@ -2134,7 +2156,7 @@ function AdminPanel({
             <ol className="flex flex-col gap-1.5">
               {[
                 { title: t(lang, "publishExtGithub"), desc: t(lang, "publishExtGithubDesc") },
-                { title: t(lang, "publishExtRender"), desc: t(lang, "publishExtRenderDesc") },
+                { title: t(lang, "publishExtPages"), desc: t(lang, "publishExtPagesDesc") },
                 { title: t(lang, "publishExtRls"), desc: t(lang, "publishExtRlsDesc") },
                 { title: t(lang, "publishExtSiteUrl"), desc: t(lang, "publishExtSiteUrlDesc") },
                 { title: t(lang, "publishExtTest"), desc: t(lang, "publishExtTestDesc") },
@@ -2156,7 +2178,7 @@ function AdminPanel({
               ))}
             </ol>
 
-            {/* Reality note: what the free Render copy can and cannot do. */}
+            {/* Reality note: what the GitHub Pages edition can and cannot do. */}
             <div className="mt-4 rounded-xl px-3.5 py-3" style={{ background: "var(--bad-soft)" }}>
               <h3 className="mb-1 text-sm font-black" style={{ color: "var(--bad)" }}>{t(lang, "publishRealityTitle")}</h3>
               <p className="text-xs leading-relaxed">{t(lang, "publishRealityDesc")}</p>

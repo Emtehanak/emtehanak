@@ -1,11 +1,15 @@
 -- ============================================================================
 -- Emtehanak × Supabase — RLS TIGHTENING for the public launch (PREPARED)
 -- ============================================================================
--- STATUS: prepared in the repo on 2026-12-03 as part of the Render public
--- launch prep. It has NOT been run yet — running it is one of the owner's
--- launch steps (Supabase dashboard → project "Emtehanak" → SQL Editor →
--- New query → paste this file → Run), to be done when the platform goes
--- public, right before the real outside sign-in test.
+-- STATUS: prepared in the repo on 2026-12-03 as part of the GitHub Pages
+-- public launch prep. It has NOT been run yet — running it is one of the
+-- owner's launch steps (Supabase dashboard → project "Emtehanak" → SQL
+-- Editor → New query → paste this file → Run), to be done when the
+-- platform goes public, right before the real outside sign-in test.
+-- It matters MORE on the Pages edition: there the browser talks to
+-- Supabase directly with the student's own authenticated session, so
+-- these own-row policies are the only thing standing between one
+-- student's rows and every other signed-in student.
 --
 -- WHY: when the Supabase tables were first wired up (2026-12-01), access
 -- was opened with permissive "for all" policies for the anon and
@@ -49,6 +53,9 @@ end $$;
 alter table public.profiles      enable row level security;
 alter table public.attempts      enable row level security;
 alter table public.game_results  enable row level security;
+-- usage_minutes is enabled inside its guarded block in section 6 (the
+-- table may not exist in every environment, so it cannot be altered
+-- unconditionally here).
 
 -- 3) profiles — a student owns exactly one row: their own --------------------
 create policy "profiles: own row read"

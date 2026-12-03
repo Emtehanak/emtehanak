@@ -85,77 +85,73 @@ mobile-first flow with a fixed bottom navigation bar.
 - **Progress** — every attempt and game result is stored server-side per
   account, with JSON export/import.
 
-## Public launch — GitHub + Render + Supabase (prepared 2026-12-03, NOT live yet)
+## Public launch — GitHub Pages + Supabase + Brevo (prepared 2026-12-03, NOT live yet)
 
 > **Step-by-step launch guide: [`PUBLISHING.md`](PUBLISHING.md)** — what is
-> prepared in the code, and the exact remaining owner steps (git push,
-> Render Blueprint, Supabase RLS + Site URL, sign-in test from Egypt). The
-> project is a local Git repository with an initial commit on `main` and
-> `origin` set to `https://github.com/Emtehanak/emtehanak.git`, so the push
-> is a single `git push -u origin main` from any device signed in to the
-> owner's GitHub account.
+> prepared in the code, what the Pages edition honestly cannot do, and the
+> exact remaining owner steps (enable Pages in the repo settings, run the
+> Supabase RLS script + set the Site URL, sign-in test from Egypt). The
+> code is already on GitHub (`Emtehanak/emtehanak`, `main`).
 
-The launch path was corrected on 2026-12-03: **`*.netlify.app` addresses
-are blocked in Egypt**, where the platform's students are, so Netlify is
-out. **GitHub is the permanent publishing source** and the platform's own
-server is deployed on **Render's free plan** (`https://emtehanak.onrender.com`),
-which opens in Egypt and — unlike a static host — runs the full platform.
+The owner's final decision (2026-12-03): **GitHub Pages only** — no
+Render, no other host, no new sign-ups. The public address is
+**https://emtehanak.github.io/emtehanak/**. Earlier paths are cancelled:
+`*.netlify.app` is blocked in Egypt, and Render's free plan demanded a
+card. GitHub is the permanent publishing source: every push to `main`
+rebuilds and redeploys the static site automatically.
+
+**How the public edition works** — Pages serves the static front end;
+**Supabase is the server/database** (Auth accounts + the
+`profiles / attempts / game_results / usage_minutes` tables, each student
+on their own rows under RLS); **Brevo** sends the 8-digit email sign-in
+codes through the project's already-configured Supabase SMTP. The client
+detects the Pages edition (`client/src/edition.ts`) and runs its core
+actions in the browser (`client/src/staticBackend.ts`) against Supabase
+and the shipped question banks (`client/src/staticBanks.ts` +
+`banks/*.json`). The Muse-hosted edition in this same tree keeps its
+full server and is unchanged.
 
 **Prepared in this repo**
 
-- [`standalone/server.ts`](standalone/server.ts) — a standalone Bun server
-  that serves the built client and runs the same server actions and
-  privileged handlers from the same origin, with a local SQLite database
-  (repo migrations applied on first boot) and filesystem blob storage.
-  Verified outside Muse: it builds, boots, serves question banks and
-  registers and stores a real account. AI features use an
-  OpenAI-compatible API when `INFERENCE_API_KEY` is set in the server
-  environment; without it they answer "not configured" and everything
-  else works.
-- [`render.yaml`](render.yaml) — the Render Blueprint: a free web service
-  (Frankfurt region) built by [`standalone/render-build.sh`](standalone/render-build.sh)
-  (which temporarily points the `@hatch/space-sdk` dependency at the
-  vendored copy in `standalone/vendor/` during the build, since the
-  Muse-local path does not exist on Render) and started with
-  `bun standalone/dist/server.js`. Every push to `main` redeploys
-  automatically.
-- [`supabase/tighten-rls.sql`](supabase/tighten-rls.sql) — the launch-time RLS
-  tightening script (prepared, **not run**): drops every existing policy on
-  `profiles` / `attempts` / `game_results` / `usage_minutes` and recreates
-  least-privilege ones — each signed-in student touches only their own rows
-  (`auth.uid()`), while the platform server's anon-key mirror keeps insert
-  (and profile upsert) but loses all reads. This replaces the temporary
-  permissive "for all" policies that were enabled during the 2026-12-01
-  wiring tests.
-- **Admin panel → «النشر العام على Render»** — a live readiness section
-  (admin accounts only) that probes the real Supabase connection, checks
-  `render.yaml` + the standalone server on disk, and shows this same
-  checklist with honest statuses.
+- [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — GitHub
+  Actions: build the static site and deploy it to Pages on every push to
+  `main` (or on demand from the Actions tab).
+- [`pages/build-pages.sh`](pages/build-pages.sh) — builds the client
+  outside Muse (decodes the `.b64` binary twins, uses the vendored
+  space-sdk in `standalone/vendor/`) and assembles `site/` (app +
+  `banks/` + the static-edition flag + `404.html` + `.nojekyll`).
+- [`supabase/tighten-rls.sql`](supabase/tighten-rls.sql) — the launch-time
+  RLS tightening script (prepared, **not run**): drops every existing
+  policy on `profiles` / `attempts` / `game_results` / `usage_minutes`
+  and recreates least-privilege ones — each signed-in student touches
+  only their own rows (`auth.uid()`), while the platform server's
+  anon-key mirror keeps insert (and profile upsert) but loses all reads.
+- **Admin panel → «النشر العام على GitHub Pages»** — a live readiness
+  section (admin accounts only) that probes the real Supabase connection,
+  checks the Pages workflow/build script/static-edition code on disk, and
+  shows this same checklist with honest statuses.
 
-**Free-plan limits, stated plainly**
-
-- The free service **sleeps after ~15 minutes** without traffic; the first
-  visit afterwards takes about a minute to wake it.
-- The free filesystem is **ephemeral and has no persistent disk**: the
-  standalone server's SQLite database and uploaded files are wiped on
-  every deploy / restart / spin-down, so accounts and progress created on
-  the free Render copy are **not durable**. Supabase keeps its mirror and
-  Auth accounts, but the server database is the working store. Durable
-  data = a paid Render instance with a persistent disk mounted at
-  `DATA_DIR` — no code change needed.
+**What the Pages edition cannot do (stated plainly)** — no AI assistant
+or voice, no photo questions/translation/grading, no live multiplayer
+(duels, word races, online board matches, study rooms, tournaments,
+contests, teams), no friends/community/announcements/admin, and
+leaderboards show the student's own numbers only (RLS own-rows). Full
+attempt detail lives in the device's browser; Supabase holds the account
+and the progress summaries. The complete list is in `PUBLISHING.md`.
 
 **Still required outside the code (owner steps, in order)**
 
-1. Push this repository to GitHub: **Emtehanak/emtehanak** (needs the owner's
-   own GitHub sign-in).
-2. In Render (owner's login): *New → Blueprint* → connect the repo → Apply —
-   settings come from `render.yaml`.
-3. In the Supabase dashboard: run `supabase/tighten-rls.sql` once in the SQL
-   Editor, then set **Authentication → URL Configuration → Site URL** to
-   `https://emtehanak.onrender.com` (it still points at `http://localhost:3000`).
-4. Real sign-in test from Egypt: open the Render address on a phone, sign
-   in with an emailed code, and confirm the code arrives and the platform
-   works. Only after this test is the launch actually confirmed.
+1. In the GitHub repo: **Settings → Pages → Build and deployment →
+   Source: GitHub Actions** (one step; no other site, no card). Then run
+   the deploy workflow once from the Actions tab.
+2. In the Supabase dashboard: run `supabase/tighten-rls.sql` once in the
+   SQL Editor, then set **Authentication → URL Configuration → Site URL**
+   to `https://emtehanak.github.io/emtehanak/` (it still points at
+   `http://localhost:3000`).
+3. Real sign-in test from Egypt: open the Pages address on a phone,
+   register, sign in with the emailed code, and confirm the code arrives
+   (via Brevo) and progress saves. Only after this test is the launch
+   actually confirmed.
 
 ## Repository layout
 
@@ -168,7 +164,9 @@ which opens in Egypt and — unlike a static host — runs the full platform.
 | `server/src/privileged.ts` | Host-side handlers (question-bank file loading, Supabase Auth/REST calls) |
 | `server/src/supabase-config.ts` | Supabase connection config — project URL + public `anon` key only, never any secret |
 | `supabase/fix-permissions.sql` | One-time dashboard SQL: table grants + RLS policies for `profiles` / `attempts` / `game_results` |
-| `render.yaml` + `standalone/` | Render Blueprint + the standalone Bun server for the public launch (build/start commands, same-origin client + actions) |
+| `.github/workflows/pages.yml` + `pages/` | GitHub Pages deploy workflow + the static-site build script for the public launch |
+| `client/src/staticBackend.ts` + `staticBanks.ts` | The in-browser backend of the Pages edition (Supabase Auth/tables + shipped question banks) |
+| `standalone/` | The standalone Bun server (kept in the tree; NOT part of the GitHub Pages launch path) |
 | `supabase/tighten-rls.sql` | Launch-time RLS tightening script (prepared, not yet run): per-user `auth.uid()` policies replacing the temporary permissive ones |
 | `server/data/` | The 86 cleaned question banks (JSON, 1,000 questions each) |
 | `drizzle/` | SQL migrations, applied in order |

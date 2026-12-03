@@ -366,7 +366,7 @@ export const PrivilegedContracts = definePrivilegedContracts({
     // actual local Git repository at call time.
     request: z.object({}),
     response: z.object({
-      renderConfigReady: z.boolean(),
+      pagesConfigReady: z.boolean(),
       rlsScriptReady: z.boolean(),
       publishingGuideReady: z.boolean(),
       anonKeyOnly: z.boolean(),

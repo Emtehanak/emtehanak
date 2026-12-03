@@ -381,7 +381,7 @@ export const PrivilegedContracts = definePrivilegedContracts({
     // actual local Git repository at call time.
     request: z.object({}),
     response: z.object({
-      renderConfigReady: z.boolean(),
+      pagesConfigReady: z.boolean(),
       rlsScriptReady: z.boolean(),
       publishingGuideReady: z.boolean(),
       anonKeyOnly: z.boolean(),
@@ -1378,7 +1378,7 @@ export const PrivilegedHandlers = definePrivilegedHandlers(PrivilegedContracts, 
 
   launchPrepStatus: async () => {
     const notReady = {
-      renderConfigReady: false,
+      pagesConfigReady: false,
       rlsScriptReady: false,
       publishingGuideReady: false,
       anonKeyOnly: false,
@@ -1390,20 +1390,23 @@ export const PrivilegedHandlers = definePrivilegedHandlers(PrivilegedContracts, 
     const root = resolveSpaceRoot();
     if (!root) return notReady;
 
-    // render.yaml + the standalone server: the Blueprint must exist and
-    // actually describe the web service Render will run (build + start
-    // commands for the standalone server), and the standalone server
-    // source itself must be present.
-    let renderConfigReady = false;
+    // GitHub Pages launch path (the owner's final decision — no other
+    // host): the deploy workflow must exist and actually build + deploy
+    // the static site, the Pages build script must be present, and the
+    // static-edition client code (Supabase backend + static banks +
+    // public Supabase config) must be in the tree.
+    let pagesConfigReady = false;
     try {
-      const yaml = await readFile(join(root, "render.yaml"), "utf8");
-      renderConfigReady =
-        yaml.includes("type: web") &&
-        yaml.includes("standalone/render-build.sh") &&
-        yaml.includes("standalone/dist/server.js") &&
-        existsSync(join(root, "standalone", "server.ts"));
+      const workflow = await readFile(join(root, ".github", "workflows", "pages.yml"), "utf8");
+      pagesConfigReady =
+        workflow.includes("actions/deploy-pages") &&
+        workflow.includes("pages/build-pages.sh") &&
+        existsSync(join(root, "pages", "build-pages.sh")) &&
+        existsSync(join(root, "client", "src", "staticBackend.ts")) &&
+        existsSync(join(root, "client", "src", "staticBanks.ts")) &&
+        existsSync(join(root, "client", "src", "supabasePublic.ts"));
     } catch {
-      renderConfigReady = false;
+      pagesConfigReady = false;
     }
 
     // RLS script + launch guide: BOTH texts are embedded verbatim in the
@@ -1487,7 +1490,7 @@ export const PrivilegedHandlers = definePrivilegedHandlers(PrivilegedContracts, 
     }
 
     return {
-      renderConfigReady,
+      pagesConfigReady,
       rlsScriptReady,
       publishingGuideReady,
       anonKeyOnly,

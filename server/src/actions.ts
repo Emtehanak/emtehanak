@@ -7684,7 +7684,7 @@ export const Actions = {
 
   adminPublishReadiness: defineAction({
     description:
-      "Admin only: live public-launch (Render) readiness. Every flag is verified at call time, never assumed: the Supabase connection is probed live (Auth + data tables), the launch files are checked on disk (render.yaml contents + the standalone server source, supabase/tighten-rls.sql contents, PUBLISHING.md presence), the source tree is scanned for any service_role key (only the public anon key may ship), the local Git repository state is read from git itself (branch, origin remote, whether a commit exists), and the platform's real accounts and finished attempts are counted. The steps that live outside the code (GitHub push — the remote repo is still empty and no push has happened — Render service creation, running the RLS script, an outside sign-in test from Egypt) are NOT reported here as done; the panel lists them separately as owner steps.",
+      "Admin only: live public-launch (GitHub Pages) readiness. Every flag is verified at call time, never assumed: the Supabase connection is probed live (Auth + data tables), the launch files are checked on disk (the Pages deploy workflow + build script + static-edition client code, the RLS script embedded in the shipped launch kit, PUBLISHING.md presence), the source tree is scanned for any service_role key (only the public anon key may ship), the local Git repository state is read from git itself (branch, origin remote, whether a commit exists), and the platform's real accounts and finished attempts are counted. The steps that live outside the code (enabling Pages in the GitHub repo settings, running the RLS script, updating the Supabase Site URL, an outside sign-in test from Egypt) are NOT reported here as done; the panel lists them separately as owner steps.",
     request: z.object({ token: z.string().min(10).max(120) }),
     privileged: [PrivilegedContracts.supabaseStatus, PrivilegedContracts.launchPrepStatus],
     response: z.object({
@@ -7695,7 +7695,7 @@ export const Actions = {
       supabaseError: z.string().nullable(),
       accounts: z.number(),
       attempts: z.number(),
-      renderConfigReady: z.boolean(),
+      pagesConfigReady: z.boolean(),
       rlsScriptReady: z.boolean(),
       publishingGuideReady: z.boolean(),
       anonKeyOnly: z.boolean(),
@@ -7712,7 +7712,7 @@ export const Actions = {
       supabaseError: string | null;
       accounts: number;
       attempts: number;
-      renderConfigReady: boolean;
+      pagesConfigReady: boolean;
       rlsScriptReady: boolean;
       publishingGuideReady: boolean;
       anonKeyOnly: boolean;
@@ -7729,7 +7729,7 @@ export const Actions = {
         supabaseError: null as string | null,
         accounts: 0,
         attempts: 0,
-        renderConfigReady: false,
+        pagesConfigReady: false,
         rlsScriptReady: false,
         publishingGuideReady: false,
         anonKeyOnly: false,
@@ -7755,7 +7755,7 @@ export const Actions = {
         // Keep the unreachable defaults above.
       }
       let prep = {
-        renderConfigReady: false,
+        pagesConfigReady: false,
         rlsScriptReady: false,
         publishingGuideReady: false,
         anonKeyOnly: false,
