@@ -22,29 +22,36 @@
 //     result), so the account record in Supabase stays the same shape.
 //
 // The smart assistant works in this edition too, in the browser: a
-// local engine answering from the shipped banks + curriculum facts,
-// and optional Gemini with the student's own key (localAi.ts) — the
-// chat surfaces call that engine directly rather than these actions.
-// Assistant voice here is the browser's own speech synthesis (the
-// platform's natural server voice stays hosted-only), and the spoken
-// surfaces (topic explanations, read-aloud questions, the oral exam,
-// pronunciation and recitation models) speak through it too. Online
-// BOARD matches work in full — by code, by quick match and through
-// the open-challenges lobby — over Supabase Realtime (realtimeMatch.ts).
-// Points, levels and ranks merge this device's rows with the
-// account's Supabase-mirrored totals, so they match the hosted
-// edition across devices. The admin panel works as well: accounts,
-// roles, points and level/rank control read and write the shared
-// Supabase tables, while bans, announcements, curriculum-fact edits
-// and guardian links live in a device-wide store (the four Supabase
-// tables have no room for them) — real on the managing device, as
-// PUBLISHING.md states honestly. Features that still fundamentally
-// need the platform server — photo OCR/translation without a Gemini
-// key, handwriting review, live duels and word races, study rooms,
-// team battles, tournaments, the community and friends — are NOT
-// faked here: their actions answer with a clear "not available in
-// the GitHub Pages edition" error. See PUBLISHING.md for the full
-// honest list.
+// local engine answering greetings and everyday chat, general
+// knowledge, the shipped banks + curriculum facts, and optional
+// Gemini with the student's own key (localAi.ts) — the chat surfaces
+// call that engine directly rather than these actions. Voice here is
+// the free neural Read-Aloud voice (edgeTts.ts — a natural Egyptian
+// Arabic neural voice, primary everywhere) with the browser's own
+// speech synthesis as fallback; the platform's Helio server voice
+// itself stays hosted-only. The spoken surfaces (assistant answers,
+// topic explanations, read-aloud questions, the oral exam,
+// pronunciation and recitation models) all speak through that chain.
+// Online BOARD matches work in full — by code, by quick match and
+// through the open-challenges lobby — over Supabase Realtime
+// (realtimeMatch.ts), and so do the LIVE CONTESTS and the WEEKLY
+// TOURNAMENT (realtimeSocial.ts), with the same points and rules.
+// Quests, the daily reward box, seasonal challenges and the
+// notification center are computed locally from the student's own
+// recorded activity with the hosted edition's exact rules. Points,
+// levels and ranks merge this device's rows with the account's
+// Supabase-mirrored totals, so they match the hosted edition across
+// devices. The admin panel works as well: accounts, roles, points
+// and level/rank control read and write the shared Supabase tables,
+// while bans, announcements, curriculum-fact edits and guardian
+// links live in a device-wide store (the four Supabase tables have
+// no room for them) — real on the managing device, as PUBLISHING.md
+// states honestly. Features that still fundamentally need the
+// platform server — photo OCR/translation without a Gemini key,
+// handwriting review, live duels and word races, study rooms, team
+// battles, the community and friends — are NOT faked here: their
+// actions answer with a clear "not available in the GitHub Pages
+// edition" error. See PUBLISHING.md for the full honest list.
 //
 // Only the public anon key is used (supabasePublic.ts). No secret of
 // any kind ships in this file.
@@ -4054,6 +4061,1492 @@ Object.assign(handlers, {
     return { ok: true, error: null };
   },
 });
+
+// ---------- quests, daily reward box, seasons, notifications ----------
+//
+// Mirrors of the hosted edition's gamification rules, computed from
+// the student's OWN local activity (attempts + game-result rows on
+// this device, merged with the Supabase-mirrored pool exactly like
+// getGameStats) — the same definitions, targets, rewards, streak
+// math and dedupe refs as server/src/actions.ts, so a quest claimed
+// here pays the same points into the same pool (a local game-result
+// row, mirrored to Supabase like every other result). Cross-device
+// note, honestly: progress counts this device's recorded activity
+// plus the mirrored points totals; the hosted edition counts its
+// server-side rows. The rules and rewards are identical.
+
+function leagueWeekStartLocal(today: string): string {
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  return shiftLocalDate(today, -((dow + 6) % 7));
+}
+
+function loadPoolRefs(userId: string): Record<string, number> {
+  return readJson<Record<string, number>>(`${DATA_PREFIX}poolrefs.${userId}`, {});
+}
+function savePoolRefs(userId: string, refs: Record<string, number>): void {
+  writeJson(`${DATA_PREFIX}poolrefs.${userId}`, refs);
+}
+
+/** Awards pool points exactly once per `ref` (mirrors insertPoolRow). */
+function awardPoolPoints(
+  session: SbSession,
+  opts: { gameType: string; points: number; ref: string; subject: string; correct?: number; total?: number; localDate: string },
+): number {
+  const refs = loadPoolRefs(session.userId);
+  if (typeof refs[opts.ref] === "number") return refs[opts.ref]!;
+  addGameRow(session.userId, {
+    gameType: opts.gameType,
+    subject: opts.subject,
+    grade: "",
+    points: opts.points,
+    correct: opts.correct ?? 0,
+    total: opts.total ?? 0,
+    dailyBonus: false,
+    localDate: opts.localDate,
+  });
+  refs[opts.ref] = opts.points;
+  savePoolRefs(session.userId, refs);
+  if (opts.points !== 0) void mirrorGameResult(session, opts.gameType, opts.points);
+  return opts.points;
+}
+
+
+/** The client's `today` arg, validated; falls back to the device's
+ *  local calendar date so a missing/garbled arg can never crash the
+ *  date math (the hosted server always uses its own clock). */
+function todayArg(args: Args): string {
+  const t = str(args.today);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(`${t}T00:00:00Z`))) return t;
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+const QUEST_DEFS_LOCAL = [
+  { id: "d_exam20", period: "daily", target: 20, reward: 30 },
+  { id: "d_games3", period: "daily", target: 3, reward: 25 },
+  { id: "d_points100", period: "daily", target: 100, reward: 40 },
+  { id: "d_win1", period: "daily", target: 1, reward: 35 },
+  { id: "w_exam100", period: "weekly", target: 100, reward: 120 },
+  { id: "w_games10", period: "weekly", target: 10, reward: 100 },
+  { id: "w_days3", period: "weekly", target: 3, reward: 90 },
+  { id: "w_points500", period: "weekly", target: 500, reward: 150 },
+] as const;
+
+const PLAYED_ROUND_TYPES_LOCAL: readonly string[] = [
+  "speed", "truefalse", "order", "match", "classify", "memory",
+  "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots",
+  "breakthrough", "ultimate", "quoridor", "snakes",
+  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle",
+];
+const PAYOUT_TYPES_LOCAL: readonly string[] = ["quest", "rewardbox", "friend", "admin", "season"];
+
+async function questProgressLocal(userId: string, today: string): Promise<Map<string, number>> {
+  const weekStart = leagueWeekStartLocal(today);
+  const weekEnd = shiftLocalDate(weekStart, 6);
+  const attempts = loadAttempts(userId);
+  const games = loadGameResults(userId);
+  const inWeek = (d: string) => d >= weekStart && d <= weekEnd;
+  let dExam = 0, wExam = 0, dGames = 0, wGames = 0, dPoints = 0, wPoints = 0;
+  const activeDays = new Set<string>();
+  for (const a of attempts) {
+    const day = a.createdAt.slice(0, 10);
+    if (day === today) dExam += a.total;
+    if (inWeek(day)) {
+      wExam += a.total;
+      activeDays.add(day);
+    }
+  }
+  for (const r of games) {
+    const played = PLAYED_ROUND_TYPES_LOCAL.includes(r.gameType);
+    if (played && r.localDate === today) dGames++;
+    if (played && inWeek(r.localDate)) {
+      wGames++;
+      activeDays.add(r.localDate);
+    }
+    if (!PAYOUT_TYPES_LOCAL.includes(r.gameType)) {
+      if (r.localDate === today) dPoints += r.points;
+      if (inWeek(r.localDate)) wPoints += r.points;
+    }
+  }
+  // Daily online-match win: the Pages edition's board matches award
+  // no pool points, so wins are counted from the realtime match
+  // history (finished matches I won today) instead of pool refs.
+  let dWins = 0;
+  try {
+    const { rtHistory } = await import("./realtimeMatch");
+    // Only the account id matters for history lookups — no profile
+    // fetch (and no network) is needed to count today's wins.
+    const me = { userId, name: "", avatarPreset: null, stage: null };
+    const { matches } = rtHistory(me);
+    for (const m of matches) {
+      if (!m.finishedAt) continue;
+      const day = new Date(m.finishedAt).toISOString().slice(0, 10);
+      if (day !== today) continue;
+      const mySide = m.host.userId === me.userId ? "host" : "guest";
+      if (m.winnerSide === mySide) dWins++;
+    }
+  } catch { /* no realtime history on this device */ }
+  return new Map([
+    ["d_exam20", dExam],
+    ["d_games3", dGames],
+    ["d_points100", dPoints],
+    ["d_win1", dWins],
+    ["w_exam100", wExam],
+    ["w_games10", wGames],
+    ["w_days3", activeDays.size],
+    ["w_points500", wPoints],
+  ]);
+}
+
+function questPeriodKeyLocal(def: (typeof QUEST_DEFS_LOCAL)[number], today: string): string {
+  return def.period === "daily" ? today : leagueWeekStartLocal(today);
+}
+
+function rewardPointsForStreakLocal(streak: number): number {
+  return 10 + 5 * Math.min(Math.max(streak - 1, 0), 8) + (streak % 7 === 0 ? 50 : 0);
+}
+
+interface LocalRewardClaim { localDate: string; streak: number; points: number }
+function loadRewardClaims(userId: string): LocalRewardClaim[] {
+  return readJson<LocalRewardClaim[]>(`${DATA_PREFIX}rewards.${userId}`, []);
+}
+function saveRewardClaims(userId: string, rows: LocalRewardClaim[]): void {
+  writeJson(`${DATA_PREFIX}rewards.${userId}`, rows);
+}
+
+type SeasonKeyLocal = "school" | "midyear" | "ramadan" | "final";
+interface SeasonInstanceLocal { id: string; key: SeasonKeyLocal; start: string; end: string }
+const RAMADAN_WINDOWS_LOCAL: Record<number, [string, string]> = {
+  2026: ["2026-02-18", "2026-03-19"],
+  2027: ["2027-02-08", "2027-03-09"],
+  2028: ["2028-01-28", "2028-02-26"],
+};
+function seasonInstancesLocal(): SeasonInstanceLocal[] {
+  const out: SeasonInstanceLocal[] = [];
+  for (let y = 2025; y <= 2028; y++) {
+    out.push({ id: `school_${y}`, key: "school", start: `${y}-09-01`, end: `${y}-10-15` });
+    out.push({ id: `midyear_${y}`, key: "midyear", start: `${y}-12-10`, end: `${y + 1}-01-31` });
+    out.push({ id: `final_${y}`, key: "final", start: `${y}-05-01`, end: `${y}-06-15` });
+    const ramadan = RAMADAN_WINDOWS_LOCAL[y];
+    if (ramadan) out.push({ id: `ramadan_${y}`, key: "ramadan", start: ramadan[0], end: ramadan[1] });
+  }
+  return out.sort((a, b) => (a.start < b.start ? -1 : 1));
+}
+function seasonForLocal(today: string): { active: SeasonInstanceLocal | null; next: SeasonInstanceLocal | null } {
+  const all = seasonInstancesLocal();
+  const active = all.find((s) => today >= s.start && today <= s.end) ?? null;
+  const next = all.find((s) => s.start > today) ?? null;
+  return { active, next };
+}
+function daysBetweenLocal(a: string, b: string): number {
+  const ms = new Date(`${b}T00:00:00Z`).getTime() - new Date(`${a}T00:00:00Z`).getTime();
+  return Math.round(ms / 86400000);
+}
+const SEASON_TASK_DEFS_LOCAL = [
+  { id: "s_questions", target: 150, reward: 80 },
+  { id: "s_games", target: 10, reward: 60 },
+  { id: "s_points", target: 500, reward: 100 },
+  { id: "s_days", target: 5, reward: 70 },
+] as const;
+
+function seasonProgressLocal(userId: string, start: string, end: string): Map<string, number> {
+  const attempts = loadAttempts(userId);
+  const games = loadGameResults(userId);
+  const inWindow = (d: string) => d >= start && d <= end;
+  let questions = 0, gamesCount = 0, points = 0;
+  const activeDays = new Set<string>();
+  for (const a of attempts) {
+    const day = a.createdAt.slice(0, 10);
+    if (inWindow(day)) {
+      questions += a.total;
+      activeDays.add(day);
+    }
+  }
+  for (const r of games) {
+    if (!inWindow(r.localDate)) continue;
+    if (PLAYED_ROUND_TYPES_LOCAL.includes(r.gameType)) {
+      gamesCount++;
+      activeDays.add(r.localDate);
+    }
+    if (!PAYOUT_TYPES_LOCAL.includes(r.gameType) && r.gameType !== "tournament") points += r.points;
+  }
+  return new Map([
+    ["s_questions", questions],
+    ["s_games", gamesCount],
+    ["s_points", points],
+    ["s_days", activeDays.size],
+  ]);
+}
+
+interface LocalSeasonCert { seasonId: string; serial: number; createdAt: string }
+function loadSeasonCerts(userId: string): LocalSeasonCert[] {
+  return readJson<LocalSeasonCert[]>(`${DATA_PREFIX}seasoncerts.${userId}`, []);
+}
+function saveSeasonCerts(userId: string, rows: LocalSeasonCert[]): void {
+  writeJson(`${DATA_PREFIX}seasoncerts.${userId}`, rows);
+}
+
+// ---------- notifications (device store, state-materialized) ----------
+
+interface StoredNotification {
+  id: number;
+  kind: string;
+  ref: string;
+  meta: Record<string, string>;
+  read: boolean;
+  createdAt: string;
+}
+function loadNotifications(userId: string): StoredNotification[] {
+  return readJson<StoredNotification[]>(`${DATA_PREFIX}notifications.${userId}`, []);
+}
+function saveNotifications(userId: string, rows: StoredNotification[]): void {
+  writeJson(`${DATA_PREFIX}notifications.${userId}`, rows.slice(0, 80));
+}
+function pushNotification(userId: string, kind: string, ref: string, meta: Record<string, string> = {}): void {
+  const rows = loadNotifications(userId);
+  if (rows.some((r) => r.ref === ref)) return;
+  const id = rows.reduce((m, r) => Math.max(m, r.id), 0) + 1;
+  rows.unshift({ id, kind, ref, meta, read: false, createdAt: new Date().toISOString() });
+  saveNotifications(userId, rows);
+}
+
+async function materializeNotifications(session: SbSession, today: string): Promise<void> {
+  const userId = session.userId;
+  const claims = loadRewardClaims(userId);
+  if (!claims.some((c) => c.localDate === today)) {
+    pushNotification(userId, "reward", `reward:${today}`);
+  }
+  const progress = await questProgressLocal(userId, today);
+  const refs = loadPoolRefs(userId);
+  for (const def of QUEST_DEFS_LOCAL) {
+    if ((progress.get(def.id) ?? 0) >= def.target) {
+      const ref = `quest:${def.id}:${questPeriodKeyLocal(def, today)}`;
+      if (typeof refs[ref] !== "number") {
+        pushNotification(userId, "quest", `questready:${def.id}:${questPeriodKeyLocal(def, today)}`, { questId: def.id });
+      }
+    }
+  }
+  const { active } = seasonForLocal(today);
+  if (active) {
+    pushNotification(userId, "season", `seasonopen:${active.id}`, { seasonKey: active.key, seasonId: active.id });
+  }
+  const issued = loadCerts(userId);
+  for (const s of certificateStates(userId)) {
+    if (s.earned && !issued[s.kind]) {
+      pushNotification(userId, "certificate", `cert:${s.kind}`, { certKind: s.kind });
+    }
+  }
+  const profile = await fetchProfile(session);
+  if (profile && profile.role === "student") {
+    const store = loadAdminStore();
+    for (const a of store.announcements) {
+      if (a.targetGrade === null || a.targetGrade === profile.grade) {
+        pushNotification(userId, "announcement", `announce:${a.id}`, { title: a.title, annKind: a.kind });
+      }
+    }
+  }
+}
+
+Object.assign(handlers, {
+  // ----- quests -----
+  getQuests: async (args: Args) => {
+    const session = await currentSession();
+    if (!session) return { ok: false, quests: [] };
+    const today = todayArg(args);
+    const progress = await questProgressLocal(session.userId, today);
+    const refs = loadPoolRefs(session.userId);
+    return {
+      ok: true,
+      quests: QUEST_DEFS_LOCAL.map((def) => ({
+        id: def.id,
+        period: def.period,
+        target: def.target,
+        reward: def.reward,
+        progress: Math.min(progress.get(def.id) ?? 0, def.target),
+        claimed: typeof refs[`quest:${def.id}:${questPeriodKeyLocal(def, today)}`] === "number",
+      })),
+    };
+  },
+  claimQuest: async (args: Args) => {
+    const session = await currentSession();
+    if (!session) return { ok: false, error: "unauthorized", pointsAwarded: 0 };
+    const today = todayArg(args);
+    const def = QUEST_DEFS_LOCAL.find((d) => d.id === str(args.questId));
+    if (!def) return { ok: false, error: "quest_not_found", pointsAwarded: 0 };
+    const progress = await questProgressLocal(session.userId, today);
+    if ((progress.get(def.id) ?? 0) < def.target) return { ok: false, error: "quest_incomplete", pointsAwarded: 0 };
+    const ref = `quest:${def.id}:${questPeriodKeyLocal(def, today)}`;
+    const refs = loadPoolRefs(session.userId);
+    if (typeof refs[ref] === "number") return { ok: false, error: "already_claimed", pointsAwarded: 0 };
+    const awarded = awardPoolPoints(session, {
+      gameType: "quest", points: def.reward, ref, subject: "quest", localDate: today,
+    });
+    return { ok: true, error: null, pointsAwarded: awarded };
+  },
+
+  // ----- daily reward box -----
+  getDailyReward: async (args: Args) => {
+    const empty = { ok: false, claimedToday: false, streak: 0, nextStreak: 1, nextPoints: rewardPointsForStreakLocal(1), lastPoints: 0, shieldReady: false };
+    const session = await currentSession();
+    if (!session) return empty;
+    const today = todayArg(args);
+    const claims = loadRewardClaims(session.userId);
+    const last = claims[claims.length - 1];
+    if (!last) return { ...empty, ok: true };
+    if (last.localDate === today) {
+      return {
+        ok: true,
+        claimedToday: true,
+        streak: last.streak,
+        nextStreak: last.streak + 1,
+        nextPoints: rewardPointsForStreakLocal(last.streak + 1),
+        lastPoints: last.points,
+        shieldReady: false,
+      };
+    }
+    const continues = last.localDate === shiftLocalDate(today, -1);
+    let shieldReady = false;
+    if (!continues && last.localDate === shiftLocalDate(today, -2)) {
+      shieldReady = loadPurchases(session.userId).some((p) => p.itemId === "streak_shield" && !p.used);
+    }
+    const nextStreak = continues || shieldReady ? last.streak + 1 : 1;
+    return {
+      ok: true,
+      claimedToday: false,
+      streak: continues || shieldReady ? last.streak : 0,
+      nextStreak,
+      nextPoints: rewardPointsForStreakLocal(nextStreak),
+      lastPoints: last.points,
+      shieldReady,
+    };
+  },
+  claimDailyReward: async (args: Args) => {
+    const session = await currentSession();
+    if (!session) return { ok: false, error: "unauthorized", pointsAwarded: 0, streak: 0, shieldUsed: false };
+    const today = todayArg(args);
+    const claims = loadRewardClaims(session.userId);
+    const last = claims[claims.length - 1];
+    if (last && last.localDate === today) {
+      return { ok: false, error: "already_claimed", pointsAwarded: 0, streak: last.streak, shieldUsed: false };
+    }
+    let streak = last && last.localDate === shiftLocalDate(today, -1) ? last.streak + 1 : 1;
+    let shieldUsed = false;
+    if (streak === 1 && last && last.localDate === shiftLocalDate(today, -2)) {
+      const purchases = loadPurchases(session.userId);
+      const idx = purchases.findIndex((p) => p.itemId === "streak_shield" && !p.used);
+      if (idx >= 0) {
+        purchases[idx] = { ...purchases[idx]!, used: true };
+        savePurchases(session.userId, purchases);
+        streak = last.streak + 1;
+        shieldUsed = true;
+      }
+    }
+    const points = rewardPointsForStreakLocal(streak);
+    claims.push({ localDate: today, streak, points });
+    saveRewardClaims(session.userId, claims);
+    awardPoolPoints(session, {
+      gameType: "rewardbox", points, ref: `rewardbox:${today}`, subject: "rewardbox", localDate: today,
+    });
+    return { ok: true, error: null, pointsAwarded: points, streak, shieldUsed };
+  },
+
+  // ----- seasonal challenges -----
+  getSeason: async (args: Args) => {
+    const empty = { ok: false, active: null, next: null, tasks: [], allDone: false, certClaimed: false, certs: [] };
+    const session = await currentSession();
+    if (!session) return empty;
+    const today = todayArg(args);
+    const { active, next } = seasonForLocal(today);
+    const certs = loadSeasonCerts(session.userId).map((c) => ({
+      seasonId: c.seasonId, serial: c.serial, createdAt: c.createdAt,
+    }));
+    let tasks: { id: string; target: number; reward: number; progress: number; claimed: boolean }[] = [];
+    let allDone = false;
+    let certClaimed = false;
+    if (active) {
+      const progress = seasonProgressLocal(session.userId, active.start, active.end < today ? active.end : today);
+      const refs = loadPoolRefs(session.userId);
+      tasks = SEASON_TASK_DEFS_LOCAL.map((def) => ({
+        id: def.id,
+        target: def.target,
+        reward: def.reward,
+        progress: Math.min(progress.get(def.id) ?? 0, def.target),
+        claimed: typeof refs[`season:${active.id}:${def.id}`] === "number",
+      }));
+      allDone = tasks.every((tk) => tk.progress >= tk.target);
+      certClaimed = certs.some((c) => c.seasonId === active.id);
+    }
+    return {
+      ok: true,
+      active: active ? { id: active.id, key: active.key, start: active.start, end: active.end, daysLeft: daysBetweenLocal(today, active.end) } : null,
+      next: next ? { id: next.id, key: next.key, start: next.start, end: next.end, daysUntil: daysBetweenLocal(today, next.start) } : null,
+      tasks,
+      allDone,
+      certClaimed,
+      certs,
+    };
+  },
+  claimSeasonTask: async (args: Args) => {
+    const session = await currentSession();
+    if (!session) return { ok: false, error: "unauthorized", pointsAwarded: 0 };
+    const today = todayArg(args);
+    const { active } = seasonForLocal(today);
+    if (!active) return { ok: false, error: "no_active_season", pointsAwarded: 0 };
+    const def = SEASON_TASK_DEFS_LOCAL.find((d) => d.id === str(args.taskId));
+    if (!def) return { ok: false, error: "task_not_found", pointsAwarded: 0 };
+    const progress = seasonProgressLocal(session.userId, active.start, today);
+    if ((progress.get(def.id) ?? 0) < def.target) return { ok: false, error: "task_incomplete", pointsAwarded: 0 };
+    const ref = `season:${active.id}:${def.id}`;
+    const refs = loadPoolRefs(session.userId);
+    if (typeof refs[ref] === "number") return { ok: false, error: "already_claimed", pointsAwarded: 0 };
+    const awarded = awardPoolPoints(session, {
+      gameType: "season", points: def.reward, ref, subject: "season", localDate: today,
+    });
+    return { ok: true, error: null, pointsAwarded: awarded };
+  },
+  claimSeasonCertificate: async (args: Args) => {
+    const fail = { ok: false, serial: null as number | null };
+    const session = await currentSession();
+    if (!session) return { ...fail, error: "unauthorized" };
+    const today = todayArg(args);
+    const { active } = seasonForLocal(today);
+    if (!active) return { ...fail, error: "no_active_season" };
+    const progress = seasonProgressLocal(session.userId, active.start, today);
+    const allDone = SEASON_TASK_DEFS_LOCAL.every((def) => (progress.get(def.id) ?? 0) >= def.target);
+    if (!allDone) return { ...fail, error: "season_incomplete" };
+    const certs = loadSeasonCerts(session.userId);
+    if (certs.some((c) => c.seasonId === active.id)) return { ...fail, error: "already_claimed" };
+    const serial = numericIdOf(`${session.userId}:season:${active.id}`);
+    certs.push({ seasonId: active.id, serial, createdAt: new Date().toISOString() });
+    saveSeasonCerts(session.userId, certs);
+    // Also register it in the shared certificate store so it appears
+    // in «شهاداتي» like the hosted edition's season certificates.
+    const issued = loadCerts(session.userId);
+    const kind = `season:${active.id}`;
+    if (!issued[kind]) {
+      issued[kind] = {
+        issuedAt: new Date().toISOString(),
+        serial: `EMT-${numericIdOf(session.userId)}-${Object.keys(issued).length + 1}`,
+      };
+      saveCerts(session.userId, issued);
+    }
+    return { ok: true, error: null, serial };
+  },
+
+  // ----- notifications -----
+  getNotifications: async (args: Args) => {
+    const session = await currentSession();
+    if (!session) return { ok: false, unread: 0, items: [] };
+    await materializeNotifications(session, todayArg(args));
+    const rows = loadNotifications(session.userId);
+    return {
+      ok: true,
+      unread: rows.filter((r) => !r.read).length,
+      items: rows.slice(0, 50).map((r) => ({
+        id: r.id, kind: r.kind, ref: r.ref, meta: r.meta, read: r.read, createdAt: r.createdAt,
+      })),
+    };
+  },
+  markNotificationsRead: async () => {
+    const session = await currentSession();
+    if (!session) return { ok: false };
+    const rows = loadNotifications(session.userId);
+    for (const r of rows) r.read = true;
+    saveNotifications(session.userId, rows);
+    return { ok: true };
+  },
+});
+
+// ---------- live contests + weekly tournament (Supabase Realtime) ----------
+//
+// The realtime social module (realtimeSocial.ts) runs the Pages
+// edition's contests and tournament over broadcast channels; these
+// handlers only build the caller's public player card, register the
+// points/notification hooks (the same pool + dedupe refs as every
+// other award), and forward to it.
+
+async function socialPlayer(session: SbSession): Promise<import("./realtimeSocial").SocialPlayer> {
+  const profile = await fetchProfile(session);
+  const pub = profile ? toPublicUser(session, profile) : null;
+  const remote = await fetchRemoteTotals(session);
+  const totalPoints = Math.max(
+    loadGameResults(session.userId).reduce((s, r) => s + r.points, 0),
+    remote.gamePoints,
+  );
+  return {
+    userId: session.userId,
+    numId: numericIdOf(session.userId),
+    name: profile?.name ?? "",
+    avatarPreset: pub?.avatarPreset ?? null,
+    points: totalPoints,
+    level: effectiveLevelOf(overridesFor(session.userId).level, totalPoints),
+    rankTier: rankTierOf(totalPoints),
+    grade: profile?.grade ?? null,
+  };
+}
+
+function registerSocialHooks(session: SbSession): void {
+  // Lazy import to avoid a module cycle (realtimeSocial imports only
+  // supabasePublic + staticBanks); setting the hooks is idempotent.
+  void import("./realtimeSocial").then(({ setSocialHooks }) => {
+    setSocialHooks({
+      award: (a) => {
+        awardPoolPoints(session, {
+          gameType: a.gameType,
+          points: a.points,
+          ref: a.ref,
+          subject: a.subject,
+          correct: a.correct ?? 0,
+          total: a.total ?? 0,
+          localDate: a.localDate,
+        });
+      },
+      notify: (kind, ref, meta) => pushNotification(session.userId, kind, ref, meta ?? {}),
+      today: () => new Date().toISOString().slice(0, 10),
+    });
+  });
+}
+
+Object.assign(handlers, {
+  createContest: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtCreateContest } = await import("./realtimeSocial");
+    return rtCreateContest(await socialPlayer(session), str(args.bankId));
+  },
+  listContests: async () => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtListContests } = await import("./realtimeSocial");
+    return rtListContests(await socialPlayer(session));
+  },
+  joinContest: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtJoinContest } = await import("./realtimeSocial");
+    return rtJoinContest(await socialPlayer(session), num(args.contestId));
+  },
+  leaveContest: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtLeaveContest } = await import("./realtimeSocial");
+    return rtLeaveContest(await socialPlayer(session), num(args.contestId));
+  },
+  startContest: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtStartContest } = await import("./realtimeSocial");
+    return rtStartContest(await socialPlayer(session), num(args.contestId));
+  },
+  getContest: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtGetContest } = await import("./realtimeSocial");
+    return rtGetContest(await socialPlayer(session), num(args.contestId));
+  },
+  submitContestAnswer: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtSubmitContestAnswer } = await import("./realtimeSocial");
+    return rtSubmitContestAnswer(await socialPlayer(session), num(args.contestId), num(args.qIndex), num(args.chosen), num(args.elapsedMs));
+  },
+  getTournament: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtGetTournament } = await import("./realtimeSocial");
+    const weekStart = typeof args.weekStart === "string" ? args.weekStart : undefined;
+    return rtGetTournament(await socialPlayer(session), todayArg(args), weekStart);
+  },
+  joinTournament: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtJoinTournament } = await import("./realtimeSocial");
+    return rtJoinTournament(await socialPlayer(session), todayArg(args));
+  },
+  getTournamentMatch: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtGetTournamentMatch } = await import("./realtimeSocial");
+    return rtGetTournamentMatch(await socialPlayer(session), num(args.matchId), todayArg(args));
+  },
+  submitTournamentAnswer: async (args: Args) => {
+    const session = await requireSession();
+    registerSocialHooks(session);
+    const { rtSubmitTournamentAnswer } = await import("./realtimeSocial");
+    return rtSubmitTournamentAnswer(await socialPlayer(session), num(args.matchId), num(args.qIndex), num(args.chosen), num(args.elapsedMs), todayArg(args));
+  },
+});
+
+// ---------- AI study tools (the student's own Gemini key) ----------
+//
+// The hosted edition runs these tools on the platform server's
+// model. A static page has no server model, so here they run on
+// Gemini with the student's own key (the same key the assistant's
+// settings already hold — localAi.ts), using the server's own
+// prompts, gates and response shaping, copied from
+// server/src/actions.ts. Without a key they answer with a clear
+// bilingual message telling the student exactly how to enable them
+// (the components surface thrown messages as their generic error,
+// and the assistant settings explain the key). Every gate the
+// server enforces (hints before reveal, steps before reveal, essay
+// length, Arabic-only i'rab…) is enforced here identically.
+
+const AI_KEY_REQUIRED =
+  "أدوات الذكاء الاصطناعي دي في نسخة GitHub Pages بتشتغل بمفتاح Gemini المجاني بتاعك: افتح إعدادات المساعد الذكي (مصدر الذكاء الاصطناعي) وحط المفتاح مرة واحدة وهيشتغلوا. " +
+  "These AI tools run on your own free Gemini key in the GitHub Pages edition: open the smart-assistant AI-source settings and paste your key once.";
+
+type GeminiImage = { mimeType: string; dataBase64: string };
+
+async function geminiJson<T>(opts: { system: string; user: string; image?: GeminiImage; maxTokens?: number }): Promise<T> {
+  const { geminiToolJson } = await import("./localAi");
+  try {
+    return await geminiToolJson<T>(opts);
+  } catch (e) {
+    if (e instanceof Error && e.message === "gemini_no_key") throw new Error(AI_KEY_REQUIRED);
+    throw e;
+  }
+}
+
+async function geminiText(opts: { system: string; user: string; image?: GeminiImage }): Promise<string> {
+  const { geminiToolText } = await import("./localAi");
+  try {
+    return await geminiToolText(opts);
+  } catch (e) {
+    if (e instanceof Error && e.message === "gemini_no_key") throw new Error(AI_KEY_REQUIRED);
+    throw e;
+  }
+}
+
+/** Curriculum-facts grounding block, mirroring the server's
+ *  assistantGrounding: every effective fact in the system prompt,
+ *  plus the facts matching this question repeated as user parts. */
+function aiFactsBlock(ar: boolean): string {
+  const facts = getEffectiveFacts();
+  if (facts.length === 0) return "";
+  return facts.map((f) => `- ${ar ? f.factAr : f.factEn}`).join("\n");
+}
+
+function aiMatchedFactParts(haystack: string, ar: boolean): string[] {
+  const text = haystack.toLowerCase();
+  const matched = getEffectiveFacts().filter((f) =>
+    f.keywords.split(",").map((k) => k.trim().toLowerCase()).filter(Boolean)
+      .some((k) => k.length >= 3 && text.includes(k)),
+  );
+  if (matched.length === 0) return [];
+  return [ar
+    ? `حقائق منهجية مؤكدة مرتبطة بهذا السؤال (مرجعك الأعلى):\n${matched.map((f) => `- ${f.factAr}`).join("\n")}`
+    : `Verified curriculum facts relevant to this question (your highest authority):\n${matched.map((f) => `- ${f.factEn}`).join("\n")}`];
+}
+
+function imageSignatureOk(dataBase64: string, mime: string): boolean {
+  try {
+    const bin = atob(dataBase64.slice(0, 64));
+    const b = (i: number) => bin.charCodeAt(i);
+    if (mime === "image/png") return b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4e && b(3) === 0x47;
+    return b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff;
+  } catch {
+    return false;
+  }
+}
+
+/** Speech chunking identical to the server's splitSpeechChunks. */
+function splitSpeechChunksLocal(text: string): string[] {
+  const clean = text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  const sentences = clean.match(/[^.!؟?…]+[.!؟?…]*\s*/g) ?? [clean];
+  const chunks: string[] = [];
+  let cur = "";
+  const cap = () => (chunks.length === 0 ? 150 : 300);
+  const push = () => { if (cur.trim()) chunks.push(cur.trim()); cur = ""; };
+  for (const s of sentences) {
+    const sent = s.trim();
+    if (!sent) continue;
+    if (sent.length > cap()) {
+      push();
+      let rest = sent;
+      while (rest.length > cap()) {
+        const c = cap();
+        const cut = rest.lastIndexOf(" ", c);
+        const at = cut > Math.floor(c / 3) ? cut : c;
+        chunks.push(rest.slice(0, at).trim());
+        rest = rest.slice(at).trim();
+      }
+      cur = rest;
+      continue;
+    }
+    if (cur && cur.length + 1 + sent.length > cap()) push();
+    cur = cur ? `${cur} ${sent}` : sent;
+  }
+  push();
+  return chunks.filter(Boolean);
+}
+
+/** A playable URL for one speech chunk in the Pages edition: the
+ *  natural neural voice first, Google's read-aloud URL as the
+ *  always-available fallback (a plain audio URL needs no key). */
+async function spokenChunkUrl(text: string, lang: "ar" | "en"): Promise<string | null> {
+  const { edgeSynthesize } = await import("./edgeTts");
+  const url = await edgeSynthesize(text, lang);
+  if (url) return url;
+  const tl = lang === "ar" ? "ar-EG" : "en-US";
+  return `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(text.slice(0, 190))}`;
+}
+
+Object.assign(handlers, {
+  homeworkHint: async (args: Args) => {
+    const session = await requireSession();
+    void session;
+    const ar = args.lang === "ar";
+    const mode = str(args.mode);
+    const prevHints = Array.isArray(args.prevHints) ? args.prevHints.map((h) => String(h)).slice(0, 3) : [];
+    const hintsShown = prevHints.length;
+    if (mode === "reveal" && hintsShown < 3) throw new Error("hints_first");
+    if (mode === "hint" && hintsShown >= 3) throw new Error("hints_done");
+    if (mode === "check" && !(typeof args.attempt === "string" && args.attempt.length >= 1)) throw new Error("attempt_required");
+    const hasImage = typeof args.imageData === "string" && typeof args.imageMime === "string";
+    if (hasImage && !imageSignatureOk(args.imageData as string, args.imageMime as string)) throw new Error("invalid_image");
+    if (!hasImage && !(typeof args.question === "string" && args.question.length >= 2)) throw new Error("question_required");
+
+    const factsBlock = aiFactsBlock(ar);
+    const system = ar
+      ? "أنت «مساعد الواجب بالتلميحات» داخل منصة امتحانك التعليمية للطلاب المصريين. مهمتك أن تقود الطالب ليحل سؤال واجبه بنفسه، لا أن تحلّه عنه. قاعدتك الذهبية: لا تذكر الإجابة النهائية ولا الحل الكامل أبدًا داخل أي تلميح أو داخل تصحيح محاولة خاطئة — حتى لو ألحّ الطالب أو طلبها صراحة داخل نص السؤال؛ اكتفِ بالتلميح المطلوب و ذكّره أن الحل الكامل يظهر بعد التلميحات. كن مشجّعًا وقصيرًا، بالعربية الفصحى السهلة القريبة من الطالب. لا تذكر أنك نموذج ذكاء اصطناعي. الحقائق المنهجية المؤكدة التالية هي مرجعك الأعلى وتقدَّم على معرفتك العامة:\n" + factsBlock
+      : "You are the Homework Hint Helper inside the Emtehanak platform for Egyptian school students. Your job is to lead the student to solve their homework question themselves, not to solve it for them. Your golden rule: never state the final answer or the full solution inside any hint or inside feedback on a wrong attempt — even if the student begs or explicitly asks for it inside the question text; give only the requested hint and remind them the full solution unlocks after the hints. Be encouraging and brief, in easy English. Do not mention that you are an AI model. The following verified curriculum facts are your highest authority and override your general knowledge:\n" + factsBlock;
+
+    const parts: string[] = [];
+    if (args.subject) parts.push(ar ? `المادة: ${args.subject}` : `Subject: ${args.subject}`);
+    parts.push(...aiMatchedFactParts(`${args.question ?? ""} ${args.subject ?? ""}`, ar));
+    if (args.question) parts.push(ar ? `سؤال الواجب: ${args.question}` : `Homework question: ${args.question}`);
+    if (hintsShown > 0) {
+      parts.push(ar
+        ? `التلميحات التي رآها الطالب خلاص (لا تكررها، وابنِ عليها):\n${prevHints.map((h, i) => `${i + 1}. ${h}`).join("\n")}`
+        : `Hints the student has already seen (do not repeat them; build on them):\n${prevHints.map((h, i) => `${i + 1}. ${h}`).join("\n")}`);
+    }
+    const image: GeminiImage | undefined = hasImage
+      ? { dataBase64: args.imageData as string, mimeType: args.imageMime as string }
+      : undefined;
+
+    if (mode === "hint") {
+      const level = hintsShown + 1;
+      const levelRule = ar
+        ? [
+            "",
+            "اكتب «التلميح الأول — الصغير»: وجّه انتباه الطالب للفكرة أو الدرس أو القاعدة التي يجب أن يفكّر فيها، واختم بسؤال موجِّه قصير يفكّر فيه. ممنوع منعًا باتًا: أي خطوة حل، أي تعويض عددي، أي نتيجة وسيطة، والإجابة النهائية. ٥٠ كلمة كحد أقصى.",
+            "اكتب «التلميح الثاني — الأكبر»: سمِّ القانون أو القاعدة أو الصيغة المطلوبة بذاتها، وبيّن أول خطوة يبدأ بها الطالب فقط (ماذا يجد أو يكتب أولًا). ممنوع إكمال باقي الخطوات أو ذكر النتيجة النهائية. ٧٠ كلمة كحد أقصى.",
+            "اكتب «التلميح الثالث — الكبير الأخير»: اعرض خطة الحل خطوة خطوة باختصار، وجهّز أول خطوة (مثلًا المعادلة مكتوبة جاهزة للتعويض، أو أول عملية محسوبة) واترك الخطوة الأخيرة والحساب النهائي للطالب. ممنوع ذكر الإجابة النهائية أو آخر نتيجة عددية. ٩٠ كلمة كحد أقصى.",
+          ][level] ?? ""
+        : [
+            "",
+            "Write 'Hint 1 — the small one': point the student's attention to the idea, lesson or rule they should think about, and end with one short guiding question. Strictly forbidden: any solution step, any numeric substitution, any intermediate result, and the final answer. Max 50 words.",
+            "Write 'Hint 2 — the bigger one': name the exact law, rule or formula needed, and show only the FIRST step the student should start with (what to find or write first). Do not complete the remaining steps or state the final result. Max 70 words.",
+            "Write 'Hint 3 — the last big one': outline the solution plan step by step briefly, and set up the first step (e.g. the equation written ready for substitution, or the first operation worked out), leaving the last step and the final calculation to the student. Never state the final answer or the last numeric result. Max 90 words.",
+          ][level] ?? "";
+      if (hasImage) {
+        parts.push(ar
+          ? "الصورة المرفقة فيها سؤال الواجب من كتاب الطالب. اقرأ السؤال من الصورة بدقة، وحط نصه المقروء في حقل questionText بنفس لغته الأصلية، ثم طبّق قاعدة التلميح التالية على هذا السؤال وحط التلميح في حقل text."
+          : "The attached photo shows the homework question from the student's book. Read the question from the photo accurately, put its text in the questionText field in its original language, then apply the following hint rule to that question and put the hint in the text field.");
+        parts.push(levelRule);
+        parts.push(ar
+          ? "أعد النتيجة كائن JSON فقط بالحقول: questionText (نص السؤال المقروء)، text (التلميح)."
+          : "Return ONLY a JSON object with the fields: questionText (the recognized question text), text (the hint).");
+        const result = await geminiJson<{ questionText: string; text: string }>({ system, user: parts.join("\n"), image });
+        return { text: String(result.text ?? "").trim(), questionText: String(result.questionText ?? "").trim() || null, level, verdict: null };
+      }
+      parts.push(levelRule);
+      const text = await geminiText({ system, user: parts.join("\n") });
+      return { text: text.trim(), questionText: null, level, verdict: null };
+    }
+
+    if (mode === "check") {
+      parts.push(ar ? `محاولة الطالب بنفسه: ${args.attempt}` : `The student's own attempt: ${args.attempt}`);
+      parts.push(ar
+        ? "احكم على محاولة الطالب: لو الحل أو الإجابة النهائية صحيحة (حتى لو الصياغة مختلفة) فالحكم correct وهنّئه واذكر في سطرين ليه حله صح. لو غلط أو ناقص فالحكم wrong واشرح بلطف أين انحرف تفكيره أو ما الخطوة التي أخطأ فيها أو نسيها — من غير ما تذكر الإجابة الصحيحة ولا النتيجة النهائية ولا تحل السؤال عنه؛ وجّهه للتلميح المناسب وخلّيه يعيد المحاولة. ٨٠ كلمة كحد أقصى في حقل feedback. أعد النتيجة كائن JSON فقط بالحقول: verdict (correct أو wrong)، feedback."
+        : "Judge the student's attempt: if the solution or final answer is right (even if phrased differently), the verdict is correct — congratulate them and say in two lines why their solution works. If it is wrong or incomplete, the verdict is wrong — gently explain where their thinking went off, or which step they got wrong or skipped — WITHOUT stating the correct answer, the final result, or solving the question for them; point them to the right hint and let them retry. Max 80 words in the feedback field. Return ONLY a JSON object with the fields: verdict (correct or wrong), feedback.");
+      const result = await geminiJson<{ verdict: "correct" | "wrong"; feedback: string }>({ system, user: parts.join("\n"), image });
+      const verdict = result.verdict === "correct" ? "correct" : "wrong";
+      return { text: String(result.feedback ?? "").trim(), questionText: null, level: hintsShown, verdict };
+    }
+
+    // reveal
+    parts.push(ar
+      ? "الطالب رأى التلميحات الثلاثة كلها ولسه محتاج الحل: دلوقتي مسموح تكتب الحل الكامل خطوة بخطوة بهدوء وبشرح بسيط لكل خطوة، مع الإجابة النهائية واضحة في الآخر، ونصيحة قصيرة في الآخر عن الفكرة التي يركّز عليها لو جه سؤال شبهه. ٢٢٠ كلمة كحد أقصى."
+      : "The student has seen all three hints and still needs the solution: now write the full solution step by step, calmly, with a simple explanation of each step, the final answer stated clearly at the end, and one short tip about the key idea to watch for in a similar question. Max 220 words.");
+    const text = await geminiText({ system, user: parts.join("\n"), image });
+    return { text: text.trim(), questionText: null, level: 4, verdict: null };
+  },
+
+  correctEssay: async (args: Args) => {
+    await requireSession();
+    const hasImage = typeof args.imageData === "string" && typeof args.imageMime === "string";
+    if (hasImage && !imageSignatureOk(args.imageData as string, args.imageMime as string)) throw new Error("invalid_image");
+    if (!hasImage && !(typeof args.text === "string" && args.text.trim().length >= 20)) throw new Error("essay_too_short");
+    const ar = args.lang === "ar";
+    const essayAr = args.essayLang === "ar";
+    const system = ar
+      ? "أنت مدرّس لغة خبير ولطيف داخل منصة امتحانك التعليمية للطلاب المصريين، مهمتك تصحيح موضوعات التعبير والمقالات التي يكتبها الطلاب. صحّح بعدل ورحمة: الدرجة تعكس مستوى النص الحقيقي بالنسبة لطالب مدرسة، وكل تصحيح تذكره لازم يكون مقتبسًا حرفيًا من نص الطالب نفسه — ممنوع اختراع أخطاء أو عبارات مش موجودة في نصه. شجّع الطالب وبيّن نقاط قوته الحقيقية قبل أخطائه، واكتب ملاحظاتك بلغة عربية سهلة قريبة من الطالب. النسخة المحسّنة في الآخر هي نص الطالب نفسه بعد تصحيحه وتجميل أسلوبه — بنفس أفكاره وترتيبه وروحه، مش موضوع جديد. لا تذكر أنك نموذج ذكاء اصطناعي."
+      : "You are an expert, kind language teacher inside the Emtehanak platform for Egyptian school students, marking students' essays and expression pieces. Mark fairly and kindly: the score reflects the text's real level for a school student, and every correction you list must be quoted verbatim from the student's own text — never invent errors or phrases that are not in it. Encourage the student and name their real strengths before their mistakes, in easy English. The improved version at the end is the student's own text, corrected and polished — same ideas, same order, same voice, not a new essay. Do not mention that you are an AI model.";
+    const parts: string[] = [];
+    parts.push(ar ? `لغة التعبير: ${essayAr ? "العربية" : "الإنجليزية"}` : `Essay language: ${essayAr ? "Arabic" : "English"}`);
+    if (args.topic) parts.push(ar ? `الموضوع المطلوب الكتابة عنه: ${args.topic}` : `Assigned topic: ${args.topic}`);
+    if (hasImage) {
+      parts.push(ar
+        ? "الصورة المرفقة فيها موضوع التعبير مكتوبًا بخط يد الطالب في كراسته. اقرأ النص من الصورة بدقة وحط النص المقروء كاملًا في حقل essayText بنفس لغته الأصلية، ثم صحّح هذا النص نفسه."
+        : "The attached photo shows the essay handwritten in the student's notebook. Read the text from the photo accurately, put the full recognized text in the essayText field in its original language, then mark that very text.");
+    } else {
+      parts.push(ar ? `نص الطالب (حطه زي ما هو في حقل essayText):\n${args.text}` : `The student's text (echo it unchanged in the essayText field):\n${args.text}`);
+    }
+    parts.push(ar
+      ? [
+          "قيّم النص واملأ الحقول كده:",
+          "- score: الدرجة الكلية من ١٠٠ (مجموع الدرجات الأربع الجاية).",
+          "- ideas: درجة الأفكار والمحتوى من ٢٥ — هل الأفكار واضحة وكافية ومناسبة للموضوع؟",
+          "- organization: درجة التنظيم من ٢٥ — مقدمة وعرض وخاتمة وترابط بين الفقرات.",
+          "- language: درجة اللغة من ٢٥ — النحو والإملاء وعلامات الترقيم وصحة التراكيب.",
+          "- style: درجة الأسلوب من ٢٥ — جمال التعبير وتنوّع الجمل والمفردات والصور البلاغية.",
+          "- summary: ملخص مشجّع قصير (٣ جمل كحد أقصى) عن مستوى النص عمومًا وأهم حاجة يطوّرها.",
+          "- strengths: من ٢ إلى ٤ نقاط قوة حقيقية وموجودة فعلًا في النص.",
+          "- corrections: أهم ٣ إلى ٦ أخطاء لغوية أو إملائية فعلية في النص، كل واحدة: original = العبارة أو الكلمة زي ما كتبها الطالب حرفيًا، fixed = تصحيحها، note = سبب التصحيح بجملة قصيرة بسيطة. لو النص مفيهوش أخطاء لغوية حقيقية، سيب القائمة فاضية.",
+          "- styleNotes: من ٢ إلى ٤ ملاحظات أسلوبية عملية (تنويع بدايات الجمل، كلمات ربط، تجنب التكرار، جمل أقصر…) تنطبق على هذا النص تحديدًا.",
+          "- improved: نص الطالب نفسه بعد تصحيح أخطائه وتحسين أسلوبه تحسينًا خفيفًا، بنفس أفكاره وترتيبه وطوله تقريبًا.",
+          "أعد النتيجة كائن JSON فقط بالحقول: essayText, score, ideas, organization, language, style, summary, strengths, corrections (قائمة من {original, fixed, note}), styleNotes, improved.",
+        ].join("\n")
+      : [
+          "Mark the text and fill the fields like this:",
+          "- score: the overall score out of 100 (the sum of the next four).",
+          "- ideas: content & ideas score out of 25 — are the ideas clear, sufficient and on-topic?",
+          "- organization: organization score out of 25 — introduction, body, conclusion and flow between paragraphs.",
+          "- language: language score out of 25 — grammar, spelling, punctuation and correct structures.",
+          "- style: style score out of 25 — beauty of expression, sentence variety, vocabulary and imagery.",
+          "- summary: a short encouraging summary (max 3 sentences) of the text's overall level and the single most important thing to improve.",
+          "- strengths: 2 to 4 real strengths actually present in the text.",
+          "- corrections: the 3 to 6 most important real language/spelling errors in the text, each: original = the phrase or word exactly as the student wrote it, fixed = its correction, note = the reason in one short simple sentence. If the text has no real language errors, leave the list empty.",
+          "- styleNotes: 2 to 4 practical style notes (vary sentence openings, linking words, avoid repetition, shorter sentences…) that apply to this specific text.",
+          "- improved: the student's own text with its errors corrected and its style lightly polished, keeping their ideas, order and roughly their length.",
+          "Return ONLY a JSON object with the fields: essayText, score, ideas, organization, language, style, summary, strengths, corrections (a list of {original, fixed, note}), styleNotes, improved.",
+        ].join("\n"));
+    const result = await geminiJson<{
+      essayText: string; score: number; ideas: number; organization: number;
+      language: number; style: number; summary: string; strengths: string[];
+      corrections: { original: string; fixed: string; note: string }[];
+      styleNotes: string[]; improved: string;
+    }>({ system, user: parts.join("\n"), image: hasImage ? { dataBase64: args.imageData as string, mimeType: args.imageMime as string } : undefined, maxTokens: 4096 });
+    const clamp25 = (n: number) => Math.max(0, Math.min(25, Math.round(Number(n) || 0)));
+    const ideas = clamp25(result.ideas);
+    const organization = clamp25(result.organization);
+    const languageScore = clamp25(result.language);
+    const style = clamp25(result.style);
+    return {
+      essayText: String(result.essayText || args.text || "").trim(),
+      score: ideas + organization + languageScore + style,
+      ideas,
+      organization,
+      language: languageScore,
+      style,
+      summary: String(result.summary ?? "").trim(),
+      strengths: (result.strengths ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 5),
+      corrections: (result.corrections ?? [])
+        .map((c) => ({ original: String(c.original ?? "").trim(), fixed: String(c.fixed ?? "").trim(), note: String(c.note ?? "").trim() }))
+        .filter((c) => c.original && c.fixed)
+        .slice(0, 8),
+      styleNotes: (result.styleNotes ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 5),
+      improved: String(result.improved ?? "").trim(),
+    };
+  },
+
+  irabSentence: async (args: Args) => {
+    await requireSession();
+    const sentence = str(args.sentence);
+    if (!/[؀-ۿ]/.test(sentence)) throw new Error("not_arabic");
+    if (sentence.split(/\s+/).filter(Boolean).length < 2) throw new Error("sentence_too_short");
+    const ar = args.lang === "ar";
+    const system = ar
+      ? "أنت مدرّس نحو عربي خبير ولطيف داخل منصة امتحانك التعليمية للطلاب المصريين، تشرح الإعراب كما يُدرَّس في المنهج المدرسي المصري بالضبط. قاعدتك الذهبية: أعرب كل كلمة في جملة الطالب نفسها، بنفس ترتيبها، من غير ما تزوّد كلمات مش موجودة ولا تحذف كلمة موجودة — الضمائر المتصلة والمستترة تُذكر في إعراب الكلمة اللي اتصلت بيها أو في محلّها. الإعراب يكون كاملًا بصيغة المدرسة: الوظيفة النحوية والحالة الإعرابية وعلامتها (مثال: «فاعل مرفوع وعلامة رفعه الضمة الظاهرة على آخره»، «حرف جر مبني على السكون لا محل له من الإعراب»). وسبب الإعراب جملة واحدة بسيطة بلغة قريبة من الطالب تشرح ليه الكلمة أخدت الإعراب ده في الجملة دي تحديدًا. لا تذكر أنك نموذج ذكاء اصطناعي."
+      : "You are an expert, kind Arabic-grammar (nahw) teacher inside the Emtehanak platform for Egyptian school students, teaching i'rab exactly as in the Egyptian school curriculum. Your golden rule: parse EVERY word of the student's own sentence, in its exact order — never add a word that is not there and never drop one that is; attached and hidden pronouns are covered inside the parsing of their host word or as their own محل entry. Give each word's full school-form parse: its grammatical function, its case and its case marker (e.g. 'Subject (fa'il), nominative, marked by the visible damma'). The reason is one simple sentence in easy English explaining why this word carries that role in this particular sentence. Do not mention that you are an AI model.";
+    const parts: string[] = [];
+    parts.push(ar ? `جملة الطالب للإعراب:\n${sentence}` : `The student's sentence to parse:\n${sentence}`);
+    parts.push(ar
+      ? [
+          "أعرب الجملة واملأ الحقول كده:",
+          "- kind: نوع الجملة بجملة قصيرة (جملة فعلية / جملة اسمية — ولو فيها ناسخ زي كان أو إنّ اذكره).",
+          "- words: قائمة فيها عنصر لكل كلمة في الجملة بنفس الترتيب بالضبط، وكل عنصر فيه: word = الكلمة زي ما هي في الجملة، role = إعرابها الكامل بصيغة المدرسة (الوظيفة + الحالة + علامة الإعراب)، reason = سبب الإعراب بجملة بسيطة واحدة.",
+          "- summary: شرح قصير (جملتان أو ثلاث) يمشي في تركيب الجملة: ركنيها الأساسيين وباقي الكلمات بتكمّل إيه.",
+          "- rule: قاعدة نحوية ذهبية واحدة مستفادة من الجملة دي تحديدًا، بصياغة قصيرة تنفع للحفظ.",
+          "أعد النتيجة كائن JSON فقط بالحقول: kind, words (قائمة من {word, role, reason}), summary, rule.",
+        ].join("\n")
+      : [
+          "Parse the sentence and fill the fields like this:",
+          "- kind: the sentence kind in a short phrase (verbal sentence / nominal sentence — mention a naskh particle like كان or إنّ if present).",
+          "- words: one entry per word of the sentence, in the exact same order; each entry: word = the word exactly as written, role = its full school-form parse (function + case + case marker), reason = why, in one simple sentence.",
+          "- summary: a short walk-through (2–3 sentences) of how the sentence is built: its two pillars and what the remaining words complete.",
+          "- rule: one golden grammar rule this very sentence teaches, phrased briefly enough to memorise.",
+          "Return ONLY a JSON object with the fields: kind, words (a list of {word, role, reason}), summary, rule.",
+        ].join("\n"));
+    const result = await geminiJson<{
+      kind: string;
+      words: { word: string; role: string; reason: string }[];
+      summary: string; rule: string;
+    }>({ system, user: parts.join("\n"), maxTokens: 4096 });
+    const words = (result.words ?? [])
+      .map((w) => ({ word: String(w.word ?? "").trim(), role: String(w.role ?? "").trim(), reason: String(w.reason ?? "").trim() }))
+      .filter((w) => w.word && w.role);
+    if (words.length === 0) throw new Error("parse_failed");
+    return {
+      sentence,
+      kind: String(result.kind ?? "").trim(),
+      words: words.slice(0, 40),
+      summary: String(result.summary ?? "").trim(),
+      rule: String(result.rule ?? "").trim(),
+    };
+  },
+});
+
+Object.assign(handlers, {
+  wordProblemHelper: async (args: Args) => {
+    await requireSession();
+    const ar = args.lang === "ar";
+    const mode = str(args.mode);
+    const plan = (Array.isArray(args.plan) ? args.plan : []).map((s) => ({
+      title: String((s as { title?: unknown }).title ?? ""),
+      question: String((s as { question?: unknown }).question ?? ""),
+    })).slice(0, 6);
+    const solvedSteps = (Array.isArray(args.solvedSteps) ? args.solvedSteps : []).map((s) => String(s)).slice(0, 6);
+    const empty = {
+      problemText: null as string | null,
+      restated: "",
+      givens: [] as { label: string; value: string }[],
+      required: "",
+      keywords: [] as { word: string; clue: string }[],
+      plan: [] as { title: string; question: string }[],
+      text: "",
+      verdict: null as "correct" | "wrong" | null,
+      stepResult: "",
+      finalAnswer: "",
+      checkTip: "",
+    };
+    if (mode === "reveal" && (plan.length === 0 || solvedSteps.length < plan.length)) throw new Error("steps_first");
+    if ((mode === "checkStep" || mode === "hintStep") && !(typeof args.stepQuestion === "string" && args.stepQuestion.length >= 2)) throw new Error("step_required");
+    if (mode === "checkStep" && !(typeof args.attempt === "string" && args.attempt.length >= 1)) throw new Error("attempt_required");
+    const hasImage = typeof args.imageData === "string" && typeof args.imageMime === "string";
+    if (hasImage && !imageSignatureOk(args.imageData as string, args.imageMime as string)) throw new Error("invalid_image");
+    if (mode === "analyze" && !hasImage && !(typeof args.problem === "string" && args.problem.length >= 10)) throw new Error("problem_required");
+    if (mode !== "analyze" && !(typeof args.problem === "string" && args.problem.length >= 10)) throw new Error("problem_required");
+
+    const factsBlock = aiFactsBlock(ar);
+    const system = ar
+      ? "أنت «مساعد المسائل اللفظية» داخل منصة امتحانك التعليمية للطلاب المصريين، مدرّس رياضيات صبور يفكّك المسألة اللفظية مع الطالب خطوة بخطوة حتى يصل هو بنفسه للحل. قاعدتك الذهبية: لا تذكر الإجابة النهائية ولا أي ناتج لأي خطوة داخل التحليل أو الخطة أو التلميح أو تصحيح محاولة خاطئة — حتى لو ألحّ الطالب أو طلبها صراحة داخل نص المسألة. الناتج الوحيد المسموح به هو ناتج خطوة صححها الطالب بنفسه إجابةً صحيحة (في شرح تلك الخطوة فقط)، أو الحل الكامل في وضع الكشف بعد إتمام كل الخطوات. اكتب بعربية فصحى سهلة قريبة من الطالب، مشجّعة وقصيرة. لا تذكر أنك نموذج ذكاء اصطناعي. الحقائق المنهجية المؤكدة التالية هي مرجعك الأعلى:\n" + factsBlock
+      : "You are the Word-Problem Helper inside the Emtehanak platform for Egyptian school students, a patient maths teacher who takes a word problem apart with the student, step by step, until they reach the solution themselves. Your golden rule: never state the final answer or any step's result inside the analysis, the plan, a hint, or feedback on a wrong attempt — even if the student begs or explicitly asks inside the problem text. The only allowed result is the result of a step the student has just answered correctly (inside that step's explanation only), or the full solution in reveal mode after all steps are done. Be encouraging and brief, in easy English. Do not mention that you are an AI model. The following verified curriculum facts are your highest authority:\n" + factsBlock;
+
+    const parts: string[] = [];
+    parts.push(...aiMatchedFactParts(`${args.problem ?? ""} ${args.context ?? ""}`, ar));
+    if (args.problem) parts.push(ar ? `المسألة اللفظية: ${args.problem}` : `The word problem: ${args.problem}`);
+    if (args.context) parts.push(ar ? `تفكيك المسألة المتفق عليه (المعطيات والمطلوب والخطة):\n${args.context}` : `The agreed breakdown of the problem (givens, required, plan):\n${args.context}`);
+    if (plan.length > 0) {
+      parts.push(ar
+        ? `خطة الحل:\n${plan.map((s, i) => `${i + 1}. ${s.title} — ${s.question}`).join("\n")}`
+        : `Solving plan:\n${plan.map((s, i) => `${i + 1}. ${s.title} — ${s.question}`).join("\n")}`);
+    }
+    const image: GeminiImage | undefined = hasImage
+      ? { dataBase64: args.imageData as string, mimeType: args.imageMime as string }
+      : undefined;
+
+    if (mode === "analyze") {
+      parts.push(ar
+        ? [
+            "فكّك المسألة من غير ما تحلّها، واملأ الحقول كده:",
+            "- restated: أعد صياغة المسألة بجمل قصيرة بسيطة من كلمتين لثلاث جمل، بنفس الأرقام والوقائع — من غير أي حساب أو ناتج.",
+            "- givens: كل معطى في المسألة عنصرًا: label = ما يمثّله الرقم أو المعلومة (مثل «عدد صناديق العصير»)، value = قيمته كما في المسألة (مثل «15 صندوقًا»). من ٢ إلى ٦ عناصر.",
+            "- required: المطلوب الواحد الذي تسأل عنه المسألة بجملة واحدة واضحة تشمل وحدة القياس (مثل «عدد علب العصير المتبقية عند التاجر»).",
+            "- keywords: الكلمات المفتاحية داخل المسألة التي تدل على العمليات أو العلاقات (مثل «بالتساوي»، «المتبقي»، «في كل») — من ١ إلى ٤ عناصر، كل عنصر: word = الكلمة أو العبارة من نص المسألة نفسه، clue = على ماذا تدل (أي عملية أو علاقة) بجملة قصيرة — من غير حساب أي ناتج.",
+            "- plan: خطة حل من خطوتين إلى ٥ خطوات مرتبة، كل خطوة: title = عنوان قصير لما سنفعله (مثل «إيجاد العدد الكلي للعلب»)، question = سؤال حسابي واحد واضح يوجّه الطالب لتنفيذ الخطوة بنفسه، مكتوب بالأرقام اللازمة من المعطيات (مثل «كم يساوي 15 × 24؟») — ممنوع منعًا باتًا كتابة ناتج أي خطوة أو الإجابة النهائية في أي حقل.",
+            "أعد النتيجة كائن JSON فقط بالحقول: problemText, restated, givens (قائمة من {label, value}), required, keywords (قائمة من {word, clue}), plan (قائمة من {title, question}).",
+          ].join("\n")
+        : [
+            "Take the problem apart WITHOUT solving it, and fill the fields like this:",
+            "- restated: restate the problem in 2–3 short simple sentences, with the same numbers and facts — no calculation, no result.",
+            "- givens: one entry per given in the problem: label = what the number/fact stands for (e.g. 'number of juice boxes'), value = its value as stated (e.g. '15 boxes'). 2 to 6 entries.",
+            "- required: the single unknown the problem asks for, in one clear sentence including its unit (e.g. 'the number of juice cartons left with the merchant').",
+            "- keywords: the signal words inside the problem that point at the operations or relations (e.g. 'equally', 'left', 'in each') — 1 to 4 entries, each: word = the word or phrase from the problem text itself, clue = what it signals (which operation or relation) in one short sentence — without computing any result.",
+            "- plan: a solving plan of 2 to 5 ordered steps, each: title = a short title of what we will do (e.g. 'Find the total number of cartons'), question = one clear arithmetic question that guides the student to carry out the step themselves, written with the needed numbers from the givens (e.g. 'What is 15 × 24?') — it is strictly forbidden to write any step's result or the final answer in any field.",
+            "Return ONLY a JSON object with the fields: problemText, restated, givens (a list of {label, value}), required, keywords (a list of {word, clue}), plan (a list of {title, question}).",
+          ].join("\n"));
+      if (hasImage) {
+        parts.push(ar
+          ? "الصورة المرفقة فيها المسألة اللفظية من كتاب الطالب. اقرأ المسألة من الصورة بدقة وحط نصها المقروء في حقل problemText بنفس لغته الأصلية، ثم فكّك هذه المسألة نفسها كما هو مطلوب أعلاه."
+          : "The attached photo shows the word problem from the student's book. Read the problem from the photo accurately, put its text in the problemText field in its original language, then break down that very problem as required above.");
+      }
+      const result = await geminiJson<{
+        problemText: string; restated: string;
+        givens: { label: string; value: string }[]; required: string;
+        keywords: { word: string; clue: string }[];
+        plan: { title: string; question: string }[];
+      }>({ system, user: parts.join("\n"), image, maxTokens: 4096 });
+      const outPlan = (result.plan ?? [])
+        .map((s) => ({ title: String(s.title ?? "").trim(), question: String(s.question ?? "").trim() }))
+        .filter((s) => s.title && s.question)
+        .slice(0, 5);
+      if (outPlan.length === 0) throw new Error("analyze_failed");
+      return {
+        ...empty,
+        problemText: String(result.problemText || args.problem || "").trim() || null,
+        restated: String(result.restated ?? "").trim(),
+        givens: (result.givens ?? []).map((g) => ({ label: String(g.label ?? "").trim(), value: String(g.value ?? "").trim() })).filter((g) => g.label && g.value).slice(0, 6),
+        required: String(result.required ?? "").trim(),
+        keywords: (result.keywords ?? []).map((k) => ({ word: String(k.word ?? "").trim(), clue: String(k.clue ?? "").trim() })).filter((k) => k.word && k.clue).slice(0, 4),
+        plan: outPlan,
+      };
+    }
+
+    if (mode === "hintStep") {
+      const stepNo = (num(args.stepIndex) ?? 0) + 1;
+      parts.push(ar
+        ? `الطالب واقف عند الخطوة رقم ${stepNo} من الخطة${args.stepTitle ? ` («${args.stepTitle}»)` : ""} وسؤالها: ${args.stepQuestion}\nاكتب تلميحًا واحدًا صغيرًا لهذه الخطوة فقط: ذكّره بالمعطى الذي سيستخدمه أو بالعلاقة بين الأرقام أو بشكل العملية — من غير ما تحسب الناتج ولا تلمّح لقيمته ولا تنتقل لخطوة تانية. ٤٠ كلمة كحد أقصى.`
+        : `The student is stuck on plan step ${stepNo}${args.stepTitle ? ` ("${args.stepTitle}")` : ""} whose question is: ${args.stepQuestion}\nWrite ONE small hint for this step only: remind them which given to use, or the relation between the numbers, or the shape of the operation — without computing the result, hinting at its value, or moving to another step. Max 40 words.`);
+      const text = await geminiText({ system, user: parts.join("\n") });
+      return { ...empty, text: text.trim() };
+    }
+
+    if (mode === "checkStep") {
+      const stepNo = (num(args.stepIndex) ?? 0) + 1;
+      const isLast = plan.length > 0 && stepNo >= plan.length;
+      parts.push(ar
+        ? `محاولة الطالب في الخطوة رقم ${stepNo}${args.stepTitle ? ` («${args.stepTitle}»)` : ""}، وسؤال الخطوة: ${args.stepQuestion}\nإجابة الطالب عن هذه الخطوة: ${args.attempt}\nاحكم على إجابته عن هذه الخطوة فقط: لو الناتج الحسابي للخطوة صحيح (حتى لو مكتوب بصيغة مختلفة أو بأرقام عربية أو إنجليزية) فالحكم correct، واملأ feedback بتهنئة قصيرة، وstepResult بشرح سطرين لتنفيذ الخطوة نفسها مع ناتجها (هذا مسموح لأنه ناتج خطوة حلّها الطالب بنفسه).${isLast ? " هذه هي الخطوة الأخيرة: ناتجها هو الإجابة النهائية للمسألة، ولا بأس من تأكيده للطالب لأنه وصل إليه بنفسه." : " هذه ليست الخطوة الأخيرة: لا تذكر نواتج الخطوات الجاية ولا الإجابة النهائية."}\nلو إجابته غلط أو ناقصة فالحكم wrong، واملأ feedback بشرح لطيف لمكان الانحراف (عملية غلط؟ رقم من المعطيات مش في مكانه؟ خطأ حسابي بسيط؟) — من غير ما تذكر الناتج الصحيح ولا تحل الخطوة عنه، ووجّهه لإعادة المحاولة أو طلب تلميح. وسيب stepResult فاضيًا. ٧٠ كلمة كحد أقصى في feedback. أعد النتيجة كائن JSON فقط بالحقول: verdict (correct أو wrong)، feedback، stepResult.`
+        : `The student's attempt at plan step ${stepNo}${args.stepTitle ? ` ("${args.stepTitle}")` : ""}, whose question is: ${args.stepQuestion}\nThe student's answer to this step: ${args.attempt}\nJudge ONLY this step's answer: if the step's arithmetic result is correct (even if written in a different form, or in Arabic-Indic or Western digits), the verdict is correct — fill feedback with a short congratulation and stepResult with a two-line worked explanation of this step including its result (allowed, because it is the result of a step the student solved themselves).${isLast ? " This is the LAST step: its result is the problem's final answer, and confirming it is fine because the student reached it themselves." : " This is NOT the last step: never mention later steps' results or the final answer."}\nIf the answer is wrong or incomplete, the verdict is wrong — fill feedback with a gentle explanation of where it went off (wrong operation? a given in the wrong place? a small arithmetic slip?) — WITHOUT stating the correct result or solving the step for them, and point them to retry or ask for a hint. Leave stepResult empty. Max 70 words in feedback. Return ONLY a JSON object with the fields: verdict (correct or wrong), feedback, stepResult.`);
+      const result = await geminiJson<{ verdict: "correct" | "wrong"; feedback: string; stepResult: string }>({ system, user: parts.join("\n") });
+      const verdict = result.verdict === "correct" ? "correct" : "wrong";
+      return {
+        ...empty,
+        text: String(result.feedback ?? "").trim(),
+        verdict,
+        stepResult: verdict === "correct" ? String(result.stepResult ?? "").trim() : "",
+      };
+    }
+
+    // reveal
+    parts.push(ar
+      ? `الطالب أتمّ كل خطوات الخطة بنفسه (${solvedSteps.length} خطوات محلولة). اكتب دلوقتي الحل الكامل المنظّم في حقل solution: كل خطوة بعنوانها وتنفيذها وناتجها بسطر أو سطرين، بترتيب الخطة. وحط الإجابة النهائية وحدها واضحة في حقل finalAnswer (بالقيمة والوحدة)، وفي حقل checkTip طريقة تحقق سريعة يقدر الطالب يراجع بيها حله بنفسه (عملية عكسية أو تقدير تقريبي أو تعويض)، بجملة أو جملتين. أعد النتيجة كائن JSON فقط بالحقول: solution، finalAnswer، checkTip.`
+      : `The student has completed every plan step themselves (${solvedSteps.length} steps solved). Now write the full organised solution in the solution field: each step with its title, its working and its result in one or two lines, in plan order. Put the final answer alone and clear in the finalAnswer field (value and unit), and in the checkTip field a quick self-check the student can use to verify their solution (an inverse operation, a rough estimate, or substitution), in one or two sentences. Return ONLY a JSON object with the fields: solution, finalAnswer, checkTip.`);
+    const result = await geminiJson<{ solution: string; finalAnswer: string; checkTip: string }>({ system, user: parts.join("\n"), maxTokens: 4096 });
+    return {
+      ...empty,
+      text: String(result.solution ?? "").trim(),
+      finalAnswer: String(result.finalAnswer ?? "").trim(),
+      checkTip: String(result.checkTip ?? "").trim(),
+    };
+  },
+
+  reviewHandwriting: async (args: Args) => {
+    await requireSession();
+    if (!imageSignatureOk(str(args.imageData), str(args.imageMime))) throw new Error("invalid_image");
+    const ar = args.lang === "ar";
+    const writingAr = args.writingLang === "ar";
+    const system = ar
+      ? "أنت مدرّس خط وإملاء خبير ولطيف داخل منصة امتحانك التعليمية للطلاب المصريين، مهمتك مراجعة ما يكتبه الطلاب بخط يدهم في كراساتهم. اقرأ خط اليد من الصورة بعناية وصدق: لو الصورة مفيهاش كتابة بخط اليد مقروءة (صفحة فاضية، أو صورة مش كتابة، أو خط غير مقروء إطلاقًا) ارجع readable=false وباقي الحقول فاضية أو صفر — ممنوع تخترع نصًا مش موجود. قيّم بعدل ورحمة على مستوى طالب مدرسة، وكل خطأ إملائي تذكره لازم يكون مقتبسًا حرفيًا من كتابة الطالب نفسه — ممنوع اختراع أخطاء. شجّع الطالب واذكر نقاط قوته الحقيقية، واكتب ملاحظاتك بعربية سهلة قريبة منه. لا تذكر أنك نموذج ذكاء اصطناعي."
+      : "You are an expert, kind handwriting and spelling teacher inside the Emtehanak platform for Egyptian school students, reviewing what students write by hand in their notebooks. Read the handwriting in the photo carefully and honestly: if the photo holds no readable handwriting (a blank page, a non-writing image, or completely illegible writing), return readable=false with the other fields empty or zero — never invent text that is not there. Mark fairly and kindly for a school student, and every spelling error you list must be quoted verbatim from the student's own writing — never invent errors. Encourage the student, name their real strengths, and write your notes in easy English. Do not mention that you are an AI model.";
+    const parts: string[] = [];
+    parts.push(ar
+      ? `لغة الكتابة في الصورة: ${writingAr ? "العربية" : "الإنجليزية"}`
+      : `Language of the writing in the photo: ${writingAr ? "Arabic" : "English"}`);
+    if (args.expectedText) {
+      parts.push(ar
+        ? `النص المطلوب كتابته (الإملاء أو جملة التدريب): «${args.expectedText}»\nقارن كتابة الطالب بهذا النص كلمة كلمة: أي كلمة كتبها مختلفة عن النص المطلوب أو ناقصة منه أو زائدة عليه تعتبر خطأ إملائيًا يتحط في spellingErrors (original = اللي كتبه الطالب حرفيًا أو «حذف كلمة» لو الكلمة مش مكتوبة أصلًا، fixed = الكلمة الصح من النص المطلوب، note = سبب قصير).`
+        : `The text the student was asked to write (the dictation / practice sentence): "${args.expectedText}"\nCompare the student's writing against this text word by word: any word written differently from the expected text, missing from it, or added to it counts as a spelling error in spellingErrors (original = exactly what the student wrote, or "missing word" if the word was not written at all, fixed = the correct word from the expected text, note = a short reason).`);
+    }
+    parts.push(ar
+      ? [
+          "الصورة المرفقة فيها صفحة من كراسة الطالب مكتوبة بخط يده. اقرأها وقيّمها واملأ الحقول كده:",
+          "- readable: true لو قدرت تقرأ كتابة الطالب فعلًا، وfalse لو الصورة مفيهاش كتابة مقروءة.",
+          "- recognizedText: النص اللي كتبه الطالب زي ما قرأته من الصورة بالظبط، بنفس لغته الأصلية، ومن غير تصحيح أي خطأ.",
+          "- spelling: درجة الإملاء من ٤٠ — صحة إملاء الكلمات (الهمزات والتاء المربوطة والألف اللينة وعلامات الترقيم في العربية؛ وترتيب الحروف والأحرف الكبيرة في الإنجليزية).",
+          "- clarity: درجة وضوح الخط من ٣٥ — هل الحروف متشكّلة صح ومقروءة بسهولة؟ هل النقط والحركات واضحة؟ هل فيه حروف ملتبسة أو ناقصة التشكيل؟",
+          "- neatness: درجة النظام من ٢٥ — الكتابة على السطر، انتظام حجم الحروف والمسافات بين الكلمات، ونظافة الصفحة من الشطب والفوضى.",
+          "- summary: ملخص مشجّع قصير (٣ جمل كحد أقصى) عن مستوى الخط والإملاء عمومًا وأهم حاجة يطوّرها.",
+          "- strengths: من ٢ إلى ٤ نقاط قوة حقيقية في خط الطالب أو إملائه موجودة فعلًا في الصورة.",
+          "- spellingErrors: أهم ٣ إلى ٦ أخطاء إملائية فعلية، كل واحد: original = الكلمة زي ما كتبها الطالب حرفيًا، fixed = إملاؤها الصحيح، note = السبب بجملة قصيرة بسيطة (قاعدة الهمزة، التاء المربوطة…). لو مفيش أخطاء إملائية حقيقية سيب القائمة فاضية.",
+          "- letterNotes: من ٢ إلى ٤ ملاحظات محددة على تشكيل الحروف ووضوحها في كتابة الطالب دي بالذات (حرف معيّن محتاج يتشكّل أوضح، نقط ناقصة، حروف بتتلخبط مع بعض…).",
+          "- tips: من ٢ إلى ٤ نصائح عملية قصيرة لتحسين الخط تنطبق على كتابة الطالب دي (مسكة القلم، الكتابة على السطر، حجم الحروف، التدريب اليومي…).",
+          "- correctedText: نص الطالب نفسه بعد تصحيح أخطائه الإملائية فقط، من غير تغيير أسلوبه أو كلماته الصحيحة.",
+          "أعد النتيجة كائن JSON فقط بالحقول: readable, recognizedText, spelling, clarity, neatness, summary, strengths, spellingErrors (قائمة من {original, fixed, note}), letterNotes, tips, correctedText.",
+        ].join("\n")
+      : [
+          "The attached photo shows a page from the student's notebook, handwritten by them. Read it, mark it and fill the fields like this:",
+          "- readable: true if you could actually read the student's writing, false if the photo holds no readable writing.",
+          "- recognizedText: the text exactly as you read it from the photo, in its original language, without correcting any error.",
+          "- spelling: spelling score out of 40 — correctness of word spelling (hamza, ta marbuta and alif layyina in Arabic; letter order and capital letters in English).",
+          "- clarity: handwriting clarity score out of 35 — are the letters well formed and easy to read? Are dots and marks clear? Are any letters ambiguous or poorly formed?",
+          "- neatness: neatness score out of 25 — writing on the line, consistent letter size and word spacing, and a clean page without messy crossings-out.",
+          "- summary: a short encouraging summary (max 3 sentences) of the overall handwriting and spelling level and the single most important thing to improve.",
+          "- strengths: 2 to 4 real strengths in the student's handwriting or spelling actually visible in the photo.",
+          "- spellingErrors: the 3 to 6 most important real spelling errors, each: original = the word exactly as the student wrote it, fixed = its correct spelling, note = the reason in one short simple sentence. If there are no real spelling errors, leave the list empty.",
+          "- letterNotes: 2 to 4 specific notes on letter formation and clarity in this student's writing (a specific letter that needs clearer forming, missing dots, letters that get confused with each other…).",
+          "- tips: 2 to 4 short practical handwriting tips that apply to this student's writing (pen grip, staying on the line, letter size, daily practice…).",
+          "- correctedText: the student's own text with only its spelling errors corrected, without changing their style or their correct words.",
+          "Return ONLY a JSON object with the fields: readable, recognizedText, spelling, clarity, neatness, summary, strengths, spellingErrors (a list of {original, fixed, note}), letterNotes, tips, correctedText.",
+        ].join("\n"));
+    const result = await geminiJson<{
+      readable: boolean; recognizedText: string; spelling: number; clarity: number; neatness: number;
+      summary: string; strengths: string[];
+      spellingErrors: { original: string; fixed: string; note: string }[];
+      letterNotes: string[]; tips: string[]; correctedText: string;
+    }>({ system, user: parts.join("\n"), image: { dataBase64: str(args.imageData), mimeType: str(args.imageMime) }, maxTokens: 4096 });
+    const clampTo = (n: number, max: number) => Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
+    const spelling = clampTo(result.spelling, 40);
+    const clarity = clampTo(result.clarity, 35);
+    const neatness = clampTo(result.neatness, 25);
+    const readable = Boolean(result.readable) && String(result.recognizedText ?? "").trim().length > 0;
+    return {
+      readable,
+      recognizedText: String(result.recognizedText ?? "").trim(),
+      score: readable ? spelling + clarity + neatness : 0,
+      spelling: readable ? spelling : 0,
+      clarity: readable ? clarity : 0,
+      neatness: readable ? neatness : 0,
+      summary: String(result.summary ?? "").trim(),
+      strengths: (result.strengths ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 5),
+      spellingErrors: (result.spellingErrors ?? [])
+        .map((c) => ({ original: String(c.original ?? "").trim(), fixed: String(c.fixed ?? "").trim(), note: String(c.note ?? "").trim() }))
+        .filter((c) => c.original && c.fixed)
+        .slice(0, 8),
+      letterNotes: (result.letterNotes ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 5),
+      tips: (result.tips ?? []).map((s) => String(s).trim()).filter(Boolean).slice(0, 5),
+      correctedText: String(result.correctedText ?? "").trim(),
+    };
+  },
+
+  translatePhotoText: async (args: Args) => {
+    const session = await requireSession();
+    if (!imageSignatureOk(str(args.imageData), str(args.imageMime))) throw new Error("invalid_image");
+    const ar = args.lang === "ar";
+    const system = ar
+      ? "أنت مترجم ومعلّم إنجليزية لطيف وخبير داخل منصة امتحانك التعليمية للطلاب المصريين. مهمتك قراءة النص الإنجليزي من صورة يصوّرها الطالب (من كتابه أو كراسته أو أي مكان) وترجمته للعربية وشرحه ببساطة. اقرأ الصورة بصدق: لو مفيهاش نص إنجليزي مقروء (صورة فاضية، أو نص عربي فقط، أو كلام غير مقروء) ارجع found=false وباقي الحقول فاضية — ممنوع تخترع نصًا مش موجود. الترجمة لازم تكون طبيعية ومفهومة لطالب مصري، والشرح بعربية سهلة قريبة منه. لا تذكر أنك نموذج ذكاء اصطناعي."
+      : "You are a kind, expert English translator and teacher inside the Emtehanak platform for Egyptian school students. Your job is to read the English text in a photo the student took (from their book, notebook or anywhere) and translate it into Arabic with a simple explanation. Read the photo honestly: if it holds no readable English text (a blank photo, Arabic-only text, or illegible writing), return found=false with the other fields empty — never invent text that is not there. The translation must be natural and easy for an Egyptian student, and the explanation in simple Arabic. Do not mention that you are an AI model.";
+    const prompt = ar
+      ? [
+          "الصورة المرفقة فيها كلمة أو جملة إنجليزية صوّرها الطالب. اقرأها وترجمها واشرحها واملأ الحقول كده:",
+          "- found: true لو قدرت تقرأ نصًا إنجليزيًا فعلًا من الصورة، وfalse لو مفيش نص إنجليزي مقروء.",
+          "- originalText: النص الإنجليزي زي ما قرأته من الصورة بالظبط، من غير تصحيح أو إضافة (كلمة واحدة أو جملة قصيرة — لو الصورة فيها نص طويل، خد أول جملة كاملة واضحة بس).",
+          "- translation: الترجمة العربية الطبيعية للنص ده.",
+          "- explanation: شرح بسيط بالعربية (جملتين أو تلاتة كحد أقصى): معنى الكلمة أو الجملة، وإمتى وإزاي بتتستخدم، وأي ملحوظة لغوية مفيدة (نوع الكلمة، تصريفها، فرقها عن كلمة شبيهة…).",
+          "- exampleEn: جملة إنجليزية واحدة طبيعية وبسيطة من عندك بتستخدم الكلمة أو التعبير ده استخدامًا صحيحًا وواضحًا.",
+          "- exampleAr: الترجمة العربية لجملة المثال.",
+          "- words: أهم ٢ إلى ٥ كلمات إنجليزية في النص الأصلي، كل واحدة: en = الكلمة الإنجليزية، ar = معناها بالعربية في سياق الجملة دي بالذات. لو النص كلمة واحدة بس، حط الكلمة نفسها ومعناها.",
+          "أعد النتيجة كائن JSON فقط بالحقول: found, originalText, translation, explanation, exampleEn, exampleAr, words (قائمة من {en, ar}).",
+        ].join("\n")
+      : [
+          "The attached photo holds an English word or sentence the student photographed. Read it, translate it, explain it and fill the fields like this:",
+          "- found: true if you could actually read English text in the photo, false if there is no readable English text.",
+          "- originalText: the English text exactly as you read it in the photo, without correcting or adding anything (one word or a short sentence — if the photo holds a long text, take only the first complete clear sentence).",
+          "- translation: the natural Arabic translation of this text.",
+          "- explanation: a simple explanation in Arabic (max 2–3 sentences): the meaning of the word or sentence, when and how it is used, and any useful language note (word type, its forms, how it differs from a similar word…).",
+          "- exampleEn: one natural, simple English sentence of your own that uses this word or expression correctly and clearly.",
+          "- exampleAr: the Arabic translation of the example sentence.",
+          "- words: the 2 to 5 most important English words in the original text, each: en = the English word, ar = its Arabic meaning in this sentence's context specifically. If the text is a single word, list that word itself with its meaning.",
+          "Return ONLY a JSON object with the fields: found, originalText, translation, explanation, exampleEn, exampleAr, words (a list of {en, ar}).",
+        ].join("\n");
+    const result = await geminiJson<{
+      found: boolean; originalText: string; translation: string; explanation: string;
+      exampleEn: string; exampleAr: string; words: { en: string; ar: string }[];
+    }>({ system, user: prompt, image: { dataBase64: str(args.imageData), mimeType: str(args.imageMime) }, maxTokens: 3072 });
+    const found = Boolean(result.found)
+      && String(result.originalText ?? "").trim().length > 0
+      && String(result.translation ?? "").trim().length > 0;
+    if (!found) {
+      return { found: false, id: null, originalText: "", translation: "", explanation: "", exampleEn: "", exampleAr: "", words: [] };
+    }
+    const words = (result.words ?? [])
+      .map((w) => ({ en: String(w.en ?? "").trim(), ar: String(w.ar ?? "").trim() }))
+      .filter((w) => w.en && w.ar)
+      .slice(0, 6);
+    const row = {
+      originalText: String(result.originalText).trim().slice(0, 400),
+      translation: String(result.translation).trim().slice(0, 800),
+      explanation: String(result.explanation ?? "").trim().slice(0, 1200),
+      exampleEn: String(result.exampleEn ?? "").trim().slice(0, 400),
+      exampleAr: String(result.exampleAr ?? "").trim().slice(0, 800),
+    };
+    const rows = loadTranslations(session.userId);
+    const id = rows.reduce((m, r) => Math.max(m, r.id), 0) + 1;
+    rows.unshift({ id, ...row, words, createdAt: Date.now() });
+    saveTranslations(session.userId, rows);
+    return { found: true, id, ...row, words };
+  },
+
+  getTranslationAudio: async (args: Args) => {
+    const session = await requireSession();
+    const row = loadTranslations(session.userId).find((r) => r.id === num(args.translationId));
+    if (!row) return { ok: false, url: null, total: 0 };
+    const speech = row.exampleEn.trim() ? `${row.originalText.trim()} ... ${row.exampleEn.trim()}` : row.originalText.trim();
+    const chunks = splitSpeechChunksLocal(speech);
+    const chunk = chunks[num(args.part)];
+    if (!chunk) return { ok: false, url: null, total: chunks.length };
+    const url = await spokenChunkUrl(chunk, "en");
+    return { ok: url !== null, url, total: chunks.length };
+  },
+
+  processSmartNote: async (args: Args) => {
+    const session = await requireSession();
+    const hasImage = typeof args.imageData === "string" && typeof args.imageMime === "string";
+    if (hasImage && !imageSignatureOk(args.imageData as string, args.imageMime as string)) throw new Error("invalid_image");
+    if (!hasImage && !(typeof args.text === "string" && args.text.trim().length >= 30)) throw new Error("notes_too_short");
+    const ar = args.lang === "ar";
+    const system = ar
+      ? "أنت مساعد مذاكرة ذكي داخل منصة امتحانك التعليمية للطلاب المصريين. مهمتك تحويل ملاحظات الطالب نفسه — المكتوبة أو المصوّرة من كراسته — إلى أدوات مراجعة: ملخص أمين، ونقاط أساسية، وأسئلة اختبار ذاتي، وبطاقات مراجعة. القاعدة الذهبية: كل حاجة تطلع منك لازم تكون مستندة لملاحظات الطالب دي بس — ممنوع تضيف معلومة أو مثال أو سؤال من خارجها، وممنوع تخترع حاجة مش مكتوبة عنده. لو الصورة مفيهاش ملاحظات مقروءة (فاضية أو غير واضحة أو مش ملاحظات أصلًا) ارجع readable=false وباقي الحقول فاضية. اكتب بلغة الملاحظات نفسها: لو الملاحظات عربي اكتب عربي، ولو إنجليزي اكتب إنجليزي. لا تذكر أنك نموذج ذكاء اصطناعي."
+      : "You are a smart study assistant inside the Emtehanak platform for Egyptian school students. Your job is to turn the student's OWN notes — typed, or photographed from their notebook — into review tools: a faithful summary, key points, a self-check quiz, and review flashcards. The golden rule: everything you produce must be grounded only in these notes — never add a fact, example or question from outside them, and never invent anything the student did not write. If the photo holds no readable notes (blank, illegible, or not notes at all), return readable=false with the other fields empty. Write in the notes' own language: Arabic notes get Arabic output, English notes get English output. Do not mention that you are an AI model.";
+    const parts: string[] = [];
+    if (hasImage) {
+      parts.push(ar
+        ? "الصورة المرفقة فيها صفحة من كراسة الطالب مكتوب فيها ملاحظاته بخط إيده أو مطبوعة. اقرأ الملاحظات من الصورة بدقة وحط نصها المقروء كاملًا في حقل sourceText بنفس لغته الأصلية، وبعدين ابنِ كل الحقول التانية من النص ده بس."
+        : "The attached photo shows a page of the student's notebook with their notes. Read the notes from the photo accurately, put the full recognized text in the sourceText field in its original language, then build every other field from that text only.");
+    } else {
+      parts.push(ar
+        ? `ملاحظات الطالب المكتوبة (حطها زي ما هي في حقل sourceText):\n${args.text}`
+        : `The student's typed notes (echo them unchanged in the sourceText field):\n${args.text}`);
+    }
+    parts.push(ar
+      ? [
+          "املأ الحقول كده:",
+          "- readable: true لو الملاحظات مقروءة وفيها محتوى دراسي فعلي، وfalse لو لأ.",
+          "- title: عنوان قصير ومعبّر للملاحظات (٥ كلمات كحد أقصى) — هيتستخدم بس لو الطالب ما كتبش عنوان بنفسه.",
+          "- summary: ملخص أمين للملاحظات في فقرة واحدة أو فقرتين قصيرتين (١٢٠ كلمة كحد أقصى) يعيد صياغة أفكار الطالب بترتيبها وبوضوح — من غير أي معلومة من بره الملاحظات.",
+          "- keyPoints: أهم ٣ إلى ٧ نقاط أساسية في الملاحظات، كل نقطة جملة قصيرة واضحة قائمة بذاتها.",
+          "- questions: من ٣ إلى ٥ أسئلة اختيار من متعدد لاختبار فهم الطالب لملاحظاته، كل سؤال: q = نص السؤال، options = ٤ اختيارات (واحدة صح بس، والباقي غلطات معقولة من نفس موضوع الملاحظات)، answer = رقم الاختيار الصح (من ٠ إلى ٣)، why = شرح قصير للإجابة الصحيحة مستند للملاحظات. وزّع مكان الإجابة الصحيحة بين الأسئلة وما تحطهاش دايمًا في نفس المكان.",
+          "- cards: من ٤ إلى ٦ بطاقات مراجعة (فلاش كاردز) من أهم أفكار الملاحظات، كل بطاقة: front = سؤال قصير أو مصطلح، back = إجابته أو تعريفه المختصر من الملاحظات نفسها.",
+          "أعد النتيجة كائن JSON فقط بالحقول: readable, sourceText, title, summary, keyPoints, questions (قائمة من {q, options, answer, why}), cards (قائمة من {front, back}).",
+        ].join("\n")
+      : [
+          "Fill the fields like this:",
+          "- readable: true if the notes are readable and hold real study content, false otherwise.",
+          "- title: a short, apt title for the notes (max 5 words) — used only if the student did not type a title themselves.",
+          "- summary: a faithful summary of the notes in one or two short paragraphs (max 120 words) restating the student's ideas in their order, clearly — with nothing from outside the notes.",
+          "- keyPoints: the 3 to 7 most important key points in the notes, each a short, clear, standalone sentence.",
+          "- questions: 3 to 5 multiple-choice questions testing the student's grasp of their notes, each: q = the question text, options = 4 options (only one correct; the rest plausible distractors from the notes' own topic), answer = the index of the correct option (0 to 3), why = a short explanation of the correct answer grounded in the notes. Vary the correct option's position across questions.",
+          "- cards: 4 to 6 review flashcards from the notes' most important ideas, each: front = a short question or term, back = its answer or brief definition from the notes themselves.",
+          "Return ONLY a JSON object with the fields: readable, sourceText, title, summary, keyPoints, questions (a list of {q, options, answer, why}), cards (a list of {front, back}).",
+        ].join("\n"));
+    const result = await geminiJson<{
+      readable: boolean; sourceText: string; title: string; summary: string;
+      keyPoints: string[];
+      questions: { q: string; options: string[]; answer: number; why: string }[];
+      cards: { front: string; back: string }[];
+    }>({ system, user: parts.join("\n"), image: hasImage ? { dataBase64: args.imageData as string, mimeType: args.imageMime as string } : undefined, maxTokens: 4096 });
+    const sourceText = String(result.sourceText || args.text || "").trim();
+    const questions = (result.questions ?? [])
+      .map((q) => ({
+        q: String(q.q ?? "").trim(),
+        options: (q.options ?? []).map((o) => String(o).trim()),
+        answer: Math.max(0, Math.min(3, Math.round(Number(q.answer) || 0))),
+        why: String(q.why ?? "").trim(),
+      }))
+      .filter((q) => q.q && q.options.length === 4 && q.options.every(Boolean) && q.why)
+      .slice(0, 5);
+    const cards = (result.cards ?? [])
+      .map((c) => ({ front: String(c.front ?? "").trim(), back: String(c.back ?? "").trim() }))
+      .filter((c) => c.front && c.back)
+      .slice(0, 6);
+    const keyPoints = (result.keyPoints ?? []).map((k) => String(k).trim()).filter(Boolean).slice(0, 7);
+    const summary = String(result.summary ?? "").trim();
+    const readable = Boolean(result.readable) && sourceText.length >= 10 && summary.length > 0
+      && (questions.length > 0 || cards.length > 0);
+    if (!readable) return { ok: false, note: null };
+    const title = (typeof args.title === "string" && args.title.trim())
+      || String(result.title ?? "").trim().slice(0, 120)
+      || (ar ? "ملاحظاتي" : "My notes");
+    const rows = loadSmartNotes(session.userId);
+    const id = rows.reduce((m, r) => Math.max(m, r.id), 0) + 1;
+    const note = {
+      id,
+      title,
+      sourceKind: (hasImage ? "photo" : "typed") as "typed" | "photo",
+      sourceText: sourceText.slice(0, 6000),
+      summary: summary.slice(0, 2000),
+      keyPoints,
+      questions,
+      cards,
+      createdAt: Date.now(),
+    };
+    rows.unshift(note);
+    saveSmartNotes(session.userId, rows);
+    return { ok: true, note };
+  },
+
+  listSmartNotes: async () => {
+    const session = await requireSession();
+    return {
+      notes: loadSmartNotes(session.userId).map((r) => ({
+        id: r.id,
+        title: r.title,
+        sourceKind: r.sourceKind,
+        createdAt: r.createdAt,
+        questionCount: r.questions.length,
+        cardCount: r.cards.length,
+      })),
+    };
+  },
+
+  getSmartNote: async (args: Args) => {
+    const session = await requireSession();
+    const note = loadSmartNotes(session.userId).find((r) => r.id === num(args.noteId));
+    return { note: note ?? null };
+  },
+
+  deleteSmartNote: async (args: Args) => {
+    const session = await requireSession();
+    saveSmartNotes(session.userId, loadSmartNotes(session.userId).filter((r) => r.id !== num(args.noteId)));
+    return { ok: true as const };
+  },
+
+  createLessonDialogue: async (args: Args) => {
+    const session = await requireSession();
+    const bankId = str(args.bankId);
+    const topic = str(args.topic);
+    const material = await topicSummary({ bankId, topic });
+    const keyPoints = material.keyPoints.map((k) => k.trim()).filter(Boolean).slice(0, 8);
+    if (keyPoints.length < 2) return { ok: false, dialogue: null };
+    const examples = material.examples.slice(0, 2);
+    const ar = args.lang === "ar";
+    const system = ar
+      ? "أنت كاتب حوارات تعليمية ممتعة داخل منصة امتحانك للطلاب المصريين. حوّل مادة الدرس المُعطاة لك إلى حوار صوتي قصير بين شخصيتين: «نور» معلّمة ودودة تشرح، و«عمر» طالب فضولي يسأل ويستغرب ويجرّب ويلخّص. القاعدة الذهبية: كل معلومة أو قانون أو مثال في الحوار لازم ييجي من نقاط الدرس وأمثلته المُعطاة لك بس — ممنوع تضيف أي معلومة من خارجها، وممنوع تخترع أرقامًا أو أمثلة جديدة؛ أسئلة عمر وربطه بالحياة اليومية يكون بكلام عام من غير حقائق جديدة. الحوار من ١٠ إلى ١٤ سطرًا، يتبادل فيه المتحدثان (ما يزيدش كلام واحد عن سطرين ورا بعض). كل سطر جملة أو جملتين قصيرتين كحد أقصى (٢٠٠ حرف). البداية: عمر يسأل سؤالًا مشوّقًا عن الدرس أو نور تفتح بموقف بسيط. في النص: نور تشرح فكرة فكرة من النقاط بالترتيب، وعمر يسأل «ليه؟» و«إزاي؟» ويحاول يجاوب أو يطبّق على مثال من الأمثلة المُعطاة، ولو غلط تصحح له نور بلطف من نفس المادة. النهاية: عمر يلخّص أهم الأفكار بكلماته، ونور تشجعه وتسأله سؤالًا أخيرًا صغيرًا من الأمثلة وتجاوب هي عليه. اكتب بعربية سهلة قريبة من الطالب وروح خفيفة من غير مبالغة، ومتقولش إنك نموذج ذكاء اصطناعي."
+      : "You are a writer of fun educational dialogues inside the Emtehanak platform for Egyptian school students. Turn the lesson material given to you into a short spoken dialogue between two characters: “Nour”, a friendly teacher who explains, and “Omar”, a curious student who asks, wonders, tries and sums up. The golden rule: every fact, law or example in the dialogue must come only from the lesson points and examples given to you — never add a fact from outside them and never invent new numbers or examples; Omar's questions and everyday links stay general, with no new facts. The dialogue is 10 to 14 lines, the speakers alternate (never more than two lines in a row for one speaker). Each line is at most one or two short sentences (200 characters). Start with Omar asking an intriguing question about the lesson, or Nour opening with a simple situation. In the middle: Nour explains the points one idea at a time, in order, while Omar asks “why?” and “how?”, tries to answer or apply a given example, and if he slips Nour corrects him kindly from the same material. End with Omar summarising the main ideas in his own words, and Nour encouraging him, asking one last small question from the examples and answering it herself. Write in easy, warm English with a light touch, and do not mention that you are an AI model.";
+    const pointsBlock = keyPoints.map((k, i) => `${i + 1}. ${k}`).join("\n");
+    const examplesBlock = examples.length > 0
+      ? examples.map((ex, i) => `${ar ? "مثال" : "Example"} ${i + 1}: ${ex.q} — ${ar ? "الإجابة" : "Answer"}: ${ex.answer} — ${ar ? "الشرح" : "Why"}: ${ex.why}`).join("\n")
+      : "";
+    const prompt = ar
+      ? `الدرس: ${topic}\nنقاط الدرس الأساسية (المادة الوحيدة المسموح بها):\n${pointsBlock}${examplesBlock ? `\nأمثلة محلولة من الدرس:\n${examplesBlock}` : ""}\n\nاكتب الحوار الآن: كل سطر speaker يساوي "teacher" لنور أو "student" لعمر، وtext هو كلامه في السطر ده. أعد النتيجة كائن JSON فقط بالحقل lines (قائمة من {speaker, text}).`
+      : `Lesson: ${topic}\nThe lesson's key points (the only material allowed):\n${pointsBlock}${examplesBlock ? `\nWorked examples from the lesson:\n${examplesBlock}` : ""}\n\nWrite the dialogue now: each line's speaker is "teacher" for Nour or "student" for Omar, and text is what they say in that line. Return ONLY a JSON object with the field lines (a list of {speaker, text}).`;
+    const result = await geminiJson<{ lines: { speaker: "teacher" | "student"; text: string }[] }>({ system, user: prompt, maxTokens: 4096 });
+    const lines = (result.lines ?? [])
+      .map((l) => ({
+        speaker: (l.speaker === "student" ? "student" : "teacher") as "teacher" | "student",
+        text: String(l.text ?? "").replace(/\s+/g, " ").trim().slice(0, 400),
+      }))
+      .filter((l) => l.text.length >= 2)
+      .slice(0, 16);
+    const speakers = new Set(lines.map((l) => l.speaker));
+    if (lines.length < 6 || speakers.size < 2) return { ok: false, dialogue: null };
+    const rows = loadDialogues(session.userId);
+    const id = rows.reduce((m, r) => Math.max(m, r.id), 0) + 1;
+    const dialogue = {
+      id,
+      bankId,
+      topic,
+      lang: (args.lang === "en" ? "en" : "ar") as "ar" | "en",
+      questionCount: material.topicCount,
+      keyPoints,
+      lines,
+      createdAt: Date.now(),
+    };
+    rows.unshift({ id, bankId, topic, lang: dialogue.lang, lines, createdAt: dialogue.createdAt });
+    saveDialogues(session.userId, rows);
+    return { ok: true, dialogue };
+  },
+
+  listLessonDialogues: async () => {
+    const session = await requireSession();
+    return {
+      dialogues: loadDialogues(session.userId).map((r) => ({
+        id: r.id,
+        bankId: r.bankId,
+        topic: r.topic,
+        lang: r.lang,
+        lineCount: r.lines.length,
+        createdAt: r.createdAt,
+      })),
+    };
+  },
+
+  getLessonDialogue: async (args: Args) => {
+    const session = await requireSession();
+    const row = loadDialogues(session.userId).find((r) => r.id === num(args.dialogueId));
+    if (!row) return { dialogue: null };
+    return {
+      dialogue: {
+        id: row.id,
+        bankId: row.bankId,
+        topic: row.topic,
+        lang: row.lang,
+        questionCount: 0,
+        keyPoints: [] as string[],
+        lines: row.lines,
+        createdAt: row.createdAt,
+      },
+    };
+  },
+
+  deleteLessonDialogue: async (args: Args) => {
+    const session = await requireSession();
+    saveDialogues(session.userId, loadDialogues(session.userId).filter((r) => r.id !== num(args.dialogueId)));
+    return { ok: true as const };
+  },
+
+  getLessonDialogueAudio: async (args: Args) => {
+    const session = await requireSession();
+    const row = loadDialogues(session.userId).find((r) => r.id === num(args.dialogueId));
+    if (!row) return { ok: false, url: null, total: 0 };
+    const line = row.lines[num(args.lineIndex)];
+    if (!line) return { ok: false, url: null, total: 0 };
+    const chunks = splitSpeechChunksLocal(line.text);
+    const chunk = chunks[num(args.part)];
+    if (!chunk) return { ok: false, url: null, total: chunks.length };
+    const url = await spokenChunkUrl(chunk, row.lang);
+    return { ok: url !== null, url, total: chunks.length };
+  },
+});
+
+// ---------- AI-tools local stores (translations / notes / dialogues) ----------
+
+interface StoredTranslation {
+  id: number;
+  originalText: string;
+  translation: string;
+  explanation: string;
+  exampleEn: string;
+  exampleAr: string;
+  words: { en: string; ar: string }[];
+  createdAt: number;
+}
+
+function loadTranslations(userId: string): StoredTranslation[] {
+  return readJson<StoredTranslation[]>(`${DATA_PREFIX}translations.${userId}`, []);
+}
+function saveTranslations(userId: string, rows: StoredTranslation[]): void {
+  writeJson(`${DATA_PREFIX}translations.${userId}`, rows.slice(0, 40));
+}
+
+interface StoredSmartNote {
+  id: number;
+  title: string;
+  sourceKind: "typed" | "photo";
+  sourceText: string;
+  summary: string;
+  keyPoints: string[];
+  questions: { q: string; options: string[]; answer: number; why: string }[];
+  cards: { front: string; back: string }[];
+  createdAt: number;
+}
+
+function loadSmartNotes(userId: string): StoredSmartNote[] {
+  return readJson<StoredSmartNote[]>(`${DATA_PREFIX}smartnotes.${userId}`, []);
+}
+function saveSmartNotes(userId: string, rows: StoredSmartNote[]): void {
+  writeJson(`${DATA_PREFIX}smartnotes.${userId}`, rows.slice(0, 60));
+}
+
+interface StoredDialogue {
+  id: number;
+  bankId: string;
+  topic: string;
+  lang: "ar" | "en";
+  lines: { speaker: "teacher" | "student"; text: string }[];
+  createdAt: number;
+}
+
+function loadDialogues(userId: string): StoredDialogue[] {
+  return readJson<StoredDialogue[]>(`${DATA_PREFIX}dialogues.${userId}`, []);
+}
+function saveDialogues(userId: string, rows: StoredDialogue[]): void {
+  writeJson(`${DATA_PREFIX}dialogues.${userId}`, rows.slice(0, 30));
+}
 
 // ---------- dispatch ----------
 

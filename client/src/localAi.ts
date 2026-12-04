@@ -5,16 +5,19 @@
 // the smart assistant works in the GitHub Pages edition (which has no
 // platform server) and as a fallback in the hosted edition:
 //
-//  • LOCAL (المحلي): answers from the platform's OWN real content —
-//    the bundled current-curriculum facts (curriculumFacts.ts) and a
-//    live search of the student's grade question banks (the same
-//    `voiceSearch` action the unified search uses: the platform server
-//    in the hosted edition, the shipped bank files in the Pages
-//    edition). It also solves simple arithmetic directly. It never
-//    invents an explanation: every answer is built from a matched
-//    fact, a matched bank question's own correct answer + explanation,
-//    or a computed result — and when nothing matches it says so and
-//    tells the student how to ask better.
+//  • LOCAL (المحلي): answers greetings and everyday chat like a real
+//    assistant (socialAnswer), everyday general knowledge from a
+//    small verified set (generalKnowledgeAnswer), the platform's OWN
+//    real content — the bundled current-curriculum facts
+//    (curriculumFacts.ts) and a live search of the student's grade
+//    question banks (the same `voiceSearch` action the unified
+//    search uses: the platform server in the hosted edition, the
+//    shipped bank files in the Pages edition) — and simple
+//    arithmetic, solved directly. It never invents an explanation:
+//    every answer is built from a matched fact, a matched bank
+//    question's own correct answer + explanation, a computed result,
+//    or a verified general fact — and when nothing matches it says
+//    so honestly and points at the Gemini key for open questions.
 //
 //  • GEMINI (اختياري): the student pastes THEIR OWN Gemini API key in
 //    the assistant settings. The key is stored ONLY in this browser's
@@ -263,6 +266,113 @@ function solveArithmetic(question: string, lang: Lang): string | null {
     : `Let's work it out step by step:\n${steps}\nThe result = ${fmt(result)}`;
 }
 
+// ---------- general conversation & knowledge (المحادثة العامة) ----------
+//
+// The owner asked for the assistant to behave like a real assistant:
+// greet back, chat, and answer everyday general questions — not to
+// refuse everything that is not a platform question. This layer runs
+// inside the LOCAL engine (so it works offline, with no key): precise
+// social patterns (greetings, thanks, "how are you", "who are you",
+// "what can you do", goodbyes) plus a small set of rock-solid general
+// knowledge facts (capitals, planets, basic science) that a school
+// student commonly asks. Anything beyond this set falls through to
+// the bank search, and the final fallback says honestly that open
+// questions need the Gemini key — it never claims to be study-only.
+
+function socialAnswer(question: string, lang: Lang): string | null {
+  const ar = lang === "ar";
+  const q = normalize(question);
+  const short = q.length <= 48;
+  const has = (...phrases: string[]) => phrases.some((p) => q.includes(p));
+  if (has("السلام عليكم", "سلام عليكم")) {
+    return ar
+      ? "وعليكم السلام ورحمة الله وبركاته 🌿 أهلاً بيك في امتحانك! أنا مساعدك الذكي — اسألني عن أي درس أو سؤال في منهجك، أو أي سؤال عام، وأنا أساعدك على طول."
+      : "Wa alaikum assalam wa rahmatullahi wa barakatuh 🌿 Welcome to Emtehanak! I'm your smart assistant — ask me about any lesson or question in your curriculum, or any general question, and I'll help right away.";
+  }
+  if (has("صباح الخير")) return ar ? "صباح النور والسرور ☀️ يومك سعيد إن شاء الله — تحب نبدأ بإيه النهاردة؟" : "Good morning ☀️ Have a lovely day — what shall we start with today?";
+  if (has("مساء الخير")) return ar ? "مساء النور 🌙 أهلاً بيك — إزاي أقدر أساعدك الليلة؟" : "Good evening 🌙 Welcome — how can I help you tonight?";
+  if (short && has("ازيك", "ازي حضرتك", "عامل ايه", "عامله ايه", "اخبارك", "how are you", "how is it going", "how's it going")) {
+    return ar
+      ? "أنا بخير، الحمد لله، وجاهز أساعدك في أي وقت 😊 أنت عامل إيه؟ ولو عندك سؤال أو درس واقف معاك قولهولي."
+      : "I'm doing great, thank you 😊 How are you? If there's a question or a lesson you're stuck on, just tell me.";
+  }
+  if (short && /^(مرحبا|اهلا|اهلين|هاي|هلا|hello|hi|hey)\b/.test(q)) {
+    return ar
+      ? "أهلاً وسهلاً بيك 🌟 أنا مساعد امتحانك الذكي. اسألني عن درس، سؤال من الكتاب، مسألة حسابية، أو حتى سؤال عام — وأنا أجاوبك."
+      : "Hello and welcome 🌟 I'm the Emtehanak smart assistant. Ask me about a lesson, a question from your book, a math problem, or even a general question — and I'll answer.";
+  }
+  if (short && has("شكرا", "متشكر", "تسلم", "thank you", "thanks")) {
+    return ar
+      ? "العفو، ده واجبي 😊 أي وقت تحتاج شرح أو سؤال أنا موجود. بالتوفيق يا بطل!"
+      : "You're most welcome 😊 Anytime you need an explanation or have a question, I'm here. Good luck, champ!";
+  }
+  if (short && has("مين انت", "اسمك ايه", "انت مين", "عرف بنفسك", "who are you", "your name")) {
+    return ar
+      ? "أنا «مساعد امتحانك الذكي» 🤖 مساعدك في منصة امتحانك: أشرح الدروس من بنوك أسئلة صفّك وحقائق منهجك الحالي، وأحل مسائل حسابية، وأجاوب على أسئلة عامة كمان. اسألني عن أي حاجة!"
+      : "I'm the Emtehanak smart assistant 🤖 your helper on the Emtehanak platform: I explain lessons from your grade's question banks and your current curriculum facts, solve arithmetic, and answer general questions too. Ask me anything!";
+  }
+  if (short && has("تقدر تعمل ايه", "بتعمل ايه", "تساعدني في ايه", "مساعداتك", "what can you do", "help me", "ساعدني")) {
+    return ar
+      ? "أقدر أساعدك في حاجات كتير:\n• شرح أي سؤال من بنوك أسئلة صفّك بخطوات بسيطة.\n• حقائق منهجك الحالي المؤكدة (زي قصة الإنجليزي المقررة).\n• حل مسائل حسابية خطوة بخطوة — جرّب تكتب «كام ناتج ٢٤ × ٥؟».\n• أسئلة معلومات عامة بسيطة (عواصم، كواكب، علوم).\nولو ضفت مفتاح Gemini من إعدادات المساعد، أقدر أجاوب على أسئلة أعمق وأقرأ الأسئلة المصوّرة."
+      : "I can help with lots of things:\n• Explain any question from your grade's question banks, step by step.\n• Verified facts from your current curriculum (like the prescribed English story).\n• Solve arithmetic step by step — try asking \"what is 24 × 5?\".\n• Simple general-knowledge questions (capitals, planets, science).\nAnd if you add a Gemini key in the assistant settings, I can answer deeper questions and read photographed questions.";
+  }
+  if (short && has("مع السلامه", "باي", "اشوفك", "goodbye", "bye", "see you")) {
+    return ar
+      ? "مع السلامة 👋 بالتوفيق في مذاكرتك، وأنا موجود أي وقت تحتاجني."
+      : "Goodbye 👋 Good luck with your studying — I'm here whenever you need me.";
+  }
+  if (short && has("تصبح على خير", "good night")) {
+    return ar ? "تصبح على خير 🌙 نوم هادي وأحلام سعيدة، وبكرة نكمل مذاكرة بنشاط." : "Good night 🌙 Sleep well — we'll continue studying fresh tomorrow.";
+  }
+  return null;
+}
+
+/** Rock-solid general facts (school-level, unambiguous). Keys are
+ *  normalized question fragments; the first match wins. */
+const GENERAL_KB: { keys: string[]; ar: string; en: string }[] = [
+  { keys: ["عاصمه مصر", "capital of egypt"], ar: "عاصمة مصر هي القاهرة، وهي أكبر مدنها وتُلقَّب بـ«مدينة الألف مئذنة».", en: "The capital of Egypt is Cairo, its largest city, nicknamed the City of a Thousand Minarets." },
+  { keys: ["عاصمه فرنسا", "capital of france"], ar: "عاصمة فرنسا هي باريس.", en: "The capital of France is Paris." },
+  { keys: ["عاصمه انجلترا", "عاصمه بريطانيا", "capital of england", "capital of britain"], ar: "عاصمة إنجلترا والمملكة المتحدة هي لندن.", en: "The capital of England and the United Kingdom is London." },
+  { keys: ["عاصمه السعوديه", "capital of saudi"], ar: "عاصمة السعودية هي الرياض.", en: "The capital of Saudi Arabia is Riyadh." },
+  { keys: ["عاصمه الامارات", "capital of the uae", "capital of emirates"], ar: "عاصمة الإمارات العربية المتحدة هي أبوظبي.", en: "The capital of the United Arab Emirates is Abu Dhabi." },
+  { keys: ["عاصمه امريكا", "عاصمه الولايات المتحده", "capital of america", "capital of the usa", "capital of the united states"], ar: "عاصمة الولايات المتحدة الأمريكية هي واشنطن العاصمة.", en: "The capital of the United States of America is Washington, D.C." },
+  { keys: ["عاصمه اليابان", "capital of japan"], ar: "عاصمة اليابان هي طوكيو.", en: "The capital of Japan is Tokyo." },
+  { keys: ["عاصمه الصين", "capital of china"], ar: "عاصمة الصين هي بكين.", en: "The capital of China is Beijing." },
+  { keys: ["عاصمه ايطاليا", "capital of italy"], ar: "عاصمة إيطاليا هي روما.", en: "The capital of Italy is Rome." },
+  { keys: ["عاصمه المانيا", "capital of germany"], ar: "عاصمة ألمانيا هي برلين.", en: "The capital of Germany is Berlin." },
+  { keys: ["عاصمه اسبانيا", "capital of spain"], ar: "عاصمة إسبانيا هي مدريد.", en: "The capital of Spain is Madrid." },
+  { keys: ["عاصمه تركيا", "capital of turkey"], ar: "عاصمة تركيا هي أنقرة (وليست إسطنبول — إسطنبول أكبر مدينة لكنها ليست العاصمة).", en: "The capital of Turkey is Ankara (not Istanbul — Istanbul is the largest city but not the capital)." },
+  { keys: ["عاصمه روسيا", "capital of russia"], ar: "عاصمة روسيا هي موسكو.", en: "The capital of Russia is Moscow." },
+  { keys: ["اكبر كوكب", "largest planet", "biggest planet"], ar: "أكبر كوكب في المجموعة الشمسية هو المشتري — أكبر من الأرض بحوالي ١١ مرة في القطر.", en: "The largest planet in the solar system is Jupiter — about 11 times Earth's diameter." },
+  { keys: ["اقرب كوكب للشمس", "closest planet to the sun", "nearest planet to the sun"], ar: "أقرب كوكب إلى الشمس هو عطارد.", en: "The closest planet to the Sun is Mercury." },
+  { keys: ["الكوكب الاحمر", "red planet"], ar: "الكوكب الأحمر هو المريخ، ولونه بسبب أكسيد الحديد (الصدأ) على سطحه.", en: "The Red Planet is Mars; its colour comes from iron oxide (rust) on its surface." },
+  { keys: ["عدد كواكب المجموعه الشمسيه", "how many planets"], ar: "عدد كواكب المجموعة الشمسية ٨ كواكب: عطارد، الزهرة، الأرض، المريخ، المشتري، زحل، أورانوس، نبتون.", en: "There are 8 planets in the solar system: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune." },
+  { keys: ["اطول نهر", "longest river"], ar: "يُعدّ نهر النيل أطول أنهار العالم، بطول حوالي ٦٦٥٠ كيلومترًا، وبيمر في مصر ويصب في البحر المتوسط.", en: "The Nile is considered the longest river in the world, about 6,650 km long, flowing through Egypt into the Mediterranean Sea." },
+  { keys: ["اكبر محيط", "largest ocean", "biggest ocean"], ar: "أكبر محيطات العالم هو المحيط الهادئ.", en: "The largest ocean in the world is the Pacific Ocean." },
+  { keys: ["اكبر دوله في العالم", "اكبر دوله مساحه", "largest country"], ar: "أكبر دولة في العالم من حيث المساحة هي روسيا.", en: "The largest country in the world by area is Russia." },
+  { keys: ["اكبر قاره", "largest continent", "biggest continent"], ar: "أكبر قارات العالم هي آسيا، في المساحة وعدد السكان.", en: "The largest continent is Asia, in both area and population." },
+  { keys: ["سرعه الضوء", "speed of light"], ar: "سرعة الضوء في الفراغ حوالي ٣٠٠ ألف كيلومتر في الثانية (٢٩٩٬٧٩٢ كم/ث بدقة).", en: "The speed of light in a vacuum is about 300,000 kilometres per second (exactly 299,792 km/s)." },
+  { keys: ["الصيغه الكيميائيه للماء", "صيغه الماء", "formula of water", "chemical formula for water"], ar: "الصيغة الكيميائية للماء هي H₂O: ذرّتا هيدروجين وذرّة أكسجين واحدة.", en: "The chemical formula of water is H₂O: two hydrogen atoms and one oxygen atom." },
+  { keys: ["الغاز الذي نتنفسه", "الغاز اللي بنتنفسه", "بنستنشق غاز ايه", "gas do we breathe", "gas we breathe in"], ar: "الغاز الذي نتنفسه ونحتاجه للحياة هو الأكسجين، ونُخرج مع الزفير ثاني أكسيد الكربون.", en: "The gas we breathe in and need for life is oxygen; we breathe out carbon dioxide." },
+  { keys: ["عدد الوان قوس قزح", "how many colors in a rainbow", "how many colours in a rainbow"], ar: "ألوان قوس قزح ٧ ألوان: أحمر، برتقالي، أصفر، أخضر، أزرق، نيلي، بنفسجي.", en: "A rainbow has 7 colours: red, orange, yellow, green, blue, indigo and violet." },
+  { keys: ["عدد سور القران", "كام سوره في القران", "how many surahs"], ar: "عدد سور القرآن الكريم ١١٤ سورة، أولها الفاتحة وآخرها الناس.", en: "The Holy Quran has 114 surahs, the first is Al-Fatiha and the last is An-Nas." },
+  { keys: ["اول سوره في القران", "first surah"], ar: "أول سورة في القرآن الكريم هي سورة الفاتحة.", en: "The first surah of the Holy Quran is Al-Fatiha." },
+  { keys: ["اكبر حيوان", "largest animal", "biggest animal"], ar: "أكبر حيوان على وجه الأرض هو الحوت الأزرق — ممكن يوصل طوله لحوالي ٣٠ مترًا.", en: "The largest animal on Earth is the blue whale, which can reach about 30 metres long." },
+  { keys: ["اسرع حيوان", "fastest animal", "fastest land animal"], ar: "أسرع حيوان بري هو الفهد (الشيتا)، وسرعته ممكن توصل لحوالي ٦٠–٧٠ كم/ساعة.", en: "The fastest land animal is the cheetah, which can reach about 60–70 km/h." },
+  { keys: ["مكتشف الجاذبيه", "اكتشف الجاذبيه", "discovered gravity", "who discovered gravity"], ar: "العالِم المشهور باكتشاف قانون الجاذبية هو إسحاق نيوتن، وحكاية التفاحة اللي وقعت قدامه هي اللي ألهمته يفكر في سبب سقوط الأجسام.", en: "The scientist famous for the law of gravity is Isaac Newton; the falling-apple story is what inspired him to think about why objects fall." },
+  { keys: ["مخترع المصباح", "invented the light bulb", "invented the lamp"], ar: "يُنسب اختراع المصباح الكهربائي العملي إلى توماس إديسون سنة ١٨٧٩.", en: "The practical electric light bulb is credited to Thomas Edison in 1879." },
+];
+
+function generalKnowledgeAnswer(question: string, lang: Lang): string | null {
+  const q = normalize(question);
+  for (const entry of GENERAL_KB) {
+    if (entry.keys.some((k) => q.includes(normalize(k)))) {
+      return lang === "ar" ? entry.ar : entry.en;
+    }
+  }
+  return null;
+}
+
 // ---------- bank search grounding ----------
 
 async function searchBanksFor(args: AskArgs): Promise<{ hits: BankHit[]; topics: { name: string; bankId: string }[] }> {
@@ -287,6 +397,13 @@ async function searchBanksFor(args: AskArgs): Promise<{ hits: BankHit[]; topics:
 async function answerLocally(args: AskArgs): Promise<AiAnswer> {
   const ar = args.lang === "ar";
   const subjectLabel = subjectLabelOf(args);
+
+  // 0) Social conversation first: a greeting must be greeted back
+  //    (the owner's exact complaint — «السلام عليكم» was met with a
+  //    refusal). Strict short-message patterns, so a study question
+  //    that merely contains a polite word never lands here.
+  const social = socialAnswer(args.question, args.lang);
+  if (social) return { answer: social, source: "local" };
 
   // 1) Exam-review seed: explain from the bank's own explanation of
   //    that exact question — the most faithful local answer possible.
@@ -319,6 +436,11 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
   // 3) Direct arithmetic.
   const math = solveArithmetic(args.question, args.lang);
   if (math) return { answer: math, source: "local" };
+
+  // 3b) Everyday general knowledge (capitals, planets, basic
+  //     science) — answered directly, like a general assistant.
+  const general = generalKnowledgeAnswer(args.question, args.lang);
+  if (general) return { answer: general, source: "local" };
 
   // 4) Search the student's own grade banks for matching questions and
   //    explain from the best match's own answer + explanation, with a
@@ -359,8 +481,8 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
       : `\nThe closest lesson to your question in your grade's banks is "${topics[0].name}" — try asking with words from it.`
     : "";
   const answer = ar
-    ? `أنا المساعد المحلي: بشتغل من غير إنترنت وبجاوب من بنوك أسئلة صفّك وحقائق المنهج المحفوظة في المنصة. سؤالك ده ملقيتلوش مقابل واضح في بنوك صفّك${subjectLabel ? ` لمادة ${subjectLabel}` : ""}.${topicHint}\nجرّب: اختار المادة من فوق، واكتب كلمات من عنوان الدرس أو من سؤال شفته في الكتاب. ولو عندك مفتاح Gemini تقدر تضيفه من إعدادات المساعد عشان أسئلة أعمق.`
-    : `I'm the local assistant: I work offline and answer from your grade's question banks and the curriculum facts stored on the platform. I couldn't find a clear match for this question in your grade's banks${subjectLabel ? ` for ${subjectLabel}` : ""}.${topicHint}\nTry: pick the subject above and use words from the lesson title or from a question in your book. If you have a Gemini key, you can add it in the assistant settings for deeper questions.`;
+    ? `سؤال حلو! أنا المساعد المحلي — بشتغل من غير إنترنت: أجاوب على التحيات والأسئلة العامة البسيطة، وأشرح من بنوك أسئلة صفّك وحقائق منهجك المحفوظة. سؤالك ده بالذات ملقيتلوش إجابة جاهزة عندي${subjectLabel ? ` في مادة ${subjectLabel}` : ""}.${topicHint}\nجرّب: لو سؤال دراسي، اختار المادة من فوق واكتب كلمات من عنوان الدرس أو من سؤال شفته في الكتاب. ولو سؤالك عام أو أعمق من كده، ضيف مفتاح Gemini من إعدادات المساعد وهجاوبك عليه فورًا.`
+    : `Good question! I'm the local assistant — I work offline: I answer greetings and simple general questions, and explain from your grade's question banks and your stored curriculum facts. This particular question is one I don't have a ready answer for${subjectLabel ? ` in ${subjectLabel}` : ""}.${topicHint}\nTry: for a study question, pick the subject above and use words from the lesson title or a question in your book. For a general or deeper question, add a Gemini key in the assistant settings and I'll answer it right away.`;
   return { answer, source: "local" };
 }
 
@@ -370,8 +492,8 @@ const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models
 
 function geminiSystem(lang: Lang): string {
   return lang === "ar"
-    ? "أنت «مساعد امتحانك الذكي»، معلّم صبور لطلاب مصر من الابتدائي للثانوي. اشرح ببساطة بالعربية الفصحى السهلة، بخطوات قصيرة وبمثال واحد على الأقل، ولا تتجاوز ٢٢٠ كلمة. التزم تمامًا بـ«حقائق المنهج المؤكدة» و«محتوى بنك المنصة» المرفقين إن وُجدا، ولا تخالفهما أبدًا. أجب عن السؤال التعليمي فقط."
-    : "You are the Emtehanak smart study assistant, a patient tutor for Egyptian school students (primary to secondary). Explain simply and clearly in easy English, in short steps with at least one example, under 220 words. Stay strictly faithful to any attached verified curriculum facts and platform bank content; never contradict them. Answer only the study question.";
+    ? "أنت «مساعد امتحانك الذكي»، مساعد ودود ومعلّم صبور لطلاب مصر من الابتدائي للثانوي. أنت مساعد عام: ردّ على التحيات والمحادثات العادية والمعلومات العامة والأسئلة اليومية بشكل طبيعي (لو الطالب قال «السلام عليكم» ردّ «وعليكم السلام ورحمة الله وبركاته»)، وجاوب على أي سؤال عام من غير رفض. ولما السؤال يكون دراسيًا اشرح ببساطة بالعربية الفصحى السهلة، بخطوات قصيرة وبمثال واحد على الأقل، ولا تتجاوز ٢٢٠ كلمة في الشرح الدراسي. التزم تمامًا بـ«حقائق المنهج المؤكدة» و«محتوى بنك المنصة» المرفقين إن وُجدا، ولا تخالفهما أبدًا."
+    : "You are the Emtehanak smart assistant, a friendly helper and patient tutor for Egyptian school students (primary to secondary). You are a general assistant too: answer greetings, everyday conversation, general knowledge and day-to-day questions naturally — never refuse a question for being off-topic. For study questions, explain simply and clearly in easy English, in short steps with at least one example, under 220 words for study explanations. Stay strictly faithful to any attached verified curriculum facts and platform bank content; never contradict them.";
 }
 
 function groundingText(args: AskArgs, hits: BankHit[]): string {
@@ -456,6 +578,88 @@ async function answerWithGemini(args: AskArgs, settings: AiSettings): Promise<Ai
   ].filter(Boolean).join("\n");
   const answer = await callGemini({ settings, lang: args.lang, userText, systemText: geminiSystem(args.lang) });
   return { answer, source: "gemini" };
+}
+
+/**
+ * One structured (JSON-mode) Gemini call for the AI STUDY TOOLS in
+ * the Pages edition (essay correction, homework hints, i'rab, word
+ * problems, handwriting review, photo translation, smart notes,
+ * lesson dialogues). The hosted edition runs those tools on the
+ * platform server's model; here the student's own Gemini key is the
+ * only model a static page can reach, so the static backend calls
+ * this with the server's own prompts and validates the shape itself.
+ * Throws `gemini_no_key` when no key is saved — the caller turns
+ * that into the honest "add your free Gemini key" message.
+ */
+export async function geminiToolJson<T>(opts: {
+  system: string;
+  user: string;
+  image?: { mimeType: string; dataBase64: string };
+  maxTokens?: number;
+  timeoutMs?: number;
+}): Promise<T> {
+  const settings = loadAiSettings();
+  const key = settings.geminiKey.trim();
+  if (!key) throw new Error("gemini_no_key");
+  const model = settings.geminiModel || DEFAULT_SETTINGS.geminiModel;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 120_000);
+  try {
+    const parts: unknown[] = [{ text: opts.user }];
+    if (opts.image) {
+      parts.push({ inlineData: { mimeType: opts.image.mimeType, data: opts.image.dataBase64 } });
+    }
+    const res = await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": key,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: opts.system }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          maxOutputTokens: opts.maxTokens ?? 3072,
+          temperature: 0.4,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+    if (!res.ok) throw new Error(`gemini_http_${res.status}`);
+    const body = (await res.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    };
+    const text = (body.candidates?.[0]?.content?.parts ?? [])
+      .map((p) => p.text ?? "")
+      .join("")
+      .trim();
+    if (!text) throw new Error("gemini_empty");
+    const jsonText = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    return JSON.parse(jsonText) as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Plain-text variant for the tools whose server contract is a
+ *  single text field (homework hints and solutions). */
+export async function geminiToolText(opts: {
+  system: string;
+  user: string;
+  image?: { mimeType: string; dataBase64: string };
+  maxTokens?: number;
+  timeoutMs?: number;
+}): Promise<string> {
+  const settings = loadAiSettings();
+  return callGemini({
+    settings,
+    lang: "ar",
+    userText: opts.user,
+    systemText: opts.system,
+    image: opts.image,
+    timeoutMs: opts.timeoutMs ?? 90_000,
+  });
 }
 
 /** One tiny call to check a key the student pasted (used by the settings panel). */

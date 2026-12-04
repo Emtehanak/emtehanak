@@ -214,18 +214,46 @@ export class AnswerSpeaker {
   }
 }
 
-// ---------- browser speech (Pages edition voice) ----------
+// ---------- browser speech (the natural voice, device fallback) ----------
 //
-// In the GitHub Pages edition there is no platform server to voice an
-// answer with the natural production voice, so assistant answers from
-// the local/Gemini engines are spoken by the BROWSER's own speech
-// synthesis, with the best Arabic/English voice the device offers.
-// Quality therefore depends on the device (some phones have a good
-// Arabic voice, some only a robotic one, and a few have none) — the UI
-// says this plainly wherever it offers this voice, and the written
-// answer is always there regardless. The hosted edition keeps using
-// the platform voice above for server answers; this speaker is used
-// only for answers that have no server audio (local/Gemini).
+// Speech for content that has no platform-server audio (Pages-edition
+// answers and segments, and local/Gemini answers in the hosted
+// edition) is voiced through a three-tier chain, natural first:
+//   1. the free neural Read-Aloud service (edgeTts.ts: a real
+//      Egyptian-Arabic neural voice for Arabic, natural voices for
+//      English — the closest a serverless page can get to the
+//      platform's natural production voice),
+//   2. Google Translate's hosted read-aloud voice (a plain audio
+//      URL, no key — a natural voice on networks where tier 1 is
+//      blocked),
+//   3. the BROWSER's own speech synthesis with the best
+//      Arabic/English voice the device offers.
+// Quality depends on which tier answers; the written text is always
+// there regardless. The hosted edition keeps using the platform
+// voice above for server answers.
+
+import { edgeSynthesize } from "./edgeTts";
+
+/** Google read-aloud breaker: after one failed attempt, skip the
+ *  tier for a minute so a blocked network costs a single try. */
+let googleBreakerUntil = 0;
+
+/** Splits text into ≤180-character chunks at word boundaries (the
+ *  Google read-aloud endpoint's per-request limit). */
+function googleTtsChunks(text: string): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= 180) return clean ? [clean] : [];
+  const chunks: string[] = [];
+  let rest = clean;
+  while (rest.length > 180) {
+    let cut = rest.lastIndexOf(" ", 180);
+    if (cut < 60) cut = 180;
+    chunks.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) chunks.push(rest);
+  return chunks.filter((c) => c.length > 0);
+}
 
 export function browserSpeechSupported(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
@@ -264,173 +292,306 @@ export function browserVoiceAvailable(lang: "ar" | "en"): boolean {
 }
 
 /**
- * Speaks arbitrary assistant text with the device voice, sentence by
- * sentence so a long answer can be stopped cleanly. One instance per
- * chat surface, mirroring AnswerSpeaker's contract.
+ * The shared playback engine behind BrowserSpeaker and
+ * SegmentSpeaker: plays a queue of sentences, each one voiced by the
+ * natural neural service when it answers (prefetching the next
+ * sentence's audio while the current one plays) and by the device
+ * voice when it does not. `stop()` interrupts whichever channel is
+ * playing and settles every pending wait, so a stopped speaker never
+ * leaves its owner believing speech is still running.
  */
-export class BrowserSpeaker {
+class NaturalPlayback {
   private session = 0;
+  private audio: HTMLAudioElement | null = null;
+  private mode: "none" | "audio" | "device" = "none";
+  private stopWaiters: (() => void)[] = [];
 
   constructor(private onState: (speaking: boolean) => void) {}
 
   stop(): void {
     this.session += 1;
-    if (browserSpeechSupported()) window.speechSynthesis.cancel();
+    if (this.audio) {
+      try { this.audio.pause(); } catch { /* already stopped */ }
+      this.audio.removeAttribute("src");
+      this.audio = null;
+    }
+    if (browserSpeechSupported()) {
+      try { window.speechSynthesis.cancel(); } catch { /* nothing playing */ }
+    }
+    this.mode = "none";
+    const waiters = this.stopWaiters.splice(0);
+    for (const w of waiters) w();
     this.onState(false);
   }
 
-  speak(text: string, lang: "ar" | "en"): void {
-    if (!browserSpeechSupported()) return;
-    this.stop();
-    const session = ++this.session;
-    const clean = text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
-    if (!clean) return;
-    const sentences = clean.match(/[^.!؟?…]+[.!؟?…]*/g) ?? [clean];
-    const voice = pickVoice(lang);
-    let index = 0;
-    this.onState(true);
-    const next = () => {
-      if (session !== this.session) return;
-      const sentence = sentences[index]?.trim();
-      if (!sentence) {
-        this.onState(false);
+  pause(): void {
+    if (this.mode === "audio" && this.audio) {
+      try { this.audio.pause(); } catch { /* ignore */ }
+    } else if (this.mode === "device" && browserSpeechSupported()) {
+      window.speechSynthesis.pause();
+    }
+  }
+
+  resume(): void {
+    if (this.mode === "audio" && this.audio) {
+      void this.audio.play().catch(() => undefined);
+    } else if (this.mode === "device" && browserSpeechSupported()) {
+      window.speechSynthesis.resume();
+    }
+  }
+
+  /** Resolves when the current session is stopped. */
+  private whenStopped(session: number): Promise<void> {
+    if (session !== this.session) return Promise.resolve();
+    return new Promise<void>((resolve) => this.stopWaiters.push(resolve));
+  }
+
+  /** Plays one audio URL; resolves true only when it played to the
+   *  end (an error or a stop resolves false, so the caller can fall
+   *  through to the next voice tier for the same sentence). */
+  private playUrl(url: string, session: number): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      const el = new Audio();
+      el.preload = "auto";
+      this.audio = el;
+      this.mode = "audio";
+      let done = false;
+      const finish = (ok: boolean) => {
+        if (done) return;
+        done = true;
+        resolve(ok);
+      };
+      el.onended = () => finish(true);
+      el.onerror = () => finish(false);
+      el.src = url;
+      void el.play().catch(() => finish(false));
+      void this.whenStopped(session).then(() => finish(false));
+    });
+  }
+
+  /** Tier 2: Google Translate's read-aloud voice (a natural hosted
+   *  voice, playable cross-origin as a plain audio URL — no key).
+   *  Chunks of ≤180 characters (the endpoint's per-request limit)
+   *  play back to back. Resolves false when every chunk failed, so
+   *  the caller drops to the device voice. A failure also trips a
+   *  one-minute breaker so a blocked network costs one attempt. */
+  private async playViaGoogle(text: string, lang: "ar" | "en", session: number): Promise<boolean> {
+    if (Date.now() < googleBreakerUntil) return false;
+    const chunks = googleTtsChunks(text);
+    for (const chunk of chunks) {
+      if (session !== this.session) return false;
+      const tl = lang === "ar" ? "ar-EG" : "en-US";
+      const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(chunk)}`;
+      const ok = await this.playUrl(url, session);
+      if (!ok) {
+        if (session !== this.session) return false;
+        googleBreakerUntil = Date.now() + 60_000;
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private speakWithDevice(text: string, lang: "ar" | "en", session: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      if (!browserSpeechSupported() || session !== this.session) {
+        resolve();
         return;
       }
-      index += 1;
-      const u = new SpeechSynthesisUtterance(sentence);
-      u.lang = lang === "ar" ? "ar-EG" : "en-US";
-      if (voice) u.voice = voice;
-      u.rate = 0.98;
-      u.onend = next;
-      u.onerror = next;
-      window.speechSynthesis.speak(u);
-    };
-    // Voices may load asynchronously; a short defer lets pickVoice see
-    // them on first use without delaying feedback noticeably.
-    if (window.speechSynthesis.getVoices().length === 0) {
-      const onVoices = () => {
-        window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
-        next();
+      this.mode = "device";
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
       };
-      window.speechSynthesis.addEventListener("voiceschanged", onVoices);
-      window.setTimeout(() => {
-        window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
-        next();
-      }, 600);
-    } else {
-      next();
+      const start = () => {
+        if (session !== this.session) { finish(); return; }
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang === "ar" ? "ar-EG" : "en-US";
+        const voice = pickVoice(lang);
+        if (voice) u.voice = voice;
+        u.rate = 0.98;
+        u.onend = finish;
+        u.onerror = finish;
+        try {
+          window.speechSynthesis.speak(u);
+        } catch {
+          finish();
+        }
+      };
+      // Voices may load asynchronously; a short defer lets pickVoice
+      // see them on first use without delaying feedback noticeably.
+      if (window.speechSynthesis.getVoices().length === 0) {
+        const onVoices = () => {
+          window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
+          start();
+        };
+        window.speechSynthesis.addEventListener("voiceschanged", onVoices);
+        window.setTimeout(() => {
+          window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
+          start();
+        }, 600);
+      } else {
+        start();
+      }
+      void this.whenStopped(session).then(finish);
+    });
+  }
+
+  /**
+   * Plays `items` in order. `onItem` fires when an item's first
+   * sentence starts. Returns false when neither the natural service
+   * nor the device can speak at all (no speechSynthesis) — the
+   * caller then shows its text-only fallback note.
+   */
+  async playQueue(
+    items: { seg: number; text: string }[],
+    lang: "ar" | "en",
+    onItem: (seg: number) => void,
+  ): Promise<boolean> {
+    if (!browserSpeechSupported() && !naturalVoiceAvailable()) return false;
+    this.stop();
+    const session = ++this.session;
+    if (items.length === 0) return true;
+    this.onState(true);
+    // Prefetch the first two sentences' natural audio immediately.
+    void edgeSynthesize(items[0]!.text, lang);
+    if (items[1]) void edgeSynthesize(items[1]!.text, lang);
+    let lastSeg = -1;
+    for (let i = 0; i < items.length; i++) {
+      if (session !== this.session) return true;
+      const item = items[i]!;
+      if (item.seg !== lastSeg) {
+        lastSeg = item.seg;
+        onItem(item.seg);
+      }
+      if (items[i + 1]) void edgeSynthesize(items[i + 1]!.text, lang);
+      if (items[i + 2]) void edgeSynthesize(items[i + 2]!.text, lang);
+      const url = await edgeSynthesize(item.text, lang);
+      if (session !== this.session) return true;
+      if (url && (await this.playUrl(url, session))) {
+        if (session !== this.session) return true;
+        continue;
+      }
+      if (session !== this.session) return true;
+      // Tier 2: Google's hosted read-aloud voice; tier 3: device.
+      if (!(await this.playViaGoogle(item.text, lang, session))) {
+        if (session !== this.session) return true;
+        await this.speakWithDevice(item.text, lang, session);
+      }
+      if (session !== this.session) return true;
     }
+    if (session === this.session) {
+      this.mode = "none";
+      this.onState(false);
+    }
+    return true;
+  }
+}
+
+function naturalVoiceAvailable(): boolean {
+  return typeof WebSocket !== "undefined";
+}
+
+function splitSentences(clean: string): string[] {
+  const parts = clean.match(/[^.!؟?…]+[.!؟?…]*/g) ?? [clean];
+  return parts.map((s) => s.trim()).filter((s) => s.length > 0);
+}
+
+/**
+ * Speaks arbitrary assistant text, sentence by sentence so a long
+ * answer can be stopped cleanly: the natural neural voice first,
+ * the device voice as fallback. One instance per chat surface,
+ * mirroring AnswerSpeaker's contract.
+ */
+export class BrowserSpeaker {
+  private engine: NaturalPlayback;
+
+  constructor(onState: (speaking: boolean) => void) {
+    this.engine = new NaturalPlayback(onState);
+  }
+
+  stop(): void {
+    this.engine.stop();
+  }
+
+  speak(text: string, lang: "ar" | "en"): void {
+    const clean = text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    const items = splitSentences(clean).map((text, seg) => ({ seg, text }));
+    void this.engine.playQueue(items, lang, () => undefined);
   }
 }
 
 /**
  * Speaks a list of SEGMENTS (one explained question, one dialogue
- * line, one verse range…) with the device voice, reporting which
- * segment is being spoken so the UI can highlight it and scroll it
- * into view — the Pages-edition counterpart of the platform voice's
- * per-segment MP3 playback (AudioExplain, recitation, oral exam).
- * Each segment is split into sentences internally; `onSegment`
- * fires once when a segment's first sentence starts. Pause/resume
- * map onto speechSynthesis.pause()/resume().
+ * line, one verse range…), reporting which segment is being spoken
+ * so the UI can highlight it and scroll it into view — the
+ * Pages-edition counterpart of the platform voice's per-segment MP3
+ * playback (AudioExplain, recitation, oral exam). Each segment is
+ * voiced by the natural neural service first and the device voice on
+ * fallback, and is split into sentences internally; `onSegment`
+ * fires once when a segment's first sentence starts.
  */
 export class SegmentSpeaker {
-  private session = 0;
+  private engine: NaturalPlayback;
 
-  constructor(private onState: (speaking: boolean) => void) {}
+  constructor(onState: (speaking: boolean) => void) {
+    this.engine = new NaturalPlayback(onState);
+  }
 
   stop(): void {
-    this.session += 1;
-    if (browserSpeechSupported()) window.speechSynthesis.cancel();
-    this.onState(false);
+    this.engine.stop();
   }
 
   pause(): void {
-    if (browserSpeechSupported()) window.speechSynthesis.pause();
+    this.engine.pause();
   }
 
   resume(): void {
-    if (browserSpeechSupported()) window.speechSynthesis.resume();
+    this.engine.resume();
   }
 
-  /** Speaks `texts` from segment `startAt`. Returns false when the
-   *  browser has no speech synthesis at all (caller shows its
-   *  text-only fallback note). */
+  /** Speaks `texts` from segment `startAt`. Returns false when no
+   *  speech channel exists at all (caller shows its text-only
+   *  fallback note). */
   speakSegments(
     texts: string[],
     lang: "ar" | "en",
     startAt: number,
     onSegment: (index: number) => void,
   ): boolean {
-    if (!browserSpeechSupported()) return false;
-    this.stop();
-    const session = ++this.session;
     const queue: { seg: number; text: string }[] = [];
     texts.forEach((raw, seg) => {
       if (seg < startAt) return;
       const clean = raw.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
       if (!clean) return;
-      const sentences = clean.match(/[^.!؟?…]+[.!؟?…]*/g) ?? [clean];
-      for (const s of sentences) {
-        const t = s.trim();
-        if (t) queue.push({ seg, text: t });
-      }
+      for (const s of splitSentences(clean)) queue.push({ seg, text: s });
     });
-    if (queue.length === 0) {
-        return true;
-    }
-    this.onState(true);
-    let pos = 0;
-    let lastSeg = -1;
-    const next = () => {
-      if (session !== this.session) return;
-      const item = queue[pos];
-      if (!item) {
-            this.onState(false);
-        return;
-      }
-      pos += 1;
-      if (item.seg !== lastSeg) {
-        lastSeg = item.seg;
-        onSegment(item.seg);
-      }
-      const voice = pickVoice(lang);
-      const u = new SpeechSynthesisUtterance(item.text);
-      u.lang = lang === "ar" ? "ar-EG" : "en-US";
-      if (voice) u.voice = voice;
-      u.rate = 0.98;
-      u.onend = next;
-      u.onerror = next;
-      window.speechSynthesis.speak(u);
-    };
-    if (window.speechSynthesis.getVoices().length === 0) {
-      const onVoices = () => {
-        window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
-        next();
-      };
-      window.speechSynthesis.addEventListener("voiceschanged", onVoices);
-      window.setTimeout(() => {
-        window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
-        next();
-      }, 600);
-    } else {
-      next();
-    }
+    if (queue.length === 0) return true;
+    void this.engine.playQueue(queue, lang, onSegment).then((ok) => {
+      if (!ok) this.engine.stop();
+    });
     return true;
   }
 }
 
-/** Speaks ONE short text with the device voice; resolves true when
- *  speech actually started, false when unsupported/empty. Used by the
- *  small one-shot voice buttons (pronunciation model, question
- *  reading) in the Pages edition. */
+let onceSpeaker: SegmentSpeaker | null = null;
+
+/** Speaks ONE short text (natural voice first, device fallback);
+ *  returns true when a speech channel exists. Used by the small
+ *  one-shot voice buttons (pronunciation model, question reading)
+ *  in the Pages edition. */
 export function speakTextOnce(text: string, lang: "ar" | "en"): boolean {
-  const speaker = new SegmentSpeaker(() => undefined);
-  return speaker.speakSegments([text], lang, 0, () => undefined);
+  if (!onceSpeaker) onceSpeaker = new SegmentSpeaker(() => undefined);
+  return onceSpeaker.speakSegments([text], lang, 0, () => undefined);
 }
 
-/** Cancels any device-voice speech in flight (shared stop for the
+/** Cancels any browser speech in flight (shared stop for the
  *  one-shot helpers above, whose speaker instance is not retained). */
 export function stopBrowserSpeech(): void {
+  if (onceSpeaker) onceSpeaker.stop();
   if (browserSpeechSupported()) window.speechSynthesis.cancel();
 }
 
