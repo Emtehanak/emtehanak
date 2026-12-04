@@ -115,23 +115,26 @@ interface SbResult { status: number; body: unknown }
  *  this generous policy: the owner watched it hang for minutes when
  *  the request never even reached Supabase (2026-12-04). Sign-in runs
  *  under the strict LOGIN_* ceilings instead: one password attempt
- *  and a hard 30s deadline over the whole operation. Callers opt in
+ *  and a hard 60s deadline over the whole operation. Callers opt in
  *  per request with `strictBudget: true` (+ `maxAttempts: 1`). */
 const AUTH_TIMEOUT_MS = 60000;
 
 /** Strict ceilings for the whole password sign-in operation in this
- *  edition (password grant + finishing the sign-in): 30 seconds
+ *  edition (password grant + finishing the sign-in): 60 seconds
  *  TOTAL, never more. The password request gets a single attempt
- *  with an 18s budget (measured healthy grants answer in ~8s, and
- *  ~1s when the project is warm); the profile fetch that finishes
- *  the sign-in runs under the same 30s deadline and falls back to
- *  the cached/local profile the moment the deadline fires. Whatever
- *  is still outstanding when the deadline fires is aborted and the
- *  caller answers with a clear `supabase_unreachable` error, so the
+ *  with a 45s budget — a direct measurement (2026-12-04) showed a
+ *  real password grant returning HTTP 200 only after 27s, so the
+ *  previous 18s budget cut off sign-ins that would have succeeded;
+ *  the sign-in screen tells the student the server is slow while
+ *  they wait. The profile fetch that finishes the sign-in runs
+ *  under the same 60s deadline and falls back to the cached/local
+ *  profile the moment the deadline fires. Whatever is still
+ *  outstanding when the deadline fires is aborted and the caller
+ *  answers with a clear `supabase_unreachable` error, so the
  *  sign-in button always frees up. There is NO email-code step in
  *  this path any more — see `login` below for why. */
-const LOGIN_DEADLINE_MS = 30000;
-const LOGIN_PASSWORD_TIMEOUT_MS = 18000;
+const LOGIN_DEADLINE_MS = 60000;
+const LOGIN_PASSWORD_TIMEOUT_MS = 45000;
 
 interface SbFetchOpts {
   /** Use `timeoutMs` exactly (no 60s Auth raise). */
@@ -1151,12 +1154,13 @@ const handlers: Record<string, Handler> = {
     // WITH a code remains available as its own tab
     // (requestLoginCode / verifyLoginCode) for anyone who wants it.
     //
-    // STRICT 30-SECOND CEILING over the whole sign-in: the password
-    // request is a SINGLE attempt with an 18s budget and a hard
-    // deadline aborts whatever is still outstanding at 30s. On any
-    // timeout the handler answers `supabase_unreachable` (a clear
-    // message in the UI) and the button is re-enabled — it can
-    // never hang.
+    // STRICT 60-SECOND CEILING over the whole sign-in: the password
+    // request is a SINGLE attempt with a 45s budget (a measured real
+    // grant took 27s to answer 200 — the old 18s budget cut it off)
+    // and a hard deadline aborts whatever is still outstanding at
+    // 60s. On any timeout the handler answers `supabase_unreachable`
+    // (a clear message in the UI) and the button is re-enabled — it
+    // can never hang.
     const deadline = new AbortController();
     const deadlineTimer = setTimeout(() => deadline.abort(), LOGIN_DEADLINE_MS);
     try {
@@ -1178,7 +1182,7 @@ const handlers: Record<string, Handler> = {
       }
       // Password proven — finish the sign-in right away: persist the
       // session and load (or create) the profile, still under the
-      // 30s deadline. finishSignIn's profile fetch falls back to the
+      // 60s deadline. finishSignIn's profile fetch falls back to the
       // cached/local profile the moment the deadline fires, so even
       // a half-dead connection lands the student inside the app.
       return await finishSignIn(grant.session, { email: ident.identifier }, deadline.signal);

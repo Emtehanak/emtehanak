@@ -1027,20 +1027,39 @@ function AuthScreen({
     // privileged handlers carry long budgets with retries, which
     // login calls twice in sequence; the button must outlast them
     // instead of failing a sign-in that would have succeeded.
-    // GitHub Pages edition: a STRICT 30s ceiling over the whole
+    // GitHub Pages edition: a STRICT 60s ceiling over the whole
     // sign-in (owner's fix, 2026-12-04 — a hung connection once spun
     // this button for minutes because the static backend allowed
-    // 60s × 2 attempts per Auth request). The static backend now
-    // enforces the same 30s cap internally and completes the sign-in
-    // in ONE step on the proven password (no emailed-code wait in
-    // this edition — that second network step was the wall between
-    // the owner's correct password and the menus); this timeout is
-    // the UI's own guarantee that the button frees and shows the
-    // clear unreachable-server error within 30 seconds no matter what.
-    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), staticEdition ? 30000 : 120000, "auth_timeout"),
+    // 60s × 2 attempts per Auth request; the ceiling was first set
+    // to 30s, then raised to 60s the same day after a direct
+    // measurement showed a real password grant returning 200 only
+    // after 27s, which an 18s request budget was cutting off). The
+    // static backend enforces the same 60s cap internally (45s for
+    // the password request itself) and completes the sign-in in ONE
+    // step on the proven password (no emailed-code wait in this
+    // edition — that second network step was the wall between the
+    // owner's correct password and the menus); this timeout is the
+    // UI's own guarantee that the button frees and shows the clear
+    // unreachable-server error within 60 seconds no matter what.
+    // While the wait runs past a few seconds, a note under the
+    // button explains the server is slow (see `loginSlow` below).
+    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), staticEdition ? 60000 : 120000, "auth_timeout"),
     onSuccess: finish,
     onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
   });
+  // Slow-server note: once a password sign-in has been waiting more
+  // than a few seconds, tell the student plainly that the server is
+  // slow and the attempt is still running, instead of leaving a bare
+  // spinner that reads as another hang.
+  const [loginSlow, setLoginSlow] = useState(false);
+  useEffect(() => {
+    if (!loginM.isPending) {
+      setLoginSlow(false);
+      return;
+    }
+    const id = setTimeout(() => setLoginSlow(true), 6000);
+    return () => clearTimeout(id);
+  }, [loginM.isPending]);
   const registerM = useMutation({
     mutationFn: async () => await withTimeout(api.register({
       name: name.trim(), identifier, password, role,
@@ -1583,6 +1602,11 @@ function AuthScreen({
                   <><LogIn className="h-5 w-5" /> {mode === "register" ? t(lang, "signUp") : t(lang, "signIn")}</>
                 )}
               </button>
+              {loginM.isPending && loginSlow && (
+                <p className="pop-in mt-2 text-center text-sm leading-relaxed text-dim" role="status">
+                  {t(lang, "signingInSlow")}
+                </p>
+              )}
               {mode === "login" && (
                 <button type="button" onClick={() => { setMode("reset"); setError(null); }}
                   className="mt-2 min-h-11 w-full rounded-xl font-bold text-accent">
