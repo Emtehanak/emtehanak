@@ -214,46 +214,28 @@ export class AnswerSpeaker {
   }
 }
 
-// ---------- browser speech (the natural voice, device fallback) ----------
+// ---------- browser speech (the natural voice, device last resort) ------
 //
 // Speech for content that has no platform-server audio (Pages-edition
 // answers and segments, and local/Gemini answers in the hosted
-// edition) is voiced through a three-tier chain, natural first:
-//   1. the free neural Read-Aloud service (edgeTts.ts: a real
-//      Egyptian-Arabic neural voice for Arabic, natural voices for
-//      English — the closest a serverless page can get to the
-//      platform's natural production voice),
-//   2. Google Translate's hosted read-aloud voice (a plain audio
-//      URL, no key — a natural voice on networks where tier 1 is
-//      blocked),
+// edition) is voiced through the neural chain in neuralTts.ts:
+//   1. the project's Supabase Edge Function, which synthesizes with
+//      Microsoft's neural Read-Aloud voices server-side (a real
+//      Egyptian-Arabic neural voice) and returns an MP3 any browser
+//      can play,
+//   2. the same neural service called directly from the browser
+//      (answers in Microsoft Edge; Chrome's User-Agent is refused
+//      by the service — see neuralTts.ts for the full diagnosis),
+// and ONLY when both neural tiers fail, after one fresh retry:
 //   3. the BROWSER's own speech synthesis with the best
 //      Arabic/English voice the device offers.
-// Quality depends on which tier answers; the written text is always
-// there regardless. The hosted edition keeps using the platform
-// voice above for server answers.
+// Google Translate's read-aloud voice is deliberately NOT a tier:
+// it is the robotic Google voice the owner rejected, and while it
+// sat in the middle of the chain it answered almost every sentence.
+// The hosted edition keeps using the platform voice above for
+// server answers.
 
-import { edgeSynthesize } from "./edgeTts";
-
-/** Google read-aloud breaker: after one failed attempt, skip the
- *  tier for a minute so a blocked network costs a single try. */
-let googleBreakerUntil = 0;
-
-/** Splits text into ≤180-character chunks at word boundaries (the
- *  Google read-aloud endpoint's per-request limit). */
-function googleTtsChunks(text: string): string[] {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= 180) return clean ? [clean] : [];
-  const chunks: string[] = [];
-  let rest = clean;
-  while (rest.length > 180) {
-    let cut = rest.lastIndexOf(" ", 180);
-    if (cut < 60) cut = 180;
-    chunks.push(rest.slice(0, cut).trim());
-    rest = rest.slice(cut).trim();
-  }
-  if (rest) chunks.push(rest);
-  return chunks.filter((c) => c.length > 0);
-}
+import { neuralSynthesize } from "./neuralTts";
 
 export function browserSpeechSupported(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
@@ -369,29 +351,6 @@ class NaturalPlayback {
     });
   }
 
-  /** Tier 2: Google Translate's read-aloud voice (a natural hosted
-   *  voice, playable cross-origin as a plain audio URL — no key).
-   *  Chunks of ≤180 characters (the endpoint's per-request limit)
-   *  play back to back. Resolves false when every chunk failed, so
-   *  the caller drops to the device voice. A failure also trips a
-   *  one-minute breaker so a blocked network costs one attempt. */
-  private async playViaGoogle(text: string, lang: "ar" | "en", session: number): Promise<boolean> {
-    if (Date.now() < googleBreakerUntil) return false;
-    const chunks = googleTtsChunks(text);
-    for (const chunk of chunks) {
-      if (session !== this.session) return false;
-      const tl = lang === "ar" ? "ar-EG" : "en-US";
-      const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(chunk)}`;
-      const ok = await this.playUrl(url, session);
-      if (!ok) {
-        if (session !== this.session) return false;
-        googleBreakerUntil = Date.now() + 60_000;
-        return false;
-      }
-    }
-    return true;
-  }
-
   private speakWithDevice(text: string, lang: "ar" | "en", session: number): Promise<void> {
     return new Promise<void>((resolve) => {
       if (!browserSpeechSupported() || session !== this.session) {
@@ -456,8 +415,8 @@ class NaturalPlayback {
     if (items.length === 0) return true;
     this.onState(true);
     // Prefetch the first two sentences' natural audio immediately.
-    void edgeSynthesize(items[0]!.text, lang);
-    if (items[1]) void edgeSynthesize(items[1]!.text, lang);
+    void neuralSynthesize(items[0]!.text, lang);
+    if (items[1]) void neuralSynthesize(items[1]!.text, lang);
     let lastSeg = -1;
     for (let i = 0; i < items.length; i++) {
       if (session !== this.session) return true;
@@ -466,20 +425,28 @@ class NaturalPlayback {
         lastSeg = item.seg;
         onItem(item.seg);
       }
-      if (items[i + 1]) void edgeSynthesize(items[i + 1]!.text, lang);
-      if (items[i + 2]) void edgeSynthesize(items[i + 2]!.text, lang);
-      const url = await edgeSynthesize(item.text, lang);
+      if (items[i + 1]) void neuralSynthesize(items[i + 1]!.text, lang);
+      if (items[i + 2]) void neuralSynthesize(items[i + 2]!.text, lang);
+      let url = await neuralSynthesize(item.text, lang);
       if (session !== this.session) return true;
       if (url && (await this.playUrl(url, session))) {
         if (session !== this.session) return true;
         continue;
       }
       if (session !== this.session) return true;
-      // Tier 2: Google's hosted read-aloud voice; tier 3: device.
-      if (!(await this.playViaGoogle(item.text, lang, session))) {
+      // The neural chain failed for this sentence (or its audio
+      // would not play): one FRESH neural retry before the device
+      // voice is even considered — failures are never cached, so
+      // this is a real second attempt through both neural tiers.
+      url = await neuralSynthesize(item.text, lang);
+      if (session !== this.session) return true;
+      if (url && (await this.playUrl(url, session))) {
         if (session !== this.session) return true;
-        await this.speakWithDevice(item.text, lang, session);
+        continue;
       }
+      if (session !== this.session) return true;
+      // Last resort only: the device voice.
+      await this.speakWithDevice(item.text, lang, session);
       if (session !== this.session) return true;
     }
     if (session === this.session) {
