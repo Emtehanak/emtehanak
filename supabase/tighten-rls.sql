@@ -121,6 +121,190 @@ begin
   end if;
 end $$;
 
+-- 7) Social tables — friends, challenges, teams, battles, exam challenges,
+--    community (guarded: skipped for any table that does not exist yet;
+--    these are created by supabase/social-tables.sql). Policies are scoped
+--    to the people each row actually involves; team/battle/community rows
+--    stay readable by signed-in students because the team leaderboard,
+--    the open-battles lobby and the community feed are cross-student by
+--    design (they expose names and scores, never private progress).
+do $$
+declare
+  pol record;
+begin
+  for pol in
+    select policyname, tablename
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('friend_requests', 'friendships', 'game_challenges',
+        'teams', 'team_members', 'team_battles', 'team_battle_plays',
+        'exam_challenges', 'exam_challenge_answers',
+        'community_questions', 'community_answers')
+  loop
+    execute format('drop policy if exists %I on public.%I', pol.policyname, pol.tablename);
+  end loop;
+
+  if to_regclass('public.friend_requests') is not null then
+    execute 'alter table public.friend_requests enable row level security';
+    execute 'create policy "friend_requests: parties read"
+      on public.friend_requests for select to authenticated
+      using (auth.uid() in (from_user, to_user))';
+    execute 'create policy "friend_requests: send as self"
+      on public.friend_requests for insert to authenticated
+      with check (auth.uid() = from_user)';
+    execute 'create policy "friend_requests: parties update"
+      on public.friend_requests for update to authenticated
+      using (auth.uid() in (from_user, to_user))
+      with check (auth.uid() in (from_user, to_user))';
+  end if;
+
+  if to_regclass('public.friendships') is not null then
+    execute 'alter table public.friendships enable row level security';
+    execute 'create policy "friendships: own list read"
+      on public.friendships for select to authenticated
+      using (auth.uid() = user_id)';
+    execute 'create policy "friendships: pair insert"
+      on public.friendships for insert to authenticated
+      with check (auth.uid() in (user_id, friend_id))';
+    execute 'create policy "friendships: own rows delete"
+      on public.friendships for delete to authenticated
+      using (auth.uid() = user_id)';
+  end if;
+
+  if to_regclass('public.game_challenges') is not null then
+    execute 'alter table public.game_challenges enable row level security';
+    execute 'create policy "game_challenges: parties read"
+      on public.game_challenges for select to authenticated
+      using (auth.uid() in (from_user, to_user))';
+    execute 'create policy "game_challenges: send as self"
+      on public.game_challenges for insert to authenticated
+      with check (auth.uid() = from_user)';
+    execute 'create policy "game_challenges: parties update"
+      on public.game_challenges for update to authenticated
+      using (auth.uid() in (from_user, to_user))
+      with check (auth.uid() in (from_user, to_user))';
+  end if;
+
+  if to_regclass('public.teams') is not null then
+    execute 'alter table public.teams enable row level security';
+    execute 'create policy "teams: discoverable read"
+      on public.teams for select to authenticated using (true)';
+    execute 'create policy "teams: create as owner"
+      on public.teams for insert to authenticated
+      with check (auth.uid() = owner_id)';
+    execute 'create policy "teams: owner update"
+      on public.teams for update to authenticated
+      using (auth.uid() = owner_id) with check (auth.uid() = owner_id)';
+    execute 'create policy "teams: owner delete"
+      on public.teams for delete to authenticated
+      using (auth.uid() = owner_id)';
+  end if;
+
+  if to_regclass('public.team_members') is not null then
+    execute 'alter table public.team_members enable row level security';
+    execute 'create policy "team_members: discoverable read"
+      on public.team_members for select to authenticated using (true)';
+    execute 'create policy "team_members: join as self"
+      on public.team_members for insert to authenticated
+      with check (auth.uid() = user_id)';
+    execute 'create policy "team_members: leave as self"
+      on public.team_members for delete to authenticated
+      using (auth.uid() = user_id)';
+  end if;
+
+  if to_regclass('public.team_battles') is not null then
+    execute 'alter table public.team_battles enable row level security';
+    execute 'create policy "team_battles: lobby read"
+      on public.team_battles for select to authenticated using (true)';
+    execute 'create policy "team_battles: create as creator"
+      on public.team_battles for insert to authenticated
+      with check (auth.uid() = created_by)';
+    execute 'create policy "team_battles: participants update"
+      on public.team_battles for update to authenticated
+      using (exists (select 1 from public.team_members m
+        where m.user_id = auth.uid() and m.team_id in (team_a_id, team_b_id)))
+      with check (exists (select 1 from public.team_members m
+        where m.user_id = auth.uid() and m.team_id in (team_a_id, team_b_id)))';
+  end if;
+
+  if to_regclass('public.team_battle_plays') is not null then
+    execute 'alter table public.team_battle_plays enable row level security';
+    execute 'create policy "team_battle_plays: battle read"
+      on public.team_battle_plays for select to authenticated using (true)';
+    execute 'create policy "team_battle_plays: play as self"
+      on public.team_battle_plays for insert to authenticated
+      with check (auth.uid() = user_id)';
+    execute 'create policy "team_battle_plays: participants update"
+      on public.team_battle_plays for update to authenticated
+      using (exists (select 1 from public.team_battles b
+        join public.team_members m on m.user_id = auth.uid()
+          and m.team_id in (b.team_a_id, b.team_b_id)
+        where b.id = battle_id))
+      with check (exists (select 1 from public.team_battles b
+        join public.team_members m on m.user_id = auth.uid()
+          and m.team_id in (b.team_a_id, b.team_b_id)
+        where b.id = battle_id))';
+  end if;
+
+  if to_regclass('public.exam_challenges') is not null then
+    execute 'alter table public.exam_challenges enable row level security';
+    execute 'create policy "exam_challenges: parties read"
+      on public.exam_challenges for select to authenticated
+      using (auth.uid() in (challenger_id, opponent_id))';
+    execute 'create policy "exam_challenges: create as challenger"
+      on public.exam_challenges for insert to authenticated
+      with check (auth.uid() = challenger_id)';
+    execute 'create policy "exam_challenges: parties update"
+      on public.exam_challenges for update to authenticated
+      using (auth.uid() in (challenger_id, opponent_id))
+      with check (auth.uid() in (challenger_id, opponent_id))';
+  end if;
+
+  if to_regclass('public.exam_challenge_answers') is not null then
+    execute 'alter table public.exam_challenge_answers enable row level security';
+    execute 'create policy "exam_challenge_answers: parties read"
+      on public.exam_challenge_answers for select to authenticated
+      using (exists (select 1 from public.exam_challenges c
+        where c.id = challenge_id
+          and auth.uid() in (c.challenger_id, c.opponent_id)))';
+    execute 'create policy "exam_challenge_answers: answer as self"
+      on public.exam_challenge_answers for insert to authenticated
+      with check (auth.uid() = user_id and exists (
+        select 1 from public.exam_challenges c
+        where c.id = challenge_id
+          and auth.uid() in (c.challenger_id, c.opponent_id)))';
+  end if;
+
+  if to_regclass('public.community_questions') is not null then
+    execute 'alter table public.community_questions enable row level security';
+    execute 'create policy "community_questions: feed read"
+      on public.community_questions for select to authenticated using (true)';
+    execute 'create policy "community_questions: post as self"
+      on public.community_questions for insert to authenticated
+      with check (auth.uid() = user_id)';
+    execute 'create policy "community_questions: author update"
+      on public.community_questions for update to authenticated
+      using (auth.uid() = user_id) with check (auth.uid() = user_id)';
+  end if;
+
+  if to_regclass('public.community_answers') is not null then
+    execute 'alter table public.community_answers enable row level security';
+    execute 'create policy "community_answers: feed read"
+      on public.community_answers for select to authenticated using (true)';
+    execute 'create policy "community_answers: post as self"
+      on public.community_answers for insert to authenticated
+      with check (auth.uid() = user_id)';
+    execute 'create policy "community_answers: author or question owner update"
+      on public.community_answers for update to authenticated
+      using (auth.uid() = user_id or exists (
+        select 1 from public.community_questions q
+        where q.id = question_id and q.user_id = auth.uid()))
+      with check (auth.uid() = user_id or exists (
+        select 1 from public.community_questions q
+        where q.id = question_id and q.user_id = auth.uid()))';
+  end if;
+end $$;
+
 -- Done. After running: sign in on the public site with a test account and
 -- confirm (a) the emailed code arrives, (b) progress saves, and (c) in the
 -- dashboard's Table Editor the rows appear under that account's UUID only.
@@ -132,5 +316,8 @@ end $$;
 --   select tablename, policyname, roles, cmd
 --   from pg_policies
 --   where schemaname = 'public'
---     and tablename in ('profiles', 'attempts', 'game_results', 'usage_minutes')
+--     and tablename in ('profiles', 'attempts', 'game_results', 'usage_minutes',
+--       'friend_requests', 'friendships', 'game_challenges', 'teams',
+--       'team_members', 'team_battles', 'team_battle_plays', 'exam_challenges',
+--       'exam_challenge_answers', 'community_questions', 'community_answers')
 --   order by tablename, policyname;

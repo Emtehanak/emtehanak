@@ -46,12 +46,17 @@
 // while bans, announcements, curriculum-fact edits and guardian
 // links live in a device-wide store (the four Supabase tables have
 // no room for them) — real on the managing device, as PUBLISHING.md
-// states honestly. Features that still fundamentally need the
-// platform server — photo OCR/translation without a Gemini key,
-// handwriting review, live duels and word races, study rooms, team
-// battles, the community and friends — are NOT faked here: their
-// actions answer with a clear "not available in the GitHub Pages
-// edition" error. See PUBLISHING.md for the full honest list.
+// states honestly. Live duels, word races and group study rooms run
+// over Realtime too (realtimePeers.ts) with the hosted edition's
+// rules and anti-farming points, and friends, direct challenges,
+// teams, team battles, exam challenges and the community Q&A live
+// in dedicated Supabase tables the owner creates once
+// (supabase/social-tables.sql) — until then those actions answer
+// with honest empty states / a setup error, never a fake. What
+// still fundamentally needs the platform server is only the
+// platform's own natural voice (Helio) and photo OCR/translation
+// without a Gemini key + handwriting review. See PUBLISHING.md for
+// the full honest list.
 //
 // Only the public anon key is used (supabasePublic.ts). No secret of
 // any kind ships in this file.
@@ -69,6 +74,7 @@ import {
   searchBanks,
   topicScript,
   topicSummary,
+  type BankQuestion,
 } from "./staticBanks";
 import { FACTS_OVERRIDE_KEY, getEffectiveFacts } from "./curriculumFacts";
 import { PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
@@ -1234,9 +1240,12 @@ function certificateStates(userId: string) {
   ).size;
   const dailyDoneCount = games.filter((r) => r.dailyBonus).length;
   const usageMinutesTotal = Object.values(usage).reduce((s, m) => s + m, 0);
-  // Duel / league / tournament certificates stay unearned in this
-  // edition: those competitions need the platform server and do not
-  // exist here (their progress honestly reads 0).
+  // Duel certificates count this device's finished-duel wins from
+  // the realtime duel store (realtimePeers.ts keeps it under this
+  // key). League / tournament certificates stay unearned in this
+  // edition (their progress honestly reads 0).
+  const duelWins = readJson<{ status?: string; winnerId?: string }[]>(`emtehanak.rt.duels.v1.${userId}`, [])
+    .filter((g) => g.status === "finished" && g.winnerId === userId).length;
   return [
     { kind: "level5", earned: level >= 5, progress: Math.min(level, 5), target: 5, metric: level },
     { kind: "level10", earned: level >= 10, progress: Math.min(level, 10), target: 10, metric: level },
@@ -1255,9 +1264,9 @@ function certificateStates(userId: string) {
     { kind: "streak30", earned: longestStreak >= 30, progress: Math.min(longestStreak, 30), target: 30, metric: longestStreak },
     { kind: "allgames", earned: gameTypesPlayed >= GAME_TYPES.length, progress: Math.min(gameTypesPlayed, GAME_TYPES.length), target: GAME_TYPES.length, metric: gameTypesPlayed },
     { kind: "dailychamp", earned: dailyDoneCount >= 10, progress: Math.min(dailyDoneCount, 10), target: 10, metric: dailyDoneCount },
-    { kind: "duelchamp", earned: false, progress: 0, target: 5, metric: 0 },
-    { kind: "duelking", earned: false, progress: 0, target: 15, metric: 0 },
-    { kind: "duelveteran", earned: false, progress: 0, target: 20, metric: 0 },
+    { kind: "duelchamp", earned: duelWins >= 5, progress: Math.min(duelWins, 5), target: 5, metric: duelWins },
+    { kind: "duelking", earned: duelWins >= 15, progress: Math.min(duelWins, 15), target: 15, metric: duelWins },
+    { kind: "duelveteran", earned: duelWins >= 20, progress: Math.min(duelWins, 20), target: 20, metric: duelWins },
     { kind: "usage20h", earned: usageMinutesTotal >= 1200, progress: Math.min(Math.floor(usageMinutesTotal / 60), 20), target: 20, metric: usageMinutesTotal },
     { kind: "weekchamp", earned: false, progress: 0, target: 1, metric: null },
     { kind: "tourneychamp", earned: false, progress: 0, target: 1, metric: 0 },
@@ -4347,6 +4356,9 @@ async function materializeNotifications(session: SbSession, today: string): Prom
       }
     }
   }
+  // Friend requests, game challenges and exam challenges waiting in
+  // the shared social tables (materialized locally, deduped by ref).
+  await materializeSocialNotifications(session);
 }
 
 Object.assign(handlers, {
@@ -4678,6 +4690,1429 @@ Object.assign(handlers, {
     return rtSubmitTournamentAnswer(await socialPlayer(session), num(args.matchId), num(args.qIndex), num(args.chosen), num(args.elapsedMs), todayArg(args));
   },
 });
+
+// ---------- friends, challenges, teams, team battles, exam challenges, community ----------
+//
+// The persistent social features cannot live on presence/broadcast:
+// a friend request, a team roster or a community question must
+// survive both students being offline at different times and sync
+// across devices. They therefore live in dedicated Supabase tables
+// (supabase/social-tables.sql — the owner runs that file ONCE in the
+// Supabase SQL editor; PUBLISHING.md prints it in full). Until the
+// tables exist, read actions answer with honest empty states and
+// writes answer `social_setup_required`, so nothing crashes or
+// hangs. The LIVE games behind friend challenges (duels, word
+// races, board matches) still run over Realtime via realtimePeers /
+// realtimeMatch; only the invitation records are rows here.
+//
+// Rules mirror the hosted edition exactly, including the
+// anti-farming ones: adding a friend pays nothing, friend matches
+// pay 0, exam challenges never pay, and the pinned best answer pays
+// its author 15 points exactly once (the `best_awarded` flag on the
+// answer row is the cross-device dedupe).
+
+const SOCIAL_SETUP_ERROR = "social_setup_required";
+
+type SbRow = Record<string, unknown>;
+
+interface TableResult { ok: boolean; status: number; rows: SbRow[]; missing: boolean }
+
+function isMissingTable(status: number, body: unknown): boolean {
+  if (status === 404) return true;
+  const b = body as { code?: unknown; message?: unknown } | null;
+  if (b && b.code === "PGRST205") return true;
+  return typeof b?.message === "string" && b.message.includes("does not exist");
+}
+
+async function sbTable(session: SbSession, table: string, query: string): Promise<TableResult> {
+  try {
+    const res = await sbFetch(`/rest/v1/${table}?${query}`, { method: "GET" }, session.accessToken);
+    return {
+      ok: res.status >= 200 && res.status < 300,
+      status: res.status,
+      rows: Array.isArray(res.body) ? (res.body as SbRow[]) : [],
+      missing: isMissingTable(res.status, res.body),
+    };
+  } catch {
+    return { ok: false, status: 0, rows: [], missing: false };
+  }
+}
+
+async function sbInsertRows(session: SbSession, table: string, body: Record<string, unknown> | Record<string, unknown>[]): Promise<TableResult> {
+  try {
+    const res = await sbFetch(`/rest/v1/${table}`, {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(body),
+    }, session.accessToken);
+    return {
+      ok: res.status >= 200 && res.status < 300,
+      status: res.status,
+      rows: Array.isArray(res.body) ? (res.body as SbRow[]) : [],
+      missing: isMissingTable(res.status, res.body),
+    };
+  } catch {
+    return { ok: false, status: 0, rows: [], missing: false };
+  }
+}
+
+async function sbPatchRows(session: SbSession, table: string, query: string, body: Record<string, unknown>): Promise<TableResult> {
+  try {
+    const res = await sbFetch(`/rest/v1/${table}?${query}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(body),
+    }, session.accessToken);
+    return {
+      ok: res.status >= 200 && res.status < 300,
+      status: res.status,
+      rows: Array.isArray(res.body) ? (res.body as SbRow[]) : [],
+      missing: isMissingTable(res.status, res.body),
+    };
+  } catch {
+    return { ok: false, status: 0, rows: [], missing: false };
+  }
+}
+
+async function sbDeleteRows(session: SbSession, table: string, query: string): Promise<TableResult> {
+  try {
+    const res = await sbFetch(`/rest/v1/${table}?${query}`, { method: "DELETE" }, session.accessToken);
+    return { ok: res.status >= 200 && res.status < 300, status: res.status, rows: [], missing: isMissingTable(res.status, res.body) };
+  } catch {
+    return { ok: false, status: 0, rows: [], missing: false };
+  }
+}
+
+/** The server's personEntry, rebuilt from the shared profile +
+ *  totals: game-pool points, the effective level and the all-time
+ *  rank tier. My own totals merge this device's rows (max per
+ *  component) like everywhere else in this edition. */
+interface PersonEntry {
+  userId: number; name: string; avatarPreset: string | null; avatarUrl: string | null;
+  profileStyle: string | null; rankTier: RankTier; level: number; points: number;
+}
+
+function personEntryFrom(
+  session: SbSession,
+  uuid: string,
+  profiles: Map<string, SbProfileRow>,
+  totals: Map<string, AccountTotals>,
+): PersonEntry | null {
+  const p = profiles.get(uuid);
+  if (!p) return null;
+  const t = totals.get(uuid);
+  let gamePoints = t?.gamePoints ?? 0;
+  let correct = t?.correctAnswers ?? 0;
+  if (uuid === session.userId) {
+    gamePoints = Math.max(gamePoints, loadGameResults(uuid).reduce((s, r) => s + r.points, 0));
+    correct = Math.max(correct, loadAttempts(uuid).reduce((s, r) => s + r.correct, 0));
+  }
+  const rank = rankInfoFromTotals(uuid, gamePoints, correct);
+  const extras = loadExtras(uuid);
+  return {
+    userId: numericIdOf(uuid),
+    name: p.full_name,
+    avatarPreset: extras.avatarPreset,
+    avatarUrl: null,
+    profileStyle: extras.profileStyle,
+    rankTier: rank.tier,
+    level: effectiveLevelOf(rank.levelOverride, gamePoints),
+    points: gamePoints,
+  };
+}
+
+async function profilesById(session: SbSession): Promise<Map<string, SbProfileRow>> {
+  const rows = await fetchAllProfiles(session);
+  return new Map(rows.map((p) => [p.id, p]));
+}
+
+const friendSetCache = new Map<string, { at: number; set: Set<string> }>();
+
+async function friendUuids(session: SbSession, fresh = false): Promise<Set<string>> {
+  // The 30s cache exists for gameplay anti-farming checks, where a
+  // slightly stale answer is harmless. List/mutation reads pass
+  // `fresh`: a friend accepting on ANOTHER device cannot invalidate
+  // this device's cache, and the friends screen must never show a
+  // stale empty list right after someone accepted.
+  const cached = friendSetCache.get(session.userId);
+  if (!fresh && cached && Date.now() - cached.at < 30_000) return cached.set;
+  const res = await sbTable(session, "friendships", `select=friend_id&user_id=eq.${session.userId}&limit=500`);
+  const set = new Set(res.rows.map((r) => str(r.friend_id)).filter(Boolean));
+  friendSetCache.set(session.userId, { at: Date.now(), set });
+  return set;
+}
+
+function invalidateFriendCache(userId: string): void {
+  friendSetCache.delete(userId);
+}
+
+async function areFriendsSb(session: SbSession, otherUuid: string): Promise<boolean> {
+  const set = await friendUuids(session);
+  return set.has(otherUuid);
+}
+
+/** Registers the realtimePeers hooks (duels / word races / study
+ *  rooms): the same pool + dedupe refs as every other award, the
+ *  device notification store, and the friendships table for the
+ *  anti-farming friend check. Idempotent; safe to call per action. */
+function registerPeerHooks(session: SbSession): void {
+  void import("./realtimePeers").then(({ setPeerHooks }) => {
+    setPeerHooks({
+      award: (a) => awardPoolPoints(session, {
+        gameType: a.gameType,
+        points: a.points,
+        ref: a.ref,
+        subject: a.subject,
+        correct: a.correct ?? 0,
+        total: a.total ?? 0,
+        localDate: a.localDate,
+      }),
+      notify: (kind, ref, meta) => pushNotification(session.userId, kind, ref, meta ?? {}),
+      today: () => new Date().toISOString().slice(0, 10),
+      isFriend: (otherUuid) => areFriendsSb(session, otherUuid),
+      pointsForRef: (ref) => {
+        const v = loadPoolRefs(session.userId)[ref];
+        return typeof v === "number" ? v : null;
+      },
+    });
+  });
+}
+
+/** Social notifications derived from the shared tables on read (the
+ *  recipient's device materializes them locally, deduped by ref —
+ *  the same pattern as the reward/quest notifications). Never
+ *  throws: the tables may not exist yet. */
+async function materializeSocialNotifications(session: SbSession): Promise<void> {
+  try {
+    const me = session.userId;
+    const [reqs, challenges, examChallenges, profiles] = await Promise.all([
+      sbTable(session, "friend_requests", `select=id,from_user&to_user=eq.${me}&status=eq.pending&limit=50`),
+      sbTable(session, "game_challenges", `select=id,from_user,kind&to_user=eq.${me}&status=eq.pending&limit=50`),
+      sbTable(session, "exam_challenges", `select=id,challenger_id&opponent_id=eq.${me}&status=eq.active&limit=50`),
+      profilesById(session),
+    ]);
+    const nameOf = (uuid: string) => profiles.get(uuid)?.full_name ?? "";
+    for (const r of reqs.rows) {
+      pushNotification(me, "friend", `friendreq:${num(r.id)}`, { name: nameOf(str(r.from_user)), requestId: String(num(r.id)) });
+    }
+    for (const c of challenges.rows) {
+      pushNotification(me, "challenge", `challenge:${num(c.id)}`, { name: nameOf(str(c.from_user)), gameKind: str(c.kind) });
+    }
+    for (const c of examChallenges.rows) {
+      pushNotification(me, "challenge", `examchallenge:${num(c.id)}`, { name: nameOf(str(c.challenger_id)), gameKind: "exam" });
+    }
+  } catch { /* tables missing or offline — notifications stay as they are */ }
+}
+
+Object.assign(handlers, {
+  // ----- friends (الأصدقاء) -----
+  getFriends: async () => {
+    const session = await currentSession();
+    if (!session) return { ok: false, me: null, friends: [] };
+    const [profiles, totals, friendIds] = await Promise.all([
+      profilesById(session),
+      fetchAccountTotals(session),
+      friendUuids(session, true),
+    ]);
+    const myEntry = personEntryFrom(session, session.userId, profiles, totals);
+    const meBlock = myEntry
+      ? { ...myEntry, linkCode: linkCodeOf(session.userId) }
+      : null;
+    const friends = [...friendIds]
+      .map((uuid) => personEntryFrom(session, uuid, profiles, totals))
+      .filter((e): e is PersonEntry => e !== null)
+      .sort((a, b) => b.points - a.points);
+    return { ok: true, me: meBlock, friends };
+  },
+
+  addFriend: async (args: Args) => {
+    const session = await requireSession();
+    const code = str(args.code).trim().toUpperCase();
+    const profiles = await profilesById(session);
+    const target = [...profiles.values()].find((p) => linkCodeOf(p.id) === code);
+    if (!target) return { ok: false, error: "user_not_found", outcome: null };
+    if (target.id === session.userId) return { ok: false, error: "cannot_add_self", outcome: null };
+    const friends = await friendUuids(session, true);
+    if (friends.has(target.id)) return { ok: false, error: "already_friends", outcome: null };
+    const [outgoing, incoming] = await Promise.all([
+      sbTable(session, "friend_requests", `select=id&from_user=eq.${session.userId}&to_user=eq.${target.id}&status=eq.pending&limit=1`),
+      sbTable(session, "friend_requests", `select=id&from_user=eq.${target.id}&to_user=eq.${session.userId}&status=eq.pending&limit=1`),
+    ]);
+    if (outgoing.missing || incoming.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, outcome: null };
+    if (outgoing.rows.length > 0) return { ok: false, error: "already_invited", outcome: null };
+    if (incoming.rows.length > 0) {
+      // They had already invited me: adding them back accepts their
+      // request — the two become friends at once.
+      const reqId = num(incoming.rows[0]!.id);
+      await sbPatchRows(session, "friend_requests", `id=eq.${reqId}`, { status: "accepted" });
+      const ins = await sbInsertRows(session, "friendships", [
+        { user_id: session.userId, friend_id: target.id },
+        { user_id: target.id, friend_id: session.userId },
+      ]);
+      if (!ins.ok) return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "invite_failed", outcome: null };
+      invalidateFriendCache(session.userId);
+      return { ok: true, error: null, outcome: "friends" };
+    }
+    const ins = await sbInsertRows(session, "friend_requests", {
+      from_user: session.userId, to_user: target.id, status: "pending",
+    });
+    if (!ins.ok) return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "invite_failed", outcome: null };
+    return { ok: true, error: null, outcome: "invited" };
+  },
+
+  getFriendRequests: async () => {
+    const session = await currentSession();
+    if (!session) return { ok: false, incoming: [], outgoing: [] };
+    const [profiles, totals, incoming, outgoing] = await Promise.all([
+      profilesById(session),
+      fetchAccountTotals(session),
+      sbTable(session, "friend_requests", `select=id,from_user,created_at&to_user=eq.${session.userId}&status=eq.pending&order=created_at.desc&limit=100`),
+      sbTable(session, "friend_requests", `select=id,to_user,created_at&from_user=eq.${session.userId}&status=eq.pending&order=created_at.desc&limit=100`),
+    ]);
+    const toItem = (r: SbRow, uuid: string) => {
+      const person = personEntryFrom(session, uuid, profiles, totals);
+      if (!person) return null;
+      return { requestId: num(r.id), person, createdAt: str(r.created_at) || new Date().toISOString() };
+    };
+    return {
+      ok: true,
+      incoming: incoming.rows.map((r) => toItem(r, str(r.from_user))).filter((x) => x !== null),
+      outgoing: outgoing.rows.map((r) => toItem(r, str(r.to_user))).filter((x) => x !== null),
+    };
+  },
+
+  respondFriendRequest: async (args: Args) => {
+    const session = await requireSession();
+    const requestId = num(args.requestId);
+    const res = await sbTable(session, "friend_requests", `select=id,from_user&to_user=eq.${session.userId}&id=eq.${requestId}&status=eq.pending&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR };
+    const req = res.rows[0];
+    if (!req) return { ok: false, error: "request_not_found" };
+    const sender = str(req.from_user);
+    if (args.accept === true) {
+      await sbPatchRows(session, "friend_requests", `id=eq.${requestId}`, { status: "accepted" });
+      const ins = await sbInsertRows(session, "friendships", [
+        { user_id: session.userId, friend_id: sender },
+        { user_id: sender, friend_id: session.userId },
+      ]);
+      if (!ins.ok && !ins.missing) return { ok: false, error: "invite_failed" };
+      invalidateFriendCache(session.userId);
+    } else {
+      await sbPatchRows(session, "friend_requests", `id=eq.${requestId}`, { status: "declined" });
+    }
+    return { ok: true, error: null };
+  },
+
+  cancelFriendRequest: async (args: Args) => {
+    const session = await requireSession();
+    const requestId = num(args.requestId);
+    const res = await sbTable(session, "friend_requests", `select=id&from_user=eq.${session.userId}&id=eq.${requestId}&status=eq.pending&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR };
+    if (res.rows.length === 0) return { ok: false, error: "request_not_found" };
+    await sbPatchRows(session, "friend_requests", `id=eq.${requestId}`, { status: "cancelled" });
+    return { ok: true, error: null };
+  },
+
+  removeFriend: async (args: Args) => {
+    const session = await requireSession();
+    const targetNum = num(args.userId);
+    const profiles = await profilesById(session);
+    const target = [...profiles.values()].find((p) => numericIdOf(p.id) === targetNum);
+    if (!target) return { ok: false, error: "user_not_found" };
+    await sbDeleteRows(session, "friendships", `user_id=eq.${session.userId}&friend_id=eq.${target.id}`);
+    await sbDeleteRows(session, "friendships", `user_id=eq.${target.id}&friend_id=eq.${session.userId}`);
+    invalidateFriendCache(session.userId);
+    return { ok: true, error: null };
+  },
+
+  // ----- direct game challenges between friends (تحديات الأصدقاء) -----
+  sendChallenge: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const kind = str(args.kind);
+    const targetNum = num(args.toUserId);
+    const profiles = await profilesById(session);
+    const target = [...profiles.values()].find((p) => numericIdOf(p.id) === targetNum);
+    if (!target) return { ok: false, error: "user_not_found", challengeId: null };
+    if (!(await areFriendsSb(session, target.id))) return { ok: false, error: "not_friends", challengeId: null };
+    let refId = 0;
+    let refCode = "";
+    let game: string | null = null;
+    let bankId: string | null = null;
+    if (kind === "duel") {
+      bankId = str(args.bankId);
+      const { rtCreateDuel } = await import("./realtimePeers");
+      const created = await rtCreateDuel(await socialPlayer(session), bankId);
+      if (!created.ok || created.duelId === null || !created.code) return { ok: false, error: created.error ?? "challenge_failed", challengeId: null };
+      refId = created.duelId;
+      refCode = created.code;
+    } else if (kind === "wordrace") {
+      const { rtCreateWordRace } = await import("./realtimePeers");
+      const created = await rtCreateWordRace(await socialPlayer(session));
+      if (!created.ok || created.raceId === null || !created.code) return { ok: false, error: created.error ?? "challenge_failed", challengeId: null };
+      refId = created.raceId;
+      refCode = created.code;
+    } else if (kind === "board") {
+      game = str(args.game);
+      const { rtCreateMatch } = await import("./realtimeMatch");
+      const created = await rtCreateMatch(await rtPlayer(), game as import("../../server/src/boardgames").BoardGameKind);
+      if (!created.ok || created.matchId === null || !created.code) return { ok: false, error: created.error ?? "challenge_failed", challengeId: null };
+      refId = created.matchId;
+      refCode = created.code;
+    } else {
+      return { ok: false, error: "invalid_kind", challengeId: null };
+    }
+    const ins = await sbInsertRows(session, "game_challenges", {
+      from_user: session.userId, to_user: target.id, kind,
+      ref_id: refId, ref_code: refCode, game, bank_id: bankId, status: "pending",
+    });
+    if (!ins.ok || !ins.rows[0]) {
+      return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "challenge_failed", challengeId: null };
+    }
+    return { ok: true, error: null, challengeId: num(ins.rows[0].id) };
+  },
+
+  getChallenges: async () => {
+    const session = await currentSession();
+    if (!session) return { ok: false, incoming: [], outgoing: [] };
+    registerPeerHooks(session);
+    const me = session.userId;
+    // Reconcile challenges I sent that were declined/cancelled: the
+    // underlying live game is mine to close (the server cancels it).
+    const doneRes = await sbTable(session, "game_challenges",
+      `select=id,kind,ref_id,ref_code&from_user=eq.${me}&status=in.(declined,cancelled)&limit=50`);
+    if (doneRes.ok) {
+      const reconciled = readJson<number[]>(`${DATA_PREFIX}challenges.reconciled.${me}`, []);
+      const fresh = doneRes.rows.filter((r) => !reconciled.includes(num(r.id)));
+      if (fresh.length > 0) {
+        const mePlayer = await socialPlayer(session);
+        const { rtCloseChallengeEntity } = await import("./realtimePeers");
+        const { rtLeaveMatch } = await import("./realtimeMatch");
+        for (const r of fresh) {
+          const kind = str(r.kind);
+          if (kind === "duel" || kind === "race" || kind === "wordrace") {
+            rtCloseChallengeEntity(mePlayer, kind === "duel" ? "duel" : "race", str(r.ref_code));
+          } else if (kind === "board") {
+            try { rtLeaveMatch(await rtPlayer(), num(r.ref_id)); } catch { /* not mine locally */ }
+          }
+          reconciled.push(num(r.id));
+        }
+        writeJson(`${DATA_PREFIX}challenges.reconciled.${me}`, reconciled.slice(-200));
+      }
+    }
+    const [profiles, totals, incoming, outgoing] = await Promise.all([
+      profilesById(session),
+      fetchAccountTotals(session),
+      sbTable(session, "game_challenges", `select=*&to_user=eq.${me}&status=eq.pending&order=created_at.desc&limit=100`),
+      sbTable(session, "game_challenges", `select=*&from_user=eq.${me}&status=eq.pending&order=created_at.desc&limit=100`),
+    ]);
+    // Sweep stale pending challenges (a waiting live game is bound
+    // to its host's session; after a day it can never be joined).
+    const staleBefore = Date.now() - 24 * 60 * 60 * 1000;
+    const toItem = async (r: SbRow, otherUuid: string, direction: "incoming" | "outgoing") => {
+      const person = personEntryFrom(session, otherUuid, profiles, totals);
+      if (!person) return null;
+      if (new Date(str(r.created_at)).getTime() < staleBefore) {
+        await sbPatchRows(session, "game_challenges", `id=eq.${num(r.id)}&status=eq.pending`, { status: "cancelled" });
+        return null;
+      }
+      return {
+        challengeId: num(r.id),
+        kind: str(r.kind),
+        game: r.game === null ? null : str(r.game),
+        bankId: r.bank_id === null ? null : str(r.bank_id),
+        person,
+        direction,
+        createdAt: str(r.created_at) || new Date().toISOString(),
+      };
+    };
+    const incomingItems = (await Promise.all(incoming.rows.map((r) => toItem(r, str(r.from_user), "incoming")))).filter((x) => x !== null);
+    const outgoingItems = (await Promise.all(outgoing.rows.map((r) => toItem(r, str(r.to_user), "outgoing")))).filter((x) => x !== null);
+    return { ok: true, incoming: incomingItems, outgoing: outgoingItems };
+  },
+
+  respondChallenge: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const challengeId = num(args.challengeId);
+    const res = await sbTable(session, "game_challenges", `select=*&to_user=eq.${session.userId}&id=eq.${challengeId}&status=eq.pending&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, gameId: null, game: null };
+    const row = res.rows[0];
+    if (!row) return { ok: false, error: "challenge_not_found", gameId: null, game: null };
+    const kind = str(row.kind);
+    if (args.accept !== true) {
+      await sbPatchRows(session, "game_challenges", `id=eq.${challengeId}`, { status: "declined" });
+      return { ok: true, error: null, gameId: null, game: null };
+    }
+    const mePlayer = await socialPlayer(session);
+    let gameId: number | null = null;
+    let joinError: string | null = null;
+    if (kind === "duel") {
+      const { rtJoinDuel } = await import("./realtimePeers");
+      const joined = await rtJoinDuel(mePlayer, str(row.ref_code));
+      gameId = joined.duelId;
+      joinError = joined.error;
+    } else if (kind === "wordrace") {
+      const { rtJoinWordRace } = await import("./realtimePeers");
+      const joined = await rtJoinWordRace(mePlayer, str(row.ref_code));
+      gameId = joined.raceId;
+      joinError = joined.error;
+    } else if (kind === "board") {
+      const { rtJoinMatch } = await import("./realtimeMatch");
+      const joined = await rtJoinMatch(await rtPlayer(), str(row.ref_code));
+      gameId = joined.matchId;
+      joinError = joined.error;
+    }
+    if (gameId === null) {
+      await sbPatchRows(session, "game_challenges", `id=eq.${challengeId}`, { status: "cancelled" });
+      return { ok: false, error: "challenge_expired", gameId: null, game: null };
+    }
+    void joinError;
+    await sbPatchRows(session, "game_challenges", `id=eq.${challengeId}`, { status: "accepted" });
+    return { ok: true, error: null, gameId, game: kind === "board" ? str(row.game) : null };
+  },
+});
+
+// ---------- teams + team battles + exam challenges + community ----------
+
+/** Weekly league points per account (the team score basis): game
+ *  points that week + 2 × correct exam answers that week, from the
+ *  shared rows' timestamps; my own week merges this device's exact
+ *  local rows with max per component (same rule as the league). */
+async function weeklyPointsByUser(session: SbSession, today: string): Promise<Map<string, number>> {
+  const weekStart = mondayOf(today);
+  const weekEnd = shiftLocalDate(weekStart, 6);
+  const [gameRows, attemptRows] = await Promise.all([
+    fetchAllRows(session, "game_results", "user_id,points,created_at"),
+    fetchAllRows(session, "attempts", "user_id,score,created_at"),
+  ]);
+  const inRange = (createdAt: unknown) => {
+    if (typeof createdAt !== "string") return false;
+    const day = createdAt.slice(0, 10);
+    return day >= weekStart && day <= weekEnd;
+  };
+  const byUser = new Map<string, { game: number; exam: number }>();
+  const bump = (uuid: string, game: number, exam: number) => {
+    const cur = byUser.get(uuid) ?? { game: 0, exam: 0 };
+    cur.game += game;
+    cur.exam += exam;
+    byUser.set(uuid, cur);
+  };
+  for (const r of gameRows) if (inRange(r.created_at)) bump(str(r.user_id), num(r.points), 0);
+  for (const r of attemptRows) if (inRange(r.created_at)) bump(str(r.user_id), 0, num(r.score) * LEAGUE_EXAM_POINT_PER_CORRECT);
+  const localGame = loadGameResults(session.userId)
+    .filter((r) => r.localDate >= weekStart && r.localDate <= weekEnd)
+    .reduce((s, r) => s + r.points, 0);
+  const localExam = loadAttempts(session.userId)
+    .filter((a) => { const d = a.createdAt.slice(0, 10); return d >= weekStart && d <= weekEnd; })
+    .reduce((s, r) => s + r.correct, 0) * LEAGUE_EXAM_POINT_PER_CORRECT;
+  const remoteMine = byUser.get(session.userId) ?? { game: 0, exam: 0 };
+  byUser.set(session.userId, {
+    game: Math.max(localGame, remoteMine.game),
+    exam: Math.max(localExam, remoteMine.exam),
+  });
+  const out = new Map<string, number>();
+  for (const [uuid, v] of byUser) out.set(uuid, v.game + v.exam);
+  return out;
+}
+
+interface TeamRow { id: number; name: string; code: string; ownerId: string }
+
+function teamRowOf(r: SbRow): TeamRow {
+  return { id: num(r.id), name: str(r.name), code: str(r.code), ownerId: str(r.owner_id) };
+}
+
+async function myTeamRow(session: SbSession): Promise<{ team: TeamRow; memberRows: SbRow[] } | null> {
+  const mine = await sbTable(session, "team_members", `select=team_id&user_id=eq.${session.userId}&limit=1`);
+  if (!mine.ok || !mine.rows[0]) return null;
+  const teamId = num(mine.rows[0].team_id);
+  const [teamRes, members] = await Promise.all([
+    sbTable(session, "teams", `select=*&id=eq.${teamId}&limit=1`),
+    sbTable(session, "team_members", `select=user_id,created_at&team_id=eq.${teamId}&order=created_at.asc&limit=100`),
+  ]);
+  if (!teamRes.rows[0]) return null;
+  return { team: teamRowOf(teamRes.rows[0]), memberRows: members.rows };
+}
+
+async function settleTeamBattleSb(session: SbSession, battle: SbRow): Promise<SbRow> {
+  if (str(battle.status) !== "active") return battle;
+  const battleId = num(battle.id);
+  const teamA = num(battle.team_a_id);
+  const teamB = num(battle.team_b_id);
+  if (!teamB) return battle;
+  const [membersA, membersB, playsRes] = await Promise.all([
+    sbTable(session, "team_members", `select=user_id&team_id=eq.${teamA}&limit=100`),
+    sbTable(session, "team_members", `select=user_id&team_id=eq.${teamB}&limit=100`),
+    sbTable(session, "team_battle_plays", `select=*&battle_id=eq.${battleId}&limit=200`),
+  ]);
+  const plays = playsRes.rows;
+  const playedA = new Set(plays.filter((p) => num(p.team_id) === teamA).map((p) => str(p.user_id)));
+  const playedB = new Set(plays.filter((p) => num(p.team_id) === teamB).map((p) => str(p.user_id)));
+  const deadlinePassed = battle.deadline_at !== null && Date.now() > new Date(str(battle.deadline_at)).getTime();
+  const everyonePlayed =
+    membersA.rows.length > 0 && membersB.rows.length > 0 &&
+    membersA.rows.every((m) => playedA.has(str(m.user_id))) &&
+    membersB.rows.every((m) => playedB.has(str(m.user_id)));
+  if (!((playedA.size > 0 && playedB.size > 0) && (everyonePlayed || deadlinePassed))) return battle;
+  const scoreOf = (teamId: number) => plays.filter((p) => num(p.team_id) === teamId).reduce((s, p) => s + num(p.score), 0);
+  const correctOf = (teamId: number) => plays.filter((p) => num(p.team_id) === teamId).reduce((s, p) => s + num(p.correct), 0);
+  const scoreA = scoreOf(teamA);
+  const scoreB = scoreOf(teamB);
+  const correctA = correctOf(teamA);
+  const correctB = correctOf(teamB);
+  let winnerTeamId: number | null = null;
+  if (scoreA !== scoreB) winnerTeamId = scoreA > scoreB ? teamA : teamB;
+  else if (correctA !== correctB) winnerTeamId = correctA > correctB ? teamA : teamB;
+  // Claim the finish atomically: only the client whose PATCH still
+  // sees status=active writes the awards.
+  const claim = await sbPatchRows(session, "team_battles", `id=eq.${battleId}&status=eq.active`, {
+    status: "finished",
+    winner_team_id: winnerTeamId,
+    finished_at: new Date().toISOString(),
+  });
+  if (!claim.ok || claim.rows.length === 0) {
+    const fresh = await sbTable(session, "team_battles", `select=*&id=eq.${battleId}&limit=1`);
+    return fresh.rows[0] ?? battle;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  for (const play of plays) {
+    const playTeam = num(play.team_id);
+    const award = winnerTeamId === null ? 5 : playTeam === winnerTeamId ? 10 : 0;
+    await sbPatchRows(session, "team_battle_plays", `id=eq.${num(play.id)}`, { awarded_points: award });
+    if (award > 0) {
+      await sbInsertRows(session, "game_results", { user_id: str(play.user_id), game: "teambattle", points: award });
+      if (str(play.user_id) === session.userId) {
+        awardPoolPoints(session, {
+          gameType: "teambattle", points: award, ref: `teambattle:${battleId}:${session.userId}`,
+          subject: str(battle.subject), localDate: today,
+        });
+      }
+    } else if (str(play.user_id) === session.userId) {
+      awardPoolPoints(session, {
+        gameType: "teambattle", points: 0, ref: `teambattle:${battleId}:${session.userId}`,
+        subject: str(battle.subject), localDate: today,
+      });
+    }
+  }
+  return claim.rows[0]!;
+}
+
+async function teamBattleBlock(session: SbSession, battle: SbRow, profiles: Map<string, SbProfileRow>): Promise<Record<string, unknown>> {
+  const battleId = num(battle.id);
+  const teamAId = num(battle.team_a_id);
+  const teamBId = battle.team_b_id === null ? null : num(battle.team_b_id);
+  const teamIds = teamBId === null ? [teamAId] : [teamAId, teamBId];
+  const [teamsRes, membersRes, playsRes] = await Promise.all([
+    sbTable(session, "teams", `select=*&id=in.(${teamIds.join(",")})`),
+    sbTable(session, "team_members", `select=user_id,team_id,created_at&team_id=in.(${teamIds.join(",")})&order=created_at.asc&limit=200`),
+    sbTable(session, "team_battle_plays", `select=*&battle_id=eq.${battleId}&limit=200`),
+  ]);
+  const totals = await fetchAccountTotals(session);
+  const playsByUser = new Map(playsRes.rows.map((p) => [str(p.user_id), p]));
+  const blockFor = (teamId: number) => {
+    const team = teamsRes.rows.find((t) => num(t.id) === teamId);
+    const memberRows = membersRes.rows.filter((m) => num(m.team_id) === teamId);
+    const members = memberRows.map((m) => {
+      const uuid = str(m.user_id);
+      const play = playsByUser.get(uuid);
+      return {
+        person: personEntryFrom(session, uuid, profiles, totals),
+        played: Boolean(play),
+        score: play ? num(play.score) : null,
+        correct: play ? num(play.correct) : null,
+      };
+    }).filter((m) => m.person !== null);
+    return {
+      team: team ? { id: teamId, name: str(team.name), code: str(team.code) } : { id: teamId, name: "", code: "" },
+      members,
+      totalScore: members.reduce((s, m) => s + (m.score ?? 0), 0),
+      totalCorrect: members.reduce((s, m) => s + (m.correct ?? 0), 0),
+      playedCount: members.filter((m) => m.played).length,
+    };
+  };
+  const myPlay = playsByUser.get(session.userId);
+  const myTeamId = membersRes.rows.find((m) => str(m.user_id) === session.userId)
+    ? num(membersRes.rows.find((m) => str(m.user_id) === session.userId)!.team_id)
+    : null;
+  const status = str(battle.status);
+  let questions: { q: string; options: string[] }[] = [];
+  if (status === "active" && !myPlay) {
+    const sampled = await sampleBank({ bankId: str(battle.bank_id), count: 10, seed: num(battle.seed) }).catch(() => ({ questions: [] as BankQuestion[] }));
+    questions = sampled.questions.map((q) => ({ q: q.q, options: q.options }));
+  }
+  return {
+    id: battleId,
+    bankId: str(battle.bank_id),
+    stage: str(battle.stage),
+    grade: str(battle.grade),
+    subject: str(battle.subject),
+    status,
+    teamA: blockFor(teamAId),
+    teamB: teamBId === null ? null : blockFor(teamBId),
+    winnerTeamId: battle.winner_team_id === null ? null : num(battle.winner_team_id),
+    myTeamId,
+    myPlay: myPlay ? { score: num(myPlay.score), correct: num(myPlay.correct), awardedPoints: myPlay.awarded_points === null ? null : num(myPlay.awarded_points) } : null,
+    canPlay: status === "active" && !myPlay && myTeamId !== null,
+    questions,
+    questionCount: 10,
+    createdAt: str(battle.created_at) || new Date().toISOString(),
+    startedAt: battle.started_at === null ? null : str(battle.started_at),
+    deadlineAt: battle.deadline_at === null ? null : str(battle.deadline_at),
+    finishedAt: battle.finished_at === null ? null : str(battle.finished_at),
+  };
+}
+
+Object.assign(handlers, {
+  // ----- teams (الفرق) -----
+  getTeams: async (args: Args) => {
+    const session = await currentSession();
+    const empty = { ok: false, myTeam: null, leaderboard: [], joinable: [] };
+    if (!session) return empty;
+    const today = todayArg(args);
+    const [profiles, totals, weekly, teamsRes, membersRes, mine] = await Promise.all([
+      profilesById(session),
+      fetchAccountTotals(session),
+      weeklyPointsByUser(session, today),
+      sbTable(session, "teams", "select=*&limit=200"),
+      sbTable(session, "team_members", "select=user_id,team_id,created_at&order=created_at.asc&limit=1000"),
+      myTeamRow(session),
+    ]);
+    if (teamsRes.missing) return { ...empty, ok: true };
+    const membersByTeam = new Map<number, SbRow[]>();
+    for (const m of membersRes.rows) {
+      const list = membersByTeam.get(num(m.team_id)) ?? [];
+      list.push(m);
+      membersByTeam.set(num(m.team_id), list);
+    }
+    const teamPoints = (teamId: number) =>
+      (membersByTeam.get(teamId) ?? []).reduce((s, m) => s + (weekly.get(str(m.user_id)) ?? 0), 0);
+    const summaries = teamsRes.rows.map((t) => {
+      const team = teamRowOf(t);
+      return { team, memberCount: (membersByTeam.get(team.id) ?? []).length, weeklyPoints: teamPoints(team.id) };
+    }).sort((a, b) => b.weeklyPoints - a.weeklyPoints);
+    const leaderboard = summaries.slice(0, 10).map((s, i) => ({
+      rank: i + 1,
+      teamId: s.team.id,
+      name: s.team.name,
+      memberCount: s.memberCount,
+      weeklyPoints: s.weeklyPoints,
+      isMine: mine?.team.id === s.team.id,
+    }));
+    const joinable = summaries
+      .filter((s) => s.team.id !== mine?.team.id)
+      .map((s) => ({ teamId: s.team.id, name: s.team.name, code: s.team.code, memberCount: s.memberCount, weeklyPoints: s.weeklyPoints }));
+    let myTeam: Record<string, unknown> | null = null;
+    if (mine) {
+      const rankIdx = summaries.findIndex((s) => s.team.id === mine.team.id);
+      myTeam = {
+        id: mine.team.id,
+        name: mine.team.name,
+        code: mine.team.code,
+        isOwner: mine.team.ownerId === session.userId,
+        weeklyPoints: teamPoints(mine.team.id),
+        rank: rankIdx >= 0 ? rankIdx + 1 : null,
+        members: mine.memberRows.map((m) => {
+          const uuid = str(m.user_id);
+          const person = personEntryFrom(session, uuid, profiles, totals);
+          if (!person) return null;
+          return { person, weeklyPoints: weekly.get(uuid) ?? 0, isOwner: mine.team.ownerId === uuid };
+        }).filter((x) => x !== null),
+      };
+    }
+    return { ok: true, myTeam, leaderboard, joinable };
+  },
+
+  createTeam: async (args: Args) => {
+    const session = await requireSession();
+    const name = str(args.name).trim();
+    const mine = await sbTable(session, "team_members", `select=id&user_id=eq.${session.userId}&limit=1`);
+    if (mine.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, teamId: null };
+    if (mine.rows.length > 0) return { ok: false, error: "already_in_team", teamId: null };
+    if (name.length < 2) return { ok: false, error: "invalid_name", teamId: null };
+    const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let attempt = 0; attempt < 5 && !code; attempt++) {
+      const candidate = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % alphabet.length]).join("");
+      const clash = await sbTable(session, "teams", `select=id&code=eq.${candidate}&limit=1`);
+      if (clash.ok && clash.rows.length === 0) code = candidate;
+    }
+    if (!code) return { ok: false, error: "code_failed", teamId: null };
+    const ins = await sbInsertRows(session, "teams", { name, code, owner_id: session.userId });
+    if (!ins.ok || !ins.rows[0]) return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "team_failed", teamId: null };
+    const teamId = num(ins.rows[0].id);
+    const memberIns = await sbInsertRows(session, "team_members", { team_id: teamId, user_id: session.userId });
+    if (!memberIns.ok) return { ok: false, error: "team_failed", teamId: null };
+    return { ok: true, error: null, teamId };
+  },
+
+  joinTeam: async (args: Args) => {
+    const session = await requireSession();
+    const code = str(args.code).trim().toUpperCase();
+    const mine = await sbTable(session, "team_members", `select=id&user_id=eq.${session.userId}&limit=1`);
+    if (mine.missing) return { ok: false, error: SOCIAL_SETUP_ERROR };
+    if (mine.rows.length > 0) return { ok: false, error: "already_in_team" };
+    const teamRes = await sbTable(session, "teams", `select=*&code=eq.${encodeURIComponent(code)}&limit=1`);
+    if (teamRes.missing) return { ok: false, error: SOCIAL_SETUP_ERROR };
+    const team = teamRes.rows[0];
+    if (!team) return { ok: false, error: "team_not_found" };
+    const ins = await sbInsertRows(session, "team_members", { team_id: num(team.id), user_id: session.userId });
+    if (!ins.ok) return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "team_not_found" };
+    return { ok: true, error: null };
+  },
+
+  leaveTeam: async () => {
+    const session = await requireSession();
+    const mine = await myTeamRow(session);
+    if (!mine) return { ok: false, error: "no_team" };
+    await sbDeleteRows(session, "team_members", `team_id=eq.${mine.team.id}&user_id=eq.${session.userId}`);
+    const remaining = mine.memberRows.filter((m) => str(m.user_id) !== session.userId);
+    if (remaining.length === 0) {
+      await sbDeleteRows(session, "teams", `id=eq.${mine.team.id}`);
+    } else if (mine.team.ownerId === session.userId) {
+      await sbPatchRows(session, "teams", `id=eq.${mine.team.id}`, { owner_id: str(remaining[0]!.user_id) });
+    }
+    return { ok: true, error: null };
+  },
+
+  // ----- team battles (معارك الفرق) -----
+  createTeamBattle: async (args: Args) => {
+    const session = await requireSession();
+    const mine = await myTeamRow(session);
+    if (!mine) return { ok: false, error: "no_team", battleId: null };
+    const open = await sbTable(session, "team_battles",
+      `select=id&or=(team_a_id.eq.${mine.team.id},team_b_id.eq.${mine.team.id})&status=in.(open,active)&limit=1`);
+    if (open.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, battleId: null };
+    if (open.rows.length > 0) return { ok: false, error: "team_busy", battleId: null };
+    const bankId = str(args.bankId);
+    const grade = bankId.split("-")[0] ?? "";
+    const seedBytes = new Uint8Array(4);
+    crypto.getRandomValues(seedBytes);
+    const seed = ((seedBytes[0]! << 24) | (seedBytes[1]! << 16) | (seedBytes[2]! << 8) | seedBytes[3]!) >>> 0;
+    const ins = await sbInsertRows(session, "team_battles", {
+      team_a_id: mine.team.id, team_b_id: null, bank_id: bankId,
+      stage: grade.replace(/[0-9]/g, ""), grade,
+      subject: bankId.split("-").slice(1).join("-"),
+      seed, created_by: session.userId, status: "open",
+    });
+    if (!ins.ok || !ins.rows[0]) return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "battle_failed", battleId: null };
+    return { ok: true, error: null, battleId: num(ins.rows[0].id) };
+  },
+
+  listTeamBattles: async () => {
+    const session = await currentSession();
+    if (!session) return { ok: false, open: [], mine: [] };
+    const mine = await myTeamRow(session);
+    const [openRes, mineRes, profiles] = await Promise.all([
+      sbTable(session, "team_battles", "select=*&status=eq.open&order=created_at.desc&limit=50"),
+      mine
+        ? sbTable(session, "team_battles", `select=*&or=(team_a_id.eq.${mine.team.id},team_b_id.eq.${mine.team.id})&order=created_at.desc&limit=20`)
+        : Promise.resolve({ ok: true, status: 200, rows: [] as SbRow[], missing: false }),
+      profilesById(session),
+    ]);
+    if (openRes.missing) return { ok: true, open: [], mine: [] };
+    const settled: SbRow[] = [];
+    for (const b of mineRes.rows) settled.push(await settleTeamBattleSb(session, b));
+    const openBlocks = [];
+    for (const b of openRes.rows) {
+      if (mine && num(b.team_a_id) === mine.team.id) continue;
+      openBlocks.push(await teamBattleBlock(session, b, profiles));
+    }
+    const mineBlocks = [];
+    for (const b of settled) mineBlocks.push(await teamBattleBlock(session, b, profiles));
+    return { ok: true, open: openBlocks, mine: mineBlocks };
+  },
+
+  acceptTeamBattle: async (args: Args) => {
+    const session = await requireSession();
+    const battleId = num(args.battleId);
+    const mine = await myTeamRow(session);
+    if (!mine) return { ok: false, error: "no_team" };
+    const res = await sbTable(session, "team_battles", `select=*&id=eq.${battleId}&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR };
+    const battle = res.rows[0];
+    if (!battle) return { ok: false, error: "battle_not_found" };
+    if (num(battle.team_a_id) === mine.team.id) return { ok: false, error: "own_battle" };
+    if (str(battle.status) !== "open") return { ok: false, error: "battle_taken" };
+    const busy = await sbTable(session, "team_battles",
+      `select=id&or=(team_a_id.eq.${mine.team.id},team_b_id.eq.${mine.team.id})&status=in.(open,active)&limit=1`);
+    if (busy.rows.length > 0) return { ok: false, error: "team_busy" };
+    const now = new Date();
+    const patch = await sbPatchRows(session, "team_battles", `id=eq.${battleId}&status=eq.open`, {
+      team_b_id: mine.team.id,
+      status: "active",
+      started_at: now.toISOString(),
+      deadline_at: new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString(),
+    });
+    if (!patch.ok || patch.rows.length === 0) return { ok: false, error: "battle_taken" };
+    return { ok: true, error: null };
+  },
+
+  cancelTeamBattle: async (args: Args) => {
+    const session = await requireSession();
+    const battleId = num(args.battleId);
+    const mine = await myTeamRow(session);
+    if (!mine) return { ok: false, error: "no_team" };
+    const res = await sbTable(session, "team_battles", `select=*&id=eq.${battleId}&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR };
+    const battle = res.rows[0];
+    if (!battle) return { ok: false, error: "battle_not_found" };
+    if (num(battle.team_a_id) !== mine.team.id || str(battle.status) !== "open") {
+      return { ok: false, error: "not_your_battle" };
+    }
+    await sbPatchRows(session, "team_battles", `id=eq.${battleId}`, { status: "cancelled" });
+    return { ok: true, error: null };
+  },
+
+  getTeamBattle: async (args: Args) => {
+    const session = await requireSession();
+    const battleId = num(args.battleId);
+    const res = await sbTable(session, "team_battles", `select=*&id=eq.${battleId}&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, battle: null };
+    if (!res.rows[0]) return { ok: false, error: "battle_not_found", battle: null };
+    const settled = await settleTeamBattleSb(session, res.rows[0]);
+    const profiles = await profilesById(session);
+    return { ok: true, error: null, battle: await teamBattleBlock(session, settled, profiles) };
+  },
+
+  submitTeamBattlePlay: async (args: Args) => {
+    const session = await requireSession();
+    const battleId = num(args.battleId);
+    const answers = Array.isArray(args.answers) ? args.answers.map((a) => num(a)) : [];
+    const res = await sbTable(session, "team_battles", `select=*&id=eq.${battleId}&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, score: null, correct: null };
+    const battle = res.rows[0];
+    if (!battle) return { ok: false, error: "battle_not_found", score: null, correct: null };
+    const settled = await settleTeamBattleSb(session, battle);
+    if (str(settled.status) !== "active") return { ok: false, error: "battle_not_active", score: null, correct: null };
+    const mine = await myTeamRow(session);
+    if (!mine || (num(settled.team_a_id) !== mine.team.id && num(settled.team_b_id ?? -1) !== mine.team.id)) {
+      return { ok: false, error: "not_your_battle", score: null, correct: null };
+    }
+    const existing = await sbTable(session, "team_battle_plays", `select=id&battle_id=eq.${battleId}&user_id=eq.${session.userId}&limit=1`);
+    if (existing.rows.length > 0) return { ok: false, error: "already_played", score: null, correct: null };
+    const sampled = await sampleBank({ bankId: str(settled.bank_id), count: 10, seed: num(settled.seed) }).catch(() => ({ questions: [] as BankQuestion[] }));
+    let correct = 0;
+    sampled.questions.forEach((q, i) => { if (answers[i] === q.answer) correct++; });
+    const score = correct * 100;
+    const ins = await sbInsertRows(session, "team_battle_plays", {
+      battle_id: battleId, user_id: session.userId, team_id: mine.team.id,
+      score, correct, total: 10,
+    });
+    if (!ins.ok) return { ok: false, error: "already_played", score: null, correct: null };
+    await settleTeamBattleSb(session, settled);
+    return { ok: true, error: null, score, correct };
+  },
+
+  // ----- exam challenges between friends (تحديات الامتحانات) -----
+  createExamChallenge: async (args: Args) => {
+    const session = await requireSession();
+    const targetNum = num(args.toUserId);
+    const profiles = await profilesById(session);
+    const target = [...profiles.values()].find((p) => numericIdOf(p.id) === targetNum);
+    if (!target) return { ok: false, error: "user_not_found", challengeId: null };
+    if (!(await areFriendsSb(session, target.id))) return { ok: false, error: "not_friends", challengeId: null };
+    const bankId = str(args.bankId);
+    const topic = typeof args.topic === "string" && args.topic ? args.topic : null;
+    const dupQuery = topic === null
+      ? `select=id&bank_id=eq.${encodeURIComponent(bankId)}&topic=is.null&status=eq.active&or=(and(challenger_id.eq.${session.userId},opponent_id.eq.${target.id}),and(challenger_id.eq.${target.id},opponent_id.eq.${session.userId}))&limit=1`
+      : `select=id&bank_id=eq.${encodeURIComponent(bankId)}&topic=eq.${encodeURIComponent(topic)}&status=eq.active&or=(and(challenger_id.eq.${session.userId},opponent_id.eq.${target.id}),and(challenger_id.eq.${target.id},opponent_id.eq.${session.userId}))&limit=1`;
+    const dup = await sbTable(session, "exam_challenges", dupQuery);
+    if (dup.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, challengeId: null };
+    if (dup.rows[0]) return { ok: false, error: "already_active", challengeId: num(dup.rows[0].id) };
+    const grade = bankId.split("-")[0] ?? "";
+    const seedBytes = new Uint8Array(4);
+    crypto.getRandomValues(seedBytes);
+    const seed = ((seedBytes[0]! << 24) | (seedBytes[1]! << 16) | (seedBytes[2]! << 8) | seedBytes[3]!) >>> 0;
+    const ins = await sbInsertRows(session, "exam_challenges", {
+      bank_id: bankId, stage: grade.replace(/[0-9]/g, ""), grade,
+      subject: bankId.split("-").slice(1).join("-"), topic, seed,
+      challenger_id: session.userId, opponent_id: target.id, status: "active",
+    });
+    if (!ins.ok || !ins.rows[0]) return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "challenge_failed", challengeId: null };
+    return { ok: true, error: null, challengeId: num(ins.rows[0].id) };
+  },
+
+  listExamChallenges: async () => {
+    const session = await currentSession();
+    if (!session) return { ok: false, challenges: [] };
+    const [profiles, totals, res] = await Promise.all([
+      profilesById(session),
+      fetchAccountTotals(session),
+      sbTable(session, "exam_challenges",
+        `select=*&or=(challenger_id.eq.${session.userId},opponent_id.eq.${session.userId})&order=created_at.desc&limit=50`),
+    ]);
+    if (res.missing) return { ok: true, challenges: [] };
+    const items = [];
+    for (const row of res.rows) {
+      const settled = await finishExamChallengeSb(session, row);
+      items.push(await examChallengeBlock(session, settled, profiles, totals));
+    }
+    return { ok: true, challenges: items };
+  },
+
+  getExamChallenge: async (args: Args) => {
+    const session = await requireSession();
+    const challengeId = num(args.challengeId);
+    const res = await sbTable(session, "exam_challenges", `select=*&id=eq.${challengeId}&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, challenge: null };
+    const row = res.rows[0];
+    if (!row || (str(row.challenger_id) !== session.userId && str(row.opponent_id) !== session.userId)) {
+      return { ok: false, error: "challenge_not_found", challenge: null };
+    }
+    const settled = await finishExamChallengeSb(session, row);
+    const [profiles, totals] = await Promise.all([profilesById(session), fetchAccountTotals(session)]);
+    return { ok: true, error: null, challenge: await examChallengeBlock(session, settled, profiles, totals) };
+  },
+
+  submitExamChallengeAnswer: async (args: Args) => {
+    const session = await requireSession();
+    const challengeId = num(args.challengeId);
+    const qIndex = num(args.qIndex);
+    const chosen = num(args.chosen);
+    const elapsedMs = Math.max(0, Math.min(num(args.elapsedMs), 20 * 60 * 1000));
+    const fail = { ok: false, correct: null, correctAnswer: null, explanation: null, myAnswered: 0, challengeFinished: false };
+    const res = await sbTable(session, "exam_challenges", `select=*&id=eq.${challengeId}&limit=1`);
+    if (res.missing) return { ...fail, error: SOCIAL_SETUP_ERROR };
+    const row = res.rows[0];
+    if (!row || (str(row.challenger_id) !== session.userId && str(row.opponent_id) !== session.userId)) {
+      return { ...fail, error: "challenge_not_found" };
+    }
+    if (str(row.status) !== "active") return { ...fail, error: "challenge_not_active" };
+    const sampled = await sampleBank({
+      bankId: str(row.bank_id), count: 10, seed: num(row.seed),
+      topic: row.topic === null ? undefined : str(row.topic),
+    }).catch(() => ({ questions: [] as BankQuestion[] }));
+    const question = sampled.questions[qIndex];
+    if (!question) return { ...fail, error: "challenge_not_found" };
+    const answersRes = await sbTable(session, "exam_challenge_answers",
+      `select=*&challenge_id=eq.${challengeId}&user_id=eq.${session.userId}&order=q_index.asc&limit=20`);
+    const existingAnswer = answersRes.rows.find((a) => num(a.q_index) === qIndex);
+    if (existingAnswer) {
+      const settled = await finishExamChallengeSb(session, row);
+      return {
+        ok: true, error: null,
+        correct: num(existingAnswer.correct) === 1, correctAnswer: question.answer, explanation: question.why,
+        myAnswered: answersRes.rows.length,
+        challengeFinished: str(settled.status) === "finished",
+      };
+    }
+    const correct = chosen === question.answer;
+    const ins = await sbInsertRows(session, "exam_challenge_answers", {
+      challenge_id: challengeId, user_id: session.userId, q_index: qIndex,
+      chosen, correct: correct ? 1 : 0, elapsed_ms: elapsedMs,
+    });
+    if (!ins.ok) return { ...fail, error: ins.missing ? SOCIAL_SETUP_ERROR : "challenge_not_active" };
+    const isChallenger = str(row.challenger_id) === session.userId;
+    const myCount = answersRes.rows.length + 1;
+    const myCorrect = answersRes.rows.reduce((s, a) => s + num(a.correct), 0) + (correct ? 1 : 0);
+    await sbPatchRows(session, "exam_challenges", `id=eq.${challengeId}`,
+      isChallenger
+        ? { challenger_answered: myCount, challenger_correct: myCorrect }
+        : { opponent_answered: myCount, opponent_correct: myCorrect });
+    const fresh = await sbTable(session, "exam_challenges", `select=*&id=eq.${challengeId}&limit=1`);
+    const settled = fresh.rows[0] ? await finishExamChallengeSb(session, fresh.rows[0]) : row;
+    return {
+      ok: true, error: null,
+      correct, correctAnswer: question.answer, explanation: question.why,
+      myAnswered: myCount,
+      challengeFinished: str(settled.status) === "finished",
+    };
+  },
+
+  closeExamChallenge: async (args: Args) => {
+    const session = await requireSession();
+    const challengeId = num(args.challengeId);
+    const res = await sbTable(session, "exam_challenges", `select=*&id=eq.${challengeId}&limit=1`);
+    if (res.missing) return { ok: false, error: SOCIAL_SETUP_ERROR };
+    const row = res.rows[0];
+    if (!row || (str(row.challenger_id) !== session.userId && str(row.opponent_id) !== session.userId)) {
+      return { ok: false, error: "challenge_not_found" };
+    }
+    if (str(row.status) !== "active") return { ok: false, error: "challenge_not_active" };
+    const otherAnswered = str(row.challenger_id) === session.userId ? num(row.opponent_answered) : num(row.challenger_answered);
+    if (otherAnswered > 0) return { ok: false, error: "already_started" };
+    await sbPatchRows(session, "exam_challenges", `id=eq.${challengeId}`, { status: "closed" });
+    return { ok: true, error: null };
+  },
+
+  // ----- community Q&A (المجتمع) -----
+  listCommunityQuestions: async (args: Args) => {
+    const session = await currentSession();
+    if (!session) return { questions: [] };
+    const bankFilter = typeof args.bankId === "string" && args.bankId ? `&bank_id=eq.${encodeURIComponent(args.bankId)}` : "";
+    const [profiles, totals, res, answersRes] = await Promise.all([
+      profilesById(session),
+      fetchAccountTotals(session),
+      sbTable(session, "community_questions", `select=*${bankFilter}&order=created_at.desc&limit=120`),
+      sbTable(session, "community_answers", "select=question_id,is_best&limit=2000"),
+    ]);
+    if (res.missing) return { questions: [] };
+    const counts = new Map<number, { count: number; hasBest: boolean }>();
+    for (const a of answersRes.rows) {
+      const qid = num(a.question_id);
+      const cur = counts.get(qid) ?? { count: 0, hasBest: false };
+      cur.count++;
+      if (num(a.is_best) === 1) cur.hasBest = true;
+      counts.set(qid, cur);
+    }
+    const questions = res.rows.slice(0, 60).map((q) => {
+      const author = personEntryFrom(session, str(q.user_id), profiles, totals);
+      if (!author) return null;
+      const c = counts.get(num(q.id)) ?? { count: 0, hasBest: false };
+      return {
+        id: num(q.id),
+        bankId: str(q.bank_id),
+        grade: str(q.grade),
+        subject: str(q.subject),
+        title: str(q.title),
+        body: str(q.body),
+        author,
+        answerCount: c.count,
+        hasBest: c.hasBest,
+        mine: str(q.user_id) === session.userId,
+        createdAt: str(q.created_at) || new Date().toISOString(),
+      };
+    }).filter((x) => x !== null);
+    return { questions };
+  },
+
+  getCommunityQuestion: async (args: Args) => {
+    const session = await requireSession();
+    const questionId = num(args.questionId);
+    const [profiles, totals, qRes, aRes] = await Promise.all([
+      profilesById(session),
+      fetchAccountTotals(session),
+      sbTable(session, "community_questions", `select=*&id=eq.${questionId}&limit=1`),
+      sbTable(session, "community_answers", `select=*&question_id=eq.${questionId}&order=created_at.asc&limit=200`),
+    ]);
+    if (qRes.missing) throw new Error("question_not_found");
+    const q = qRes.rows[0];
+    if (!q) throw new Error("question_not_found");
+    const author = personEntryFrom(session, str(q.user_id), profiles, totals);
+    if (!author) throw new Error("question_not_found");
+    const answers = aRes.rows.map((a) => {
+      const aAuthor = personEntryFrom(session, str(a.user_id), profiles, totals);
+      if (!aAuthor) return null;
+      return {
+        id: num(a.id),
+        body: str(a.body),
+        author: aAuthor,
+        isBest: num(a.is_best) === 1,
+        mine: str(a.user_id) === session.userId,
+        createdAt: str(a.created_at) || new Date().toISOString(),
+      };
+    }).filter((x) => x !== null)
+      .sort((x, y) => (y.isBest ? 1 : 0) - (x.isBest ? 1 : 0) || x.createdAt.localeCompare(y.createdAt));
+    return {
+      question: {
+        id: num(q.id),
+        bankId: str(q.bank_id),
+        grade: str(q.grade),
+        subject: str(q.subject),
+        title: str(q.title),
+        body: str(q.body),
+        author,
+        mine: str(q.user_id) === session.userId,
+        createdAt: str(q.created_at) || new Date().toISOString(),
+        answers,
+        canPin: str(q.user_id) === session.userId,
+      },
+    };
+  },
+
+  postCommunityQuestion: async (args: Args) => {
+    const session = await requireSession();
+    const bankId = str(args.bankId);
+    const grade = bankId.split("-")[0] ?? "";
+    const ins = await sbInsertRows(session, "community_questions", {
+      user_id: session.userId, bank_id: bankId,
+      stage: grade.replace(/[0-9]/g, ""), grade,
+      subject: bankId.split("-").slice(1).join("-"),
+      title: str(args.title).trim(), body: str(args.body).trim(),
+    });
+    if (!ins.ok || !ins.rows[0]) {
+      return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "post_failed", questionId: null };
+    }
+    return { ok: true, error: null, questionId: num(ins.rows[0].id) };
+  },
+
+  postCommunityAnswer: async (args: Args) => {
+    const session = await requireSession();
+    const questionId = num(args.questionId);
+    const qRes = await sbTable(session, "community_questions", `select=id&id=eq.${questionId}&limit=1`);
+    if (qRes.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, answerId: null };
+    if (!qRes.rows[0]) return { ok: false, error: "question_not_found", answerId: null };
+    const ins = await sbInsertRows(session, "community_answers", {
+      question_id: questionId, user_id: session.userId, body: str(args.body).trim(), is_best: 0,
+      // Explicit, not just the column default: pinBestAnswer claims
+      // the one-time +15 by patching rows where best_awarded is
+      // still false, so the flag must be present from the start.
+      best_awarded: false,
+    });
+    if (!ins.ok || !ins.rows[0]) {
+      return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "answer_failed", answerId: null };
+    }
+    return { ok: true, error: null, answerId: num(ins.rows[0].id) };
+  },
+
+  pinBestAnswer: async (args: Args) => {
+    const session = await requireSession();
+    const questionId = num(args.questionId);
+    const answerId = num(args.answerId);
+    const qRes = await sbTable(session, "community_questions", `select=*&id=eq.${questionId}&limit=1`);
+    if (qRes.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, pointsAwarded: 0 };
+    const q = qRes.rows[0];
+    if (!q) return { ok: false, error: "question_not_found", pointsAwarded: 0 };
+    if (str(q.user_id) !== session.userId) return { ok: false, error: "not_your_question", pointsAwarded: 0 };
+    const aRes = await sbTable(session, "community_answers", `select=*&id=eq.${answerId}&question_id=eq.${questionId}&limit=1`);
+    const answer = aRes.rows[0];
+    if (!answer) return { ok: false, error: "answer_not_found", pointsAwarded: 0 };
+    if (str(answer.user_id) === session.userId) return { ok: false, error: "own_answer", pointsAwarded: 0 };
+    await sbPatchRows(session, "community_answers", `question_id=eq.${questionId}&is_best=eq.1`, { is_best: 0 });
+    await sbPatchRows(session, "community_answers", `id=eq.${answerId}`, { is_best: 1 });
+    let pointsAwarded = 0;
+    if (answer.best_awarded !== true) {
+      // Exactly-once 15 points for the answer's author: claim the
+      // flag first (only the claimer whose PATCH flips it pays out),
+      // then write the shared game-results row their totals read.
+      const claim = await sbPatchRows(session, "community_answers", `id=eq.${answerId}&best_awarded=eq.false`, { best_awarded: true });
+      if (claim.ok && claim.rows.length > 0) {
+        pointsAwarded = 15;
+        await sbInsertRows(session, "game_results", { user_id: str(answer.user_id), game: "community", points: 15 });
+        if (str(answer.user_id) === session.userId) {
+          awardPoolPoints(session, {
+            gameType: "community", points: 15, ref: `bestanswer:${answerId}`,
+            subject: str(q.subject), localDate: new Date().toISOString().slice(0, 10),
+          });
+        }
+      }
+    }
+    return { ok: true, error: null, pointsAwarded };
+  },
+
+  // ----- live duels / word races / study rooms (Realtime) -----
+  createDuel: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtCreateDuel } = await import("./realtimePeers");
+    return rtCreateDuel(await socialPlayer(session), str(args.bankId));
+  },
+  joinDuel: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtJoinDuel } = await import("./realtimePeers");
+    return rtJoinDuel(await socialPlayer(session), str(args.code));
+  },
+  getDuel: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtGetDuel } = await import("./realtimePeers");
+    return rtGetDuel(await socialPlayer(session), num(args.duelId));
+  },
+  leaveDuel: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtLeaveDuel } = await import("./realtimePeers");
+    return rtLeaveDuel(await socialPlayer(session), num(args.duelId));
+  },
+  submitDuelAnswer: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtSubmitDuelAnswer } = await import("./realtimePeers");
+    return rtSubmitDuelAnswer(await socialPlayer(session), num(args.duelId), num(args.qIndex), num(args.chosen), num(args.elapsedMs));
+  },
+  getDuelHistory: async () => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtDuelHistory } = await import("./realtimePeers");
+    return rtDuelHistory(await socialPlayer(session));
+  },
+  createWordRace: async () => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtCreateWordRace } = await import("./realtimePeers");
+    return rtCreateWordRace(await socialPlayer(session));
+  },
+  quickWordRace: async () => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtQuickWordRace } = await import("./realtimePeers");
+    return rtQuickWordRace(await socialPlayer(session));
+  },
+  joinWordRace: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtJoinWordRace } = await import("./realtimePeers");
+    return rtJoinWordRace(await socialPlayer(session), str(args.code));
+  },
+  listOpenWordRaces: async () => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtListOpenWordRaces } = await import("./realtimePeers");
+    return rtListOpenWordRaces(await socialPlayer(session));
+  },
+  joinOpenWordRace: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtJoinOpenWordRace } = await import("./realtimePeers");
+    return rtJoinOpenWordRace(await socialPlayer(session), num(args.raceId));
+  },
+  getWordRace: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtGetWordRace } = await import("./realtimePeers");
+    return rtGetWordRace(await socialPlayer(session), num(args.raceId));
+  },
+  submitWordRaceAnswer: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtSubmitWordRaceAnswer } = await import("./realtimePeers");
+    return rtSubmitWordRaceAnswer(await socialPlayer(session), num(args.raceId), num(args.roundIndex), num(args.chosen), num(args.elapsedMs));
+  },
+  leaveWordRace: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtLeaveWordRace } = await import("./realtimePeers");
+    return rtLeaveWordRace(await socialPlayer(session), num(args.raceId));
+  },
+  getWordRaceHistory: async () => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtWordRaceHistory } = await import("./realtimePeers");
+    return rtWordRaceHistory(await socialPlayer(session));
+  },
+  createStudyRoom: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtCreateStudyRoom } = await import("./realtimePeers");
+    const topic = typeof args.topic === "string" && args.topic ? args.topic : null;
+    return rtCreateStudyRoom(await socialPlayer(session), str(args.bankId), topic);
+  },
+  joinStudyRoom: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtJoinStudyRoom } = await import("./realtimePeers");
+    return rtJoinStudyRoom(await socialPlayer(session), str(args.code));
+  },
+  listStudyRooms: async () => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtListStudyRooms } = await import("./realtimePeers");
+    return rtListStudyRooms(await socialPlayer(session));
+  },
+  getStudyRoom: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtGetStudyRoom } = await import("./realtimePeers");
+    return rtGetStudyRoom(await socialPlayer(session), num(args.roomId));
+  },
+  startStudyRoom: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtStartStudyRoom } = await import("./realtimePeers");
+    return rtStartStudyRoom(await socialPlayer(session), num(args.roomId));
+  },
+  submitStudyRoomAnswer: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtSubmitStudyRoomAnswer } = await import("./realtimePeers");
+    return rtSubmitStudyRoomAnswer(await socialPlayer(session), num(args.roomId), num(args.qIndex), num(args.chosen));
+  },
+  leaveStudyRoom: async (args: Args) => {
+    const session = await requireSession();
+    registerPeerHooks(session);
+    const { rtLeaveStudyRoom } = await import("./realtimePeers");
+    return rtLeaveStudyRoom(await socialPlayer(session), num(args.roomId));
+  },
+});
+
+/** Settles an exam challenge by the hosted rules (both answered all
+ *  10, or the 7-day window passed) — no points ever change hands.
+ *  Elapsed-time tie-breaks come from the answer rows, like the
+ *  server recomputes them. */
+async function finishExamChallengeSb(session: SbSession, row: SbRow): Promise<SbRow> {
+  if (str(row.status) !== "active") return row;
+  const challengeId = num(row.id);
+  const bothDone = num(row.challenger_answered) >= 10 && num(row.opponent_answered) >= 10;
+  const expired = Date.now() - new Date(str(row.created_at)).getTime() > 7 * 24 * 60 * 60 * 1000;
+  if (!bothDone && !expired) return row;
+  const answersRes = await sbTable(session, "exam_challenge_answers",
+    `select=user_id,elapsed_ms&challenge_id=eq.${challengeId}&limit=100`);
+  const elapsedOf = (uuid: string) => answersRes.rows
+    .filter((a) => str(a.user_id) === uuid)
+    .reduce((s, a) => s + num(a.elapsed_ms), 0);
+  const cCorrect = num(row.challenger_correct);
+  const oCorrect = num(row.opponent_correct);
+  let winnerId: string | null = null;
+  if (cCorrect !== oCorrect) winnerId = cCorrect > oCorrect ? str(row.challenger_id) : str(row.opponent_id);
+  else {
+    const cElapsed = elapsedOf(str(row.challenger_id));
+    const oElapsed = elapsedOf(str(row.opponent_id));
+    if (cElapsed !== oElapsed) winnerId = cElapsed < oElapsed ? str(row.challenger_id) : str(row.opponent_id);
+  }
+  const claim = await sbPatchRows(session, "exam_challenges", `id=eq.${challengeId}&status=eq.active`, {
+    status: "finished",
+    winner_id: winnerId,
+    finished_at: new Date().toISOString(),
+  });
+  if (claim.ok && claim.rows[0]) return claim.rows[0];
+  const fresh = await sbTable(session, "exam_challenges", `select=*&id=eq.${challengeId}&limit=1`);
+  return fresh.rows[0] ?? row;
+}
+
+async function examChallengeBlock(
+  session: SbSession,
+  row: SbRow,
+  profiles: Map<string, SbProfileRow>,
+  totals: Map<string, AccountTotals>,
+): Promise<Record<string, unknown>> {
+  const challengeId = num(row.id);
+  const isChallenger = str(row.challenger_id) === session.userId;
+  const challenger = personEntryFrom(session, str(row.challenger_id), profiles, totals);
+  const opponent = personEntryFrom(session, str(row.opponent_id), profiles, totals);
+  const answersRes = await sbTable(session, "exam_challenge_answers",
+    `select=*&challenge_id=eq.${challengeId}&user_id=eq.${session.userId}&order=q_index.asc&limit=20`);
+  const sampled = await sampleBank({
+    bankId: str(row.bank_id), count: 10, seed: num(row.seed),
+    topic: row.topic === null ? undefined : str(row.topic),
+  }).catch(() => ({ questions: [] as BankQuestion[] }));
+  const status = str(row.status);
+  const finished = status === "finished";
+  const myAnswers = answersRes.rows.map((a) => {
+    const qIndex = num(a.q_index);
+    return {
+      qIndex,
+      chosen: num(a.chosen),
+      correct: num(a.correct) === 1,
+      correctAnswer: sampled.questions[qIndex]?.answer ?? -1,
+      explanation: sampled.questions[qIndex]?.why ?? null,
+    };
+  });
+  const winnerUuid = row.winner_id === null ? null : str(row.winner_id);
+  return {
+    id: challengeId,
+    bankId: str(row.bank_id),
+    stage: str(row.stage),
+    grade: str(row.grade),
+    subject: str(row.subject),
+    topic: row.topic === null ? null : str(row.topic),
+    status,
+    isChallenger,
+    challenger,
+    opponent,
+    myCorrect: isChallenger ? num(row.challenger_correct) : num(row.opponent_correct),
+    myAnswered: isChallenger ? num(row.challenger_answered) : num(row.opponent_answered),
+    theirCorrect: finished ? (isChallenger ? num(row.opponent_correct) : num(row.challenger_correct)) : null,
+    theirAnswered: isChallenger ? num(row.opponent_answered) : num(row.challenger_answered),
+    winner: !finished || !challenger || !opponent ? null
+      : winnerUuid === null ? "draw" : winnerUuid === session.userId ? "me" : "opponent",
+    questions: status === "active" ? sampled.questions.map((q) => ({ q: q.q, options: q.options })) : [],
+    myAnswers,
+    questionCount: 10,
+    createdAt: str(row.created_at) || new Date().toISOString(),
+    finishedAt: row.finished_at === null ? null : str(row.finished_at),
+  };
+}
 
 // ---------- AI study tools (the student's own Gemini key) ----------
 //
