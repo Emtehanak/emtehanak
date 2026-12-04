@@ -961,14 +961,29 @@ function AuthScreen({
   // pending, this screen shows ONLY the "set a new password" form, and
   // completing it sets the password on Supabase and signs in. (Hosted
   // edition: the query stays disabled and nothing changes.)
+  //
+  // The check must NEVER block the sign-in form: it runs in the
+  // background (no retries, an 8s ceiling — a slow or hung check is
+  // treated as "no recovery pending"), the normal sign-in form renders
+  // immediately, and only if the check actually answers
+  // pending=true does the set-new-password form replace it. (Before
+  // this, the form waited on `isPending` and the published Pages site
+  // could sit on «جارٍ استعادة جلستك…» forever without ever showing
+  // the sign-in form.)
   const staticEdition = isStaticEdition();
   const recoveryQ = useQuery({
     queryKey: ["passwordRecovery"],
-    queryFn: () => api.getPasswordRecovery({}),
+    queryFn: async () => {
+      try {
+        return await withTimeout(api.getPasswordRecovery({}), 8000, "recovery_check_timeout");
+      } catch {
+        return { pending: false, email: null, error: null };
+      }
+    },
     enabled: staticEdition,
+    retry: false,
   });
   const recoveryPending = staticEdition && recoveryQ.data?.pending === true;
-  const recoveryChecking = staticEdition && recoveryQ.isPending;
   const [recoveryPw, setRecoveryPw] = useState("");
   useEffect(() => {
     if (staticEdition && recoveryQ.data?.error) setError(t(lang, "recoveryLinkInvalid"));
@@ -1007,12 +1022,14 @@ function AuthScreen({
   };
 
   const loginM = useMutation({
-    // 90s, not 25s: the password grant (~8s) and the code send (~11s)
+    // 120s, not 25s: the password grant (~8s) and the code send (~11s)
     // against Supabase are slow, and each Auth request now carries a
-    // 60s budget plus one network retry in the static backend — the
-    // button must outlast them instead of failing a sign-in that
-    // would have succeeded.
-    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), 90000, "auth_timeout"),
+    // long budget plus one network retry in BOTH backends (60s in the
+    // static backend; 2×20s attempts in the server's privileged
+    // handlers, which login calls twice in sequence) — the button must
+    // outlast them instead of failing a sign-in that would have
+    // succeeded.
+    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), 120000, "auth_timeout"),
     onSuccess: finish,
     onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
   });
@@ -1022,7 +1039,7 @@ function AuthScreen({
       stage: role === "student" ? stage : null,
       grade: role === "student" ? grade : null,
       remember,
-    }), 90000, "auth_timeout"),
+    }), 120000, "auth_timeout"),
     onSuccess: (res) => {
       if (!res.ok && res.error === "identifier_taken") {
         // Not a dead end: the account exists, so offer to sign in with
@@ -1188,7 +1205,7 @@ function AuthScreen({
         {t(lang, "authWelcomeDesc")}
       </p>
 
-      {!pendingVerify && mode !== "reset" && !recoveryPending && !recoveryChecking && (
+      {!pendingVerify && mode !== "reset" && !recoveryPending && (
         <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-line bg-surface p-1.5" role="tablist" aria-label={t(lang, "account")}>
           {([
             { id: "login" as const, label: t(lang, "signIn") },
@@ -1204,11 +1221,7 @@ function AuthScreen({
         </div>
       )}
 
-      {recoveryChecking ? (
-        <div className="flex items-center justify-center gap-2 rounded-3xl border border-line bg-surface p-6 text-sm font-bold text-dim shadow-sm">
-          <Loader2 className="h-5 w-5 animate-spin" /> {t(lang, "restoringSession")}
-        </div>
-      ) : recoveryPending ? (
+      {recoveryPending ? (
         <div className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
           <h2 className="flex items-center gap-2 font-display text-base font-bold">
             <KeyRound className="h-5 w-5 text-accent" /> {t(lang, "recoveryTitle")}
