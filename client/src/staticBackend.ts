@@ -109,13 +109,42 @@ interface SbResult { status: number; body: unknown }
  *  network-level failure (a dropped connection: fetch rejects with
  *  no response at all). Our own timeout abort is NOT retried — the
  *  request already had its full budget — and an HTTP response, even
- *  an error one, is an answer and is returned, never retried. */
+ *  an error one, is an answer and is returned, never retried.
+ *
+ *  EXCEPTION — the password sign-in flow (`login` below) does NOT use
+ *  this generous policy: the owner watched it hang for minutes when
+ *  the request never even reached Supabase (2026-12-04). Sign-in runs
+ *  under the strict LOGIN_* ceilings instead: one password attempt,
+ *  a 10s ceiling on the code send, and a hard 30s deadline over the
+ *  whole operation. Callers opt in per request with
+ *  `strictBudget: true` (+ `maxAttempts: 1`). */
 const AUTH_TIMEOUT_MS = 60000;
 
-async function sbFetch(path: string, init: RequestInit, accessToken?: string, timeoutMs = 12000, externalSignal?: AbortSignal): Promise<SbResult> {
+/** Strict ceilings for the whole password sign-in operation in this
+ *  edition (password grant + code send + finishing the sign-in):
+ *  30 seconds TOTAL, never more. The password request gets a single
+ *  attempt with an 18s budget (measured healthy grants answer in
+ *  ~8s); the code send gets at most 10s, and if it has not answered
+ *  by then the sign-in completes directly on the proven password
+ *  instead of waiting for the email. Whatever is still outstanding
+ *  when the 30s deadline fires is aborted and the caller answers
+ *  with a clear `supabase_unreachable` error, so the sign-in button
+ *  always frees up. */
+const LOGIN_DEADLINE_MS = 30000;
+const LOGIN_PASSWORD_TIMEOUT_MS = 18000;
+const LOGIN_OTP_TIMEOUT_MS = 10000;
+
+interface SbFetchOpts {
+  /** Use `timeoutMs` exactly (no 60s Auth raise). */
+  strictBudget?: boolean;
+  /** Override the attempt count (default: 2 for Auth, 1 otherwise). */
+  maxAttempts?: number;
+}
+
+async function sbFetch(path: string, init: RequestInit, accessToken?: string, timeoutMs = 12000, externalSignal?: AbortSignal, opts?: SbFetchOpts): Promise<SbResult> {
   const isAuth = path.startsWith("/auth/");
-  const budget = isAuth ? Math.max(timeoutMs, AUTH_TIMEOUT_MS) : timeoutMs;
-  const maxAttempts = isAuth ? 2 : 1;
+  const budget = isAuth && !opts?.strictBudget ? Math.max(timeoutMs, AUTH_TIMEOUT_MS) : timeoutMs;
+  const maxAttempts = opts?.maxAttempts ?? (isAuth ? 2 : 1);
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (attempt > 1) await new Promise((r) => setTimeout(r, 1000));
@@ -125,20 +154,38 @@ async function sbFetch(path: string, init: RequestInit, accessToken?: string, ti
     const onExternalAbort = () => controller.abort();
     externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
     try {
-      const res = await fetch(`${SUPABASE_URL}${path}`, {
-        ...init,
-        signal: controller.signal,
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${accessToken ?? SUPABASE_ANON_KEY}`,
-          "Content-Type": "application/json",
-          ...(init.headers ?? {}),
-        },
+      // The fetch is RACED against the abort signal, not just wired
+      // to it: a connection that hangs at the network layer (the
+      // owner's case — the request never reached Supabase at all) can
+      // leave a fetch promise unsettled long after `abort()` fires
+      // in some browsers/proxies, and awaiting it directly would
+      // ignore the budget entirely. The race guarantees the budget.
+      const aborted = new Promise<never>((_resolve, reject) => {
+        if (controller.signal.aborted) {
+          reject(new DOMException("The operation was aborted", "AbortError"));
+          return;
+        }
+        controller.signal.addEventListener("abort", () => {
+          reject(new DOMException("The operation was aborted", "AbortError"));
+        }, { once: true });
       });
-      const text = await res.text();
-      let body: unknown = null;
-      try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-      return { status: res.status, body };
+      const work = (async (): Promise<SbResult> => {
+        const res = await fetch(`${SUPABASE_URL}${path}`, {
+          ...init,
+          signal: controller.signal,
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${accessToken ?? SUPABASE_ANON_KEY}`,
+            "Content-Type": "application/json",
+            ...(init.headers ?? {}),
+          },
+        });
+        const text = await res.text();
+        let body: unknown = null;
+        try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+        return { status: res.status, body };
+      })();
+      return await Promise.race([work, aborted]);
     } catch (e) {
       lastError = e;
       if (e instanceof DOMException && e.name === "AbortError") throw e;
@@ -369,12 +416,14 @@ function saveExtras(userId: string, extras: LocalExtras): void {
   writeJson(`${DATA_PREFIX}extras.${userId}`, extras);
 }
 
-async function fetchProfile(session: SbSession): Promise<SbProfile | null> {
+async function fetchProfile(session: SbSession, externalSignal?: AbortSignal): Promise<SbProfile | null> {
   try {
     const res = await sbFetch(
       `/rest/v1/profiles?select=id,email,full_name,role,stage,grade,created_at&id=eq.${session.userId}`,
       { method: "GET" },
       session.accessToken,
+      12000,
+      externalSignal,
     );
     if (res.status >= 200 && res.status < 300 && Array.isArray(res.body) && res.body[0]) {
       const row = res.body[0] as Record<string, unknown>;
@@ -392,7 +441,7 @@ async function fetchProfile(session: SbSession): Promise<SbProfile | null> {
   return readJson<SbProfile | null>(PROFILE_KEY, null);
 }
 
-async function upsertProfile(session: SbSession, profile: SbProfile): Promise<void> {
+async function upsertProfile(session: SbSession, profile: SbProfile, externalSignal?: AbortSignal): Promise<void> {
   writeJson(PROFILE_KEY, profile);
   try {
     await sbFetch("/rest/v1/profiles", {
@@ -406,7 +455,7 @@ async function upsertProfile(session: SbSession, profile: SbProfile): Promise<vo
         stage: profile.stage,
         grade: profile.grade,
       }),
-    }, session.accessToken);
+    }, session.accessToken, 12000, externalSignal);
   } catch { /* best effort — the cached profile keeps the app working */ }
 }
 
@@ -728,15 +777,25 @@ function getPendingPassword(): string | null {
 
 // ---------- Supabase Auth flows ----------
 
-async function sendOtp(email: string, createUser: boolean): Promise<{ ok: boolean; error: string | null; retryAfter: number | null }> {
+interface AuthCallOpts {
+  timeoutMs?: number;
+  /** Strict budget + single attempt (the sign-in flow's policy). */
+  strict?: boolean;
+  externalSignal?: AbortSignal;
+}
+
+async function sendOtp(email: string, createUser: boolean, callOpts?: AuthCallOpts): Promise<{ ok: boolean; error: string | null; retryAfter: number | null }> {
   try {
     // OTP sends go through the SMTP provider (Gmail) and can take much
     // longer than ordinary Supabase calls; like every Auth request it
     // carries a 60s budget (sbFetch raises all /auth/ calls to 60s).
+    // The sign-in flow passes `strict` instead: a 10s single-attempt
+    // ceiling, after which the caller completes the sign-in directly.
     const res = await sbFetch("/auth/v1/otp", {
       method: "POST",
       body: JSON.stringify({ email, create_user: createUser, shouldCreateUser: createUser }),
-    }, undefined, 60000);
+    }, undefined, callOpts?.timeoutMs ?? 60000, callOpts?.externalSignal,
+      callOpts?.strict ? { strictBudget: true, maxAttempts: 1 } : undefined);
     if (res.status >= 200 && res.status < 300) return { ok: true, error: null, retryAfter: null };
     const error = sbErrorText(res.body, res.status);
     const wait = /after (\d+) seconds/.exec(error);
@@ -783,12 +842,13 @@ async function verifyOtp(email: string, code: string, type: "email" | "recovery"
   }
 }
 
-async function passwordGrant(email: string, password: string): Promise<{ session: SbSession | null; error: string | null }> {
+async function passwordGrant(email: string, password: string, callOpts?: AuthCallOpts): Promise<{ session: SbSession | null; error: string | null }> {
   try {
     const res = await sbFetch("/auth/v1/token?grant_type=password", {
       method: "POST",
       body: JSON.stringify({ email, password }),
-    });
+    }, undefined, callOpts?.timeoutMs ?? 12000, callOpts?.externalSignal,
+      callOpts?.strict ? { strictBudget: true, maxAttempts: 1 } : undefined);
     const session = sessionFromAuthBody(res.body);
     if (res.status >= 200 && res.status < 300 && session) return { session, error: null };
     return { session: null, error: sbErrorText(res.body, res.status) };
@@ -798,9 +858,9 @@ async function passwordGrant(email: string, password: string): Promise<{ session
 }
 
 /** After a session opens: make sure the profiles row exists, then build the user. */
-async function finishSignIn(session: SbSession, pending?: PendingVerification) {
+async function finishSignIn(session: SbSession, pending?: PendingVerification, externalSignal?: AbortSignal) {
   saveSession(session);
-  let profile = await fetchProfile(session);
+  let profile = await fetchProfile(session, externalSignal);
   if (!profile) {
     profile = {
       name: pending?.name ?? "",
@@ -809,10 +869,10 @@ async function finishSignIn(session: SbSession, pending?: PendingVerification) {
       grade: pending?.grade ?? null,
       createdAt: new Date().toISOString(),
     };
-    await upsertProfile(session, profile);
+    await upsertProfile(session, profile, externalSignal);
   } else if (pending?.name && !profile.name) {
     profile = { ...profile, name: pending.name, role: (pending.role as SbProfile["role"]) ?? profile.role, stage: pending.stage ?? profile.stage, grade: pending.grade ?? profile.grade };
-    await upsertProfile(session, profile);
+    await upsertProfile(session, profile, externalSignal);
   }
   lsDel(PENDING_KEY);
   setPendingPassword(null);
@@ -1069,38 +1129,73 @@ const handlers: Record<string, Handler> = {
   login: async (args) => {
     const ident = normalizeIdentifier(str(args.identifier));
     if (!ident || ident.type !== "email") return authFail("invalid_credentials");
-    const grant = await passwordGrant(ident.identifier, str(args.password));
-    // A network failure is NOT wrong credentials: say the sign-in
-    // server could not be reached, so the student checks their
-    // connection instead of re-typing a correct password.
-    if (!grant.session) return authFail(grant.error === "supabase_unreachable" ? "supabase_unreachable" : "invalid_credentials");
-    // Password proven — but the session is NOT persisted yet: the
-    // mandatory code step follows first (the hosted edition's rule),
-    // and only a verified code (or the email-failure fallback below,
-    // which completes through finishSignIn) stores a session.
-    const pending: PendingVerification = { email: ident.identifier };
-    writeJson(PENDING_KEY, pending);
-    setPendingPassword(str(args.password));
-    const sent = await sendOtp(ident.identifier, false);
-    if (!sent.ok && sent.retryAfter === null) {
-      // The email could not be sent at all — do not strand the student:
-      // the password was correct, so complete the sign-in and say so
-      // through the normal success shape.
-      return finishSignIn(grant.session, pending);
+    // STRICT 30-SECOND CEILING over the whole sign-in (owner's fix,
+    // 2026-12-04): the previous policy — a 60s Auth budget × 2
+    // attempts for the password grant, then the same again for the
+    // code send — let a hung connection (one that never even reached
+    // Supabase) spin the sign-in button for minutes. Now: the
+    // password request is a SINGLE attempt with an 18s budget, the
+    // code send gets at most 10s, and a hard deadline aborts
+    // whatever is still outstanding at 30s. On any timeout the
+    // handler answers `supabase_unreachable` (a clear message in the
+    // UI) and the button is re-enabled — it can never hang.
+    const deadline = new AbortController();
+    const deadlineTimer = setTimeout(() => deadline.abort(), LOGIN_DEADLINE_MS);
+    try {
+      const grant = await passwordGrant(ident.identifier, str(args.password), {
+        timeoutMs: LOGIN_PASSWORD_TIMEOUT_MS,
+        strict: true,
+        externalSignal: deadline.signal,
+      });
+      // A network failure is NOT wrong credentials: say the sign-in
+      // server could not be reached, so the student checks their
+      // connection instead of re-typing a correct password. A grant
+      // cut by the strict budget or the 30s deadline lands here too.
+      if (!grant.session) {
+        return authFail(
+          grant.error === "supabase_unreachable" || deadline.signal.aborted
+            ? "supabase_unreachable"
+            : "invalid_credentials",
+        );
+      }
+      // Password proven — but the session is NOT persisted yet: the
+      // mandatory code step follows first (the hosted edition's rule),
+      // and only a verified code (or the email-failure fallback below,
+      // which completes through finishSignIn) stores a session.
+      const pending: PendingVerification = { email: ident.identifier };
+      writeJson(PENDING_KEY, pending);
+      setPendingPassword(str(args.password));
+      const sent = await sendOtp(ident.identifier, false, {
+        timeoutMs: LOGIN_OTP_TIMEOUT_MS,
+        strict: true,
+        externalSignal: deadline.signal,
+      });
+      if (!sent.ok && sent.retryAfter === null) {
+        // The email could not be sent — including the case where the
+        // send simply took longer than its 10s ceiling: do not strand
+        // the student. The password was correct, so complete the
+        // sign-in directly and say so through the normal success
+        // shape (still inside the 30s deadline: finishSignIn runs
+        // under the same signal, and its profile fetch falls back to
+        // the cached/local profile the moment the deadline fires).
+        return await finishSignIn(grant.session, pending, deadline.signal);
+      }
+      return {
+        ok: true,
+        error: null,
+        token: null,
+        user: null,
+        claimed: 0,
+        requiresVerification: true,
+        verificationChannel: "supabase" as const,
+        verificationCode: null,
+        verificationBackupCode: null,
+        verificationExpiresInMinutes: 60,
+        verificationRetryAfterSeconds: sent.retryAfter,
+      };
+    } finally {
+      clearTimeout(deadlineTimer);
     }
-    return {
-      ok: true,
-      error: null,
-      token: null,
-      user: null,
-      claimed: 0,
-      requiresVerification: true,
-      verificationChannel: "supabase" as const,
-      verificationCode: null,
-      verificationBackupCode: null,
-      verificationExpiresInMinutes: 60,
-      verificationRetryAfterSeconds: sent.retryAfter,
-    };
   },
 
   requestLoginCode: async (args) => {

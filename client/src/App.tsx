@@ -1022,14 +1022,21 @@ function AuthScreen({
   };
 
   const loginM = useMutation({
-    // 120s, not 25s: the password grant (~8s) and the code send (~11s)
-    // against Supabase are slow, and each Auth request now carries a
-    // long budget plus one network retry in BOTH backends (60s in the
-    // static backend; 2×20s attempts in the server's privileged
-    // handlers, which login calls twice in sequence) — the button must
-    // outlast them instead of failing a sign-in that would have
-    // succeeded.
-    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), 120000, "auth_timeout"),
+    // Hosted edition: 120s — the password grant (~8s) and the code
+    // send (~11s) against Supabase are slow, and the server's
+    // privileged handlers carry long budgets with retries, which
+    // login calls twice in sequence; the button must outlast them
+    // instead of failing a sign-in that would have succeeded.
+    // GitHub Pages edition: a STRICT 30s ceiling over the whole
+    // sign-in (owner's fix, 2026-12-04 — a hung connection once spun
+    // this button for minutes because the static backend allowed
+    // 60s × 2 attempts per Auth request). The static backend now
+    // enforces the same 30s cap internally (single password attempt,
+    // 10s code-send ceiling, direct completion if the code send is
+    // slower than that); this timeout is the UI's own guarantee that
+    // the button frees and shows the clear unreachable-server error
+    // within 30 seconds no matter what.
+    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), staticEdition ? 30000 : 120000, "auth_timeout"),
     onSuccess: finish,
     onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
   });
