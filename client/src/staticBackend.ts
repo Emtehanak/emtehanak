@@ -112,15 +112,18 @@ interface SbResult { status: number; body: unknown }
  *  an error one, is an answer and is returned, never retried. */
 const AUTH_TIMEOUT_MS = 60000;
 
-async function sbFetch(path: string, init: RequestInit, accessToken?: string, timeoutMs = 12000): Promise<SbResult> {
+async function sbFetch(path: string, init: RequestInit, accessToken?: string, timeoutMs = 12000, externalSignal?: AbortSignal): Promise<SbResult> {
   const isAuth = path.startsWith("/auth/");
   const budget = isAuth ? Math.max(timeoutMs, AUTH_TIMEOUT_MS) : timeoutMs;
   const maxAttempts = isAuth ? 2 : 1;
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (attempt > 1) await new Promise((r) => setTimeout(r, 1000));
+    if (externalSignal?.aborted) throw new DOMException("The operation was aborted", "AbortError");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), budget);
+    const onExternalAbort = () => controller.abort();
+    externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
     try {
       const res = await fetch(`${SUPABASE_URL}${path}`, {
         ...init,
@@ -141,6 +144,7 @@ async function sbFetch(path: string, init: RequestInit, accessToken?: string, ti
       if (e instanceof DOMException && e.name === "AbortError") throw e;
     } finally {
       clearTimeout(timer);
+      externalSignal?.removeEventListener("abort", onExternalAbort);
     }
   }
   throw lastError instanceof Error ? lastError : new Error("supabase_unreachable");
@@ -169,25 +173,46 @@ function sessionFromAuthBody(body: unknown): SbSession | null {
   };
 }
 
-/** A valid session, refreshing the access token when it is about to expire. */
+/** Hard ceiling for ONE token refresh during session restore. The
+ *  generic Auth budget is 60s × up to 2 attempts (~2 minutes): fine for
+ *  an explicit sign-in the student is watching, fatal at page load,
+ *  where a stale stored session (e.g. for an account that was deleted
+ *  and recreated, so its refresh token is dead) left the app stuck on
+ *  the "restoring your session…" splash with no sign-in form at all.
+ *  A refresh during restore therefore gets 20 seconds, total. */
+const REFRESH_DEADLINE_MS = 20000;
+
+/** Hard ceiling for the whole getMe session restore (refresh + profile
+ *  fetch). Longer than the refresh deadline so a slow-but-alive restore
+ *  can still finish; short enough that the sign-in gate never hangs. */
+const GETME_DEADLINE_MS = 30000;
+
+/** A valid session, refreshing the access token when it is about to expire.
+ *  Restore rule (owner's fix, 2026-12-04): if the refresh fails for ANY
+ *  reason — an HTTP error (dead refresh token), a network failure, or
+ *  the deadline above — the stored session is dropped immediately and
+ *  the caller reports signed-out, so the sign-in form always appears.
+ *  There is no path that keeps waiting on a stored session forever. */
 async function currentSession(): Promise<SbSession | null> {
   const s = loadSession();
   if (!s) return null;
   if (s.expiresAt - Date.now() > 60_000) return s;
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), REFRESH_DEADLINE_MS);
   try {
     const res = await sbFetch("/auth/v1/token?grant_type=refresh_token", {
       method: "POST",
       body: JSON.stringify({ refresh_token: s.refreshToken }),
-    });
+    }, undefined, 12000, deadline.signal);
     const fresh = sessionFromAuthBody(res.body);
     if (fresh) {
       saveSession(fresh);
       return fresh;
     }
-  } catch { /* fall through */ }
-  // Refresh failed (offline?): keep the stored session if it has not
-  // fully expired yet — local data keeps working either way.
-  return s.expiresAt > Date.now() ? s : null;
+  } catch { /* handled below: any refresh failure drops the session */ }
+  finally { clearTimeout(timer); }
+  saveSession(null);
+  return null;
 }
 
 async function requireSession(): Promise<SbSession> {
@@ -1138,11 +1163,29 @@ const handlers: Record<string, Handler> = {
     // password is set (completePasswordRecovery), report signed-out so
     // the gate shows the recovery form instead of opening the app.
     if (recoveryPending()) return { user: null, rank: null };
-    const session = await currentSession();
-    if (!session) return { user: null, rank: null };
-    const profile = await fetchProfile(session);
-    if (!profile) return { user: null, rank: null };
-    return { user: toPublicUser(session, profile), rank: rankInfoFor(session) };
+    // Hard ceiling on the WHOLE restore (refresh + profile fetch):
+    // whatever happens — a hung connection, a half-dead session — the
+    // gate must reach a decision within 30s. On timeout the stored
+    // session is dropped and signed-out is reported, so the sign-in
+    // form appears instead of an endless "restoring your session…".
+    const restore = (async () => {
+      const session = await currentSession();
+      if (!session) return { user: null, rank: null };
+      const profile = await fetchProfile(session);
+      if (!profile) return { user: null, rank: null };
+      return { user: toPublicUser(session, profile), rank: rankInfoFor(session) };
+    })();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), GETME_DEADLINE_MS);
+    });
+    const result = await Promise.race([restore, deadline]);
+    if (timer) clearTimeout(timer);
+    if (result === null) {
+      saveSession(null);
+      return { user: null, rank: null };
+    }
+    return result;
   },
 
   logout: async () => {

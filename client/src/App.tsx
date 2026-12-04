@@ -3390,6 +3390,20 @@ export function App() {
   }, [token, meQ.data]);
 
   useEffect(() => {
+    // Restore watchdog: the "restoring your session…" splash may never
+    // spin forever. If getMe has not answered within 35s (the static
+    // Pages backend caps its own restore at 30s; this is the last-resort
+    // net for any backend), drop the stored token so the sign-in form
+    // appears instead of an endless spinner.
+    if (!token || !meQ.isPending) return;
+    const id = setTimeout(() => {
+      clearStoredToken();
+      setToken(null);
+    }, 35000);
+    return () => clearTimeout(id);
+  }, [token, meQ.isPending]);
+
+  useEffect(() => {
     // The admin tab exists only for admin accounts: if the session ends or
     // the role changes while it is open, fall back to Home instead of
     // showing an empty screen.
