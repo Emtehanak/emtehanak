@@ -227,7 +227,10 @@ function authErrText(lang: Lang, code: string | null | undefined): string {
     case "wrong_current_password": return t(lang, "authErrWrongCurrent");
     case "weak_password": return t(lang, "authErrWeakPassword");
     case "invalid_code": return t(lang, "authErrInvalidCode");
+    case "recovery_not_pending": return t(lang, "recoveryLinkInvalid");
+    case "recovery_link_expired": return t(lang, "recoveryLinkInvalid");
     case "account_banned": return t(lang, "authErrBanned");
+    case "supabase_unreachable": return t(lang, "authErrUnreachable");
     case "student_not_found": return t(lang, "authErrStudentNotFound");
     case "not_guardian": return t(lang, "authErrNotGuardian");
     default: return t(lang, "authErrGeneric");
@@ -952,6 +955,24 @@ function AuthScreen({
   const [pendingShowBackup, setPendingShowBackup] = useState(false);
   const [pendingWait, setPendingWait] = useState(0);
   const [pendingAlreadySent, setPendingAlreadySent] = useState(false);
+  // GitHub Pages edition only: this page load may have arrived from a
+  // Supabase password-recovery email link. The static backend captures
+  // the link's recovery session and holds it; while a recovery is
+  // pending, this screen shows ONLY the "set a new password" form, and
+  // completing it sets the password on Supabase and signs in. (Hosted
+  // edition: the query stays disabled and nothing changes.)
+  const staticEdition = isStaticEdition();
+  const recoveryQ = useQuery({
+    queryKey: ["passwordRecovery"],
+    queryFn: () => api.getPasswordRecovery({}),
+    enabled: staticEdition,
+  });
+  const recoveryPending = staticEdition && recoveryQ.data?.pending === true;
+  const recoveryChecking = staticEdition && recoveryQ.isPending;
+  const [recoveryPw, setRecoveryPw] = useState("");
+  useEffect(() => {
+    if (staticEdition && recoveryQ.data?.error) setError(t(lang, "recoveryLinkInvalid"));
+  }, [staticEdition, recoveryQ.data?.error, lang]);
 
   useEffect(() => {
     if (otpWait <= 0) return;
@@ -986,9 +1007,14 @@ function AuthScreen({
   };
 
   const loginM = useMutation({
-    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), 25000, "auth_timeout"),
+    // 90s, not 25s: the password grant (~8s) and the code send (~11s)
+    // against Supabase are slow, and each Auth request now carries a
+    // 60s budget plus one network retry in the static backend — the
+    // button must outlast them instead of failing a sign-in that
+    // would have succeeded.
+    mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), 90000, "auth_timeout"),
     onSuccess: finish,
-    onError: () => setError(t(lang, "authErrGeneric")),
+    onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
   });
   const registerM = useMutation({
     mutationFn: async () => await withTimeout(api.register({
@@ -996,7 +1022,7 @@ function AuthScreen({
       stage: role === "student" ? stage : null,
       grade: role === "student" ? grade : null,
       remember,
-    }), 30000, "auth_timeout"),
+    }), 90000, "auth_timeout"),
     onSuccess: (res) => {
       if (!res.ok && res.error === "identifier_taken") {
         // Not a dead end: the account exists, so offer to sign in with
@@ -1008,16 +1034,28 @@ function AuthScreen({
       setTaken(false);
       finish(res);
     },
-    onError: () => setError(t(lang, "authErrGeneric")),
+    onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
   });
   const requestResetM = useMutation({
-    mutationFn: async () => await api.requestPasswordReset({ identifier }),
+    mutationFn: async () => await withTimeout(api.requestPasswordReset({ identifier }), 70000, "reset_send_timeout"),
     onSuccess: (res) => {
+      if (res.error === "email_send_failed") {
+        // The recovery email could not be sent at all (Supabase's
+        // email/SMTP step failed, timed out, or is unreachable): say
+        // so plainly instead of opening a code form for an email that
+        // never left, or spinning forever.
+        setResetSent(false);
+        setResetCode(null);
+        setResetNoAccount(false);
+        setError(t(lang, "resetSendFailed"));
+        return;
+      }
       if (isStaticEdition()) {
-        // Static edition: the code went to the student's email via
-        // Supabase/Brevo — open the entry form, never claim the
-        // account does not exist (this edition cannot check that
-        // without trying the code, by design).
+        // Static edition: the recovery email went out via Supabase —
+        // open the entry form, never claim the account does not exist
+        // (this edition cannot check that without trying the code, by
+        // design). The email's link also lands back here on the
+        // set-new-password form (recovery-link handling above).
         setResetCode(null);
         setResetNoAccount(false);
         setResetSent(true);
@@ -1026,7 +1064,12 @@ function AuthScreen({
       setResetCode(res.code);
       setResetNoAccount(res.code === null);
     },
-    onError: () => setError(t(lang, "authErrGeneric")),
+    onError: (e) => setError(e instanceof Error && e.message === "reset_send_timeout" ? t(lang, "resetSendFailed") : t(lang, "authErrGeneric")),
+  });
+  const completeRecoveryM = useMutation({
+    mutationFn: async () => await withTimeout(api.completePasswordRecovery({ newPassword: recoveryPw }), 90000, "auth_timeout"),
+    onSuccess: finish,
+    onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
   });
   const resetM = useMutation({
     mutationFn: async () => await api.resetPassword({ identifier, code: code.trim(), newPassword }),
@@ -1145,7 +1188,7 @@ function AuthScreen({
         {t(lang, "authWelcomeDesc")}
       </p>
 
-      {!pendingVerify && mode !== "reset" && (
+      {!pendingVerify && mode !== "reset" && !recoveryPending && !recoveryChecking && (
         <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-line bg-surface p-1.5" role="tablist" aria-label={t(lang, "account")}>
           {([
             { id: "login" as const, label: t(lang, "signIn") },
@@ -1161,7 +1204,39 @@ function AuthScreen({
         </div>
       )}
 
-      {pendingVerify ? (
+      {recoveryChecking ? (
+        <div className="flex items-center justify-center gap-2 rounded-3xl border border-line bg-surface p-6 text-sm font-bold text-dim shadow-sm">
+          <Loader2 className="h-5 w-5 animate-spin" /> {t(lang, "restoringSession")}
+        </div>
+      ) : recoveryPending ? (
+        <div className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+          <h2 className="flex items-center gap-2 font-display text-base font-bold">
+            <KeyRound className="h-5 w-5 text-accent" /> {t(lang, "recoveryTitle")}
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-dim">{t(lang, "recoveryDesc")}</p>
+          {recoveryQ.data?.email && (
+            <p className="mt-2 truncate text-sm font-bold text-ink" dir="ltr">{recoveryQ.data.email}</p>
+          )}
+          <label htmlFor="recovery-newpw" className="mb-1.5 mt-4 block text-sm font-bold">{t(lang, "newPassword")}</label>
+          <input {...FIELDS.completePasswordRecovery.newPassword} id="recovery-newpw" type="password" value={recoveryPw} onChange={(e) => setRecoveryPw(e.target.value)}
+            placeholder={t(lang, "passwordPh")} className={inputCls} autoComplete="new-password" />
+          {recoveryPw.length > 0 && (
+            <PasswordRules lang={lang} password={recoveryPw} />
+          )}
+          {error && (
+            <p className="mt-3 rounded-xl px-3.5 py-2.5 text-sm font-bold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }}>{error}</p>
+          )}
+          <button type="button" disabled={completeRecoveryM.isPending || passwordIsWeakClient(recoveryPw)}
+            onClick={() => { setError(null); completeRecoveryM.mutate(); }}
+            className="mt-3 flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 py-3.5 font-display text-base font-bold text-white shadow-sm disabled:opacity-50">
+            {completeRecoveryM.isPending ? (
+              <><Loader2 className="h-5 w-5 animate-spin" /> {t(lang, "verifying")}</>
+            ) : (
+              <><KeyRound className="h-5 w-5" /> {t(lang, "resetSubmit")}</>
+            )}
+          </button>
+        </div>
+      ) : pendingVerify ? (
         <div className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
           <h2 className="flex items-center gap-2 font-display text-base font-bold">
             <ShieldCheck className="h-5 w-5 text-accent" /> {t(lang, "verifyTitle")}
@@ -1261,8 +1336,15 @@ function AuthScreen({
               <button type="button" disabled={requestResetM.isPending || identifier.trim().length < 3}
                 onClick={() => { setError(null); setResetNoAccount(false); setResetSent(false); requestResetM.mutate(); }}
                 className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-accent font-display font-bold text-accent disabled:opacity-50">
-                <KeyRound className="h-5 w-5" /> {t(lang, "resetSendCode")}
+                {requestResetM.isPending ? (
+                  <><Loader2 className="h-5 w-5 animate-spin" /> {t(lang, "sendingCode")}</>
+                ) : (
+                  <><KeyRound className="h-5 w-5" /> {t(lang, "resetSendCode")}</>
+                )}
               </button>
+              {error && !resetCode && !resetSent && (
+                <p className="mt-3 rounded-xl px-3.5 py-2.5 text-sm font-bold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }}>{error}</p>
+              )}
               {resetNoAccount && (
                 <p className="mt-3 rounded-xl px-3.5 py-2.5 text-sm font-bold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }}>
                   {t(lang, "resetNoAccount")}
@@ -1277,8 +1359,8 @@ function AuthScreen({
               )}
               {resetSent && !resetCode && (
                 <div className="pop-in mt-3 rounded-2xl bg-goldsoft p-3.5">
-                  <p className="text-sm text-ink">{t(lang, "otpSentSupabase")}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-dim">{t(lang, "otpSentSupabaseNote")}</p>
+                  <p className="text-sm text-ink">{t(lang, "resetLinkSent")}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-dim">{t(lang, "resetLinkSentNote")}</p>
                 </div>
               )}
               {(resetCode || resetSent) && (

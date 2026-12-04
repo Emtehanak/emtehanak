@@ -59,6 +59,7 @@ import {
 const SESSION_KEY = "emtehanak.sb.session.v1";
 const PROFILE_KEY = "emtehanak.sb.profile.v1";
 const PENDING_KEY = "emtehanak.sb.pending.v1";
+const RECOVERY_KEY = "emtehanak.sb.recovery.v1";
 const SETTINGS_KEY = "emtehanak.sb.settings.v1";
 const DATA_PREFIX = "emtehanak.sb.data.v1.";
 
@@ -101,27 +102,48 @@ function saveSession(s: SbSession | null): void {
 
 interface SbResult { status: number; body: unknown }
 
+/** Auth calls are SLOW against this project in practice — measured
+ *  ~8s for a password grant and ~11s for an OTP send — so every
+ *  /auth/ request gets a 60s budget instead of the 12s default that
+ *  used to cut sign-in off mid-flight, plus ONE retry on a
+ *  network-level failure (a dropped connection: fetch rejects with
+ *  no response at all). Our own timeout abort is NOT retried — the
+ *  request already had its full budget — and an HTTP response, even
+ *  an error one, is an answer and is returned, never retried. */
+const AUTH_TIMEOUT_MS = 60000;
+
 async function sbFetch(path: string, init: RequestInit, accessToken?: string, timeoutMs = 12000): Promise<SbResult> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(`${SUPABASE_URL}${path}`, {
-      ...init,
-      signal: controller.signal,
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${accessToken ?? SUPABASE_ANON_KEY}`,
-        "Content-Type": "application/json",
-        ...(init.headers ?? {}),
-      },
-    });
-    const text = await res.text();
-    let body: unknown = null;
-    try { body = text ? JSON.parse(text) : null; } catch { body = text; }
-    return { status: res.status, body };
-  } finally {
-    clearTimeout(timer);
+  const isAuth = path.startsWith("/auth/");
+  const budget = isAuth ? Math.max(timeoutMs, AUTH_TIMEOUT_MS) : timeoutMs;
+  const maxAttempts = isAuth ? 2 : 1;
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (attempt > 1) await new Promise((r) => setTimeout(r, 1000));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), budget);
+    try {
+      const res = await fetch(`${SUPABASE_URL}${path}`, {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken ?? SUPABASE_ANON_KEY}`,
+          "Content-Type": "application/json",
+          ...(init.headers ?? {}),
+        },
+      });
+      const text = await res.text();
+      let body: unknown = null;
+      try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+      return { status: res.status, body };
+    } catch (e) {
+      lastError = e;
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw lastError instanceof Error ? lastError : new Error("supabase_unreachable");
 }
 
 function sbErrorText(body: unknown, status: number): string {
@@ -172,6 +194,107 @@ async function requireSession(): Promise<SbSession> {
   const s = await currentSession();
   if (!s) throw new Error("auth_required");
   return s;
+}
+
+// ---------- password-recovery links (Supabase → this site) ----------
+//
+// When a student asks Supabase for a password reset (or an admin sends
+// one), the recovery email's link lands back on this site carrying a
+// live recovery session in the URL hash:
+//
+//   #access_token=…&refresh_token=…&expires_in=3600&type=recovery
+//
+// (An expired/invalid link lands with `#error=…&error_code=otp_expired`
+// instead.) The capture below runs once per page load, before any
+// action is answered: it stores the recovery session like a normal
+// session, flags the recovery as PENDING (bound to that exact access
+// token), and strips the hash so the tokens do not linger in the
+// address bar or browser history. While the flag stands, `getMe`
+// reports signed-out, so the app gate shows the sign-in screen, whose
+// recovery branch (getPasswordRecovery) renders the "set a new
+// password" form; completePasswordRecovery then PUTs the new password
+// to Supabase Auth with the recovery token and finishes the sign-in.
+
+interface RecoveryFlag {
+  accessToken: string;
+  email: string;
+  at: number;
+}
+
+interface RecoveryLinkError {
+  linkError: string;
+  at: number;
+}
+
+type StoredRecovery = RecoveryFlag | RecoveryLinkError | null;
+
+function loadRecovery(): StoredRecovery {
+  return readJson<StoredRecovery>(RECOVERY_KEY, null);
+}
+
+function recoveryPending(): RecoveryFlag | null {
+  const flag = loadRecovery();
+  if (!flag || "linkError" in flag) return null;
+  const session = loadSession();
+  if (!session || session.accessToken !== flag.accessToken) return null;
+  return flag;
+}
+
+/** Decodes a JWT's payload claims (no signature check — Supabase issued
+ *  the token and every later call is authorized by Supabase itself). */
+function jwtClaims(token: string): Record<string, unknown> | null {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    return JSON.parse(atob(padded)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+let recoveryCaptured = false;
+
+function captureRecoveryLink(): void {
+  if (recoveryCaptured) return;
+  recoveryCaptured = true;
+  if (typeof window === "undefined") return;
+  const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
+  if (!hash) return;
+  const params = new URLSearchParams(hash);
+  const type = params.get("type");
+  const accessToken = params.get("access_token");
+  const errorCode = params.get("error_code") ?? params.get("error");
+  if (type === "recovery" && accessToken) {
+    const claims = jwtClaims(accessToken);
+    const expiresIn = Number(params.get("expires_in") ?? "");
+    const expClaim = claims && typeof claims.exp === "number" ? claims.exp * 1000 : null;
+    const session: SbSession = {
+      accessToken,
+      refreshToken: params.get("refresh_token") ?? "",
+      expiresAt: expClaim ?? Date.now() + (Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600) * 1000,
+      userId: claims && typeof claims.sub === "string" ? claims.sub : "",
+      email: claims && typeof claims.email === "string" ? claims.email : "",
+    };
+    saveSession(session);
+    const flag: RecoveryFlag = { accessToken, email: session.email, at: Date.now() };
+    writeJson(RECOVERY_KEY, flag);
+  } else if (errorCode && (type === "recovery" || type === null)) {
+    // The link itself was rejected (expired / already used): remember
+    // the failure code so the sign-in screen can say so once, instead
+    // of silently showing the plain sign-in form. (In this app the
+    // recovery email is the only emailed link — the sign-in template
+    // sends codes only — so a type-less error hash is a recovery one.)
+    const flag: RecoveryLinkError = { linkError: errorCode, at: Date.now() };
+    writeJson(RECOVERY_KEY, flag);
+  } else {
+    return;
+  }
+  // Strip the credentials/failure from the address bar and history.
+  try {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  } catch { /* ignore */ }
 }
 
 // ---------- profile (Supabase `profiles` row + local extras) ----------
@@ -583,8 +706,8 @@ function getPendingPassword(): string | null {
 async function sendOtp(email: string, createUser: boolean): Promise<{ ok: boolean; error: string | null; retryAfter: number | null }> {
   try {
     // OTP sends go through the SMTP provider (Gmail) and can take much
-    // longer than ordinary Supabase calls, so this one request gets a
-    // 60s budget instead of the default 12s abort.
+    // longer than ordinary Supabase calls; like every Auth request it
+    // carries a 60s budget (sbFetch raises all /auth/ calls to 60s).
     const res = await sbFetch("/auth/v1/otp", {
       method: "POST",
       body: JSON.stringify({ email, create_user: createUser, shouldCreateUser: createUser }),
@@ -595,6 +718,29 @@ async function sendOtp(email: string, createUser: boolean): Promise<{ ok: boolea
     return { ok: false, error, retryAfter: wait ? Number(wait[1]) : null };
   } catch {
     return { ok: false, error: "supabase_unreachable", retryAfter: null };
+  }
+}
+
+/**
+ * Asks Supabase to email a password-RECOVERY message (POST
+ * /auth/v1/recover): the project's "Reset password" email, whose link
+ * lands back on this site with a recovery session (handled by
+ * captureRecoveryLink above) and whose code — when the template shows
+ * one — verifies with type "recovery" in resetPassword. Same 60s
+ * budget as the other email sends: SMTP delivery is slow, but the
+ * wait is bounded and a failure comes back as an explicit error
+ * instead of an endless spinner.
+ */
+async function sendRecovery(email: string): Promise<{ ok: boolean; error: string | null }> {
+  try {
+    const res = await sbFetch("/auth/v1/recover", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }, undefined, 60000);
+    if (res.status >= 200 && res.status < 300) return { ok: true, error: null };
+    return { ok: false, error: sbErrorText(res.body, res.status) };
+  } catch {
+    return { ok: false, error: "supabase_unreachable" };
   }
 }
 
@@ -865,7 +1011,7 @@ const handlers: Record<string, Handler> = {
     } catch {
       signUpError = "supabase_unreachable";
     }
-    if (signUpError) return authFail("server_error");
+    if (signUpError) return authFail(signUpError === "supabase_unreachable" ? "supabase_unreachable" : "server_error");
     if (!fresh) return authFail("identifier_taken");
     // Two-step sign-in, exactly like the hosted edition: registration
     // alone opens no session — an emailed 8-digit code (Supabase →
@@ -899,7 +1045,10 @@ const handlers: Record<string, Handler> = {
     const ident = normalizeIdentifier(str(args.identifier));
     if (!ident || ident.type !== "email") return authFail("invalid_credentials");
     const grant = await passwordGrant(ident.identifier, str(args.password));
-    if (!grant.session) return authFail("invalid_credentials");
+    // A network failure is NOT wrong credentials: say the sign-in
+    // server could not be reached, so the student checks their
+    // connection instead of re-typing a correct password.
+    if (!grant.session) return authFail(grant.error === "supabase_unreachable" ? "supabase_unreachable" : "invalid_credentials");
     // Password proven — but the session is NOT persisted yet: the
     // mandatory code step follows first (the hosted edition's rule),
     // and only a verified code (or the email-failure fallback below,
@@ -967,6 +1116,7 @@ const handlers: Record<string, Handler> = {
     // resetPassword — so a 6-digit sign-in code is simply wrong.)
     if (code.length !== 8) return authFail("invalid_code");
     const verified = await verifyOtp(ident.identifier, code, "email");
+    if (!verified.session && verified.error === "supabase_unreachable") return authFail("supabase_unreachable");
     if (!verified.session) {
       // Registration path: the account was created moments ago and the
       // emailed code may be a *confirmation* code rather than a sign-in
@@ -984,6 +1134,10 @@ const handlers: Record<string, Handler> = {
   },
 
   getMe: async () => {
+    // A held recovery session is NOT a sign-in yet: until the new
+    // password is set (completePasswordRecovery), report signed-out so
+    // the gate shows the recovery form instead of opening the app.
+    if (recoveryPending()) return { user: null, rank: null };
     const session = await currentSession();
     if (!session) return { user: null, rank: null };
     const profile = await fetchProfile(session);
@@ -1068,7 +1222,7 @@ const handlers: Record<string, Handler> = {
     if (!session) return { ok: false, error: "unauthorized" };
     if (passwordIsWeak(str(args.newPassword))) return { ok: false, error: "weak_password" };
     const grant = await passwordGrant(session.email, str(args.currentPassword));
-    if (!grant.session) return { ok: false, error: "invalid_current_password" };
+    if (!grant.session) return { ok: false, error: grant.error === "supabase_unreachable" ? "supabase_unreachable" : "invalid_current_password" };
     try {
       const res = await sbFetch("/auth/v1/user", {
         method: "PUT",
@@ -1085,15 +1239,18 @@ const handlers: Record<string, Handler> = {
   },
 
   requestPasswordReset: async (args) => {
-    // Same response shape as the hosted edition ({ ok, code,
-    // expiresInMinutes }): there the code is shown on screen; here it
-    // is EMAILED by Supabase (recovery code via Brevo), so `code` stays
-    // null and the sign-in screen's static-edition branch shows the
-    // code-entry form with an "check your email" note instead.
+    // Same response shape as the hosted edition ({ ok, error, code,
+    // expiresInMinutes }): there the code is shown on screen; here the
+    // recovery email is sent by Supabase (POST /auth/v1/recover — its
+    // link opens this site's set-new-password form, and a code shown
+    // by the template verifies in resetPassword), so `code` stays
+    // null. A failed or timed-out send is reported honestly as
+    // error 'email_send_failed' — never as a silent success.
     const ident = normalizeIdentifier(str(args.identifier));
-    if (!ident || ident.type !== "email") return { ok: true, code: null, expiresInMinutes: 60 };
-    await sendOtp(ident.identifier, false);
-    return { ok: true, code: null, expiresInMinutes: 60 };
+    if (!ident || ident.type !== "email") return { ok: true, error: null, code: null, expiresInMinutes: 60 };
+    const sent = await sendRecovery(ident.identifier);
+    if (!sent.ok) return { ok: false, error: "email_send_failed", code: null, expiresInMinutes: 60 };
+    return { ok: true, error: null, code: null, expiresInMinutes: 60 };
   },
 
   resetPassword: async (args) => {
@@ -1101,7 +1258,7 @@ const handlers: Record<string, Handler> = {
     if (!ident || ident.type !== "email") return { ok: false, error: "invalid_code" };
     if (passwordIsWeak(str(args.newPassword))) return { ok: false, error: "weak_password" };
     const verified = await verifyOtp(ident.identifier, str(args.code).trim(), "recovery");
-    if (!verified.session) return { ok: false, error: "invalid_code" };
+    if (!verified.session) return { ok: false, error: verified.error === "supabase_unreachable" ? "supabase_unreachable" : "invalid_code" };
     try {
       const res = await sbFetch("/auth/v1/user", {
         method: "PUT",
@@ -1111,6 +1268,56 @@ const handlers: Record<string, Handler> = {
       return { ok: false, error: sbErrorText(res.body, res.status) };
     } catch {
       return { ok: false, error: "supabase_unreachable" };
+    }
+  },
+
+  getPasswordRecovery: async () => {
+    const stored = loadRecovery();
+    if (!stored) return { pending: false, email: null, error: null };
+    if ("linkError" in stored) {
+      // One-shot: report the rejected link once, then forget it.
+      lsDel(RECOVERY_KEY);
+      return { pending: false, email: null, error: stored.linkError };
+    }
+    const pending = recoveryPending();
+    if (!pending) {
+      // The flag outlived its session (expired / signed out): the link
+      // can no longer set a password — say so once instead of leaving
+      // a form that can only fail.
+      lsDel(RECOVERY_KEY);
+      return { pending: false, email: null, error: "otp_expired" };
+    }
+    return { pending: true, email: pending.email, error: null };
+  },
+
+  completePasswordRecovery: async (args) => {
+    const pending = recoveryPending();
+    if (!pending) return authFail("recovery_not_pending");
+    if (passwordIsWeak(str(args.newPassword))) return authFail("weak_password");
+    const session = loadSession();
+    if (!session) return authFail("recovery_not_pending");
+    try {
+      // The recovery session authorizes exactly this: setting the
+      // account's password on Supabase Auth (PUT /auth/v1/user).
+      const res = await sbFetch("/auth/v1/user", {
+        method: "PUT",
+        body: JSON.stringify({ password: str(args.newPassword) }),
+      }, session.accessToken, 30000);
+      if (res.status >= 200 && res.status < 300) {
+        lsDel(RECOVERY_KEY);
+        // Password set — the same session is now a normal sign-in.
+        return finishSignIn(session);
+      }
+      if (res.status === 401 || res.status === 403) {
+        // The recovery session is dead (link expired / already used):
+        // drop it and say the link must be requested again.
+        lsDel(RECOVERY_KEY);
+        saveSession(null);
+        return authFail("recovery_link_expired");
+      }
+      return authFail("server_error");
+    } catch {
+      return authFail("supabase_unreachable");
     }
   },
 
@@ -2207,6 +2414,10 @@ const NOT_AVAILABLE =
   "This feature is not available in the GitHub Pages edition — it needs the platform server.";
 
 export async function dispatchStaticAction(name: string, args: Args): Promise<unknown> {
+  // Before anything else: if this page load arrived from a Supabase
+  // recovery email link, capture (and hold) its session first, so
+  // getMe / getPasswordRecovery already see it.
+  captureRecoveryLink();
   const handler = handlers[name];
   if (!handler) throw new Error(NOT_AVAILABLE);
   return handler(args ?? {});
