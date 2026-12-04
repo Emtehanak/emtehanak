@@ -101,9 +101,9 @@ function saveSession(s: SbSession | null): void {
 
 interface SbResult { status: number; body: unknown }
 
-async function sbFetch(path: string, init: RequestInit, accessToken?: string): Promise<SbResult> {
+async function sbFetch(path: string, init: RequestInit, accessToken?: string, timeoutMs = 12000): Promise<SbResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${SUPABASE_URL}${path}`, {
       ...init,
@@ -582,10 +582,13 @@ function getPendingPassword(): string | null {
 
 async function sendOtp(email: string, createUser: boolean): Promise<{ ok: boolean; error: string | null; retryAfter: number | null }> {
   try {
+    // OTP sends go through the SMTP provider (Gmail) and can take much
+    // longer than ordinary Supabase calls, so this one request gets a
+    // 60s budget instead of the default 12s abort.
     const res = await sbFetch("/auth/v1/otp", {
       method: "POST",
       body: JSON.stringify({ email, create_user: createUser, shouldCreateUser: createUser }),
-    });
+    }, undefined, 60000);
     if (res.status >= 200 && res.status < 300) return { ok: true, error: null, retryAfter: null };
     const error = sbErrorText(res.body, res.status);
     const wait = /after (\d+) seconds/.exec(error);
@@ -853,7 +856,7 @@ const handlers: Record<string, Handler> = {
       const res = await sbFetch("/auth/v1/signup", {
         method: "POST",
         body: JSON.stringify({ email: ident.identifier, password: str(args.password) }),
-      });
+      }, undefined, 60000);
       if (res.body && typeof res.body === "object") {
         const identities = (res.body as Record<string, unknown>).identities;
         fresh = Array.isArray(identities) && identities.length > 0;

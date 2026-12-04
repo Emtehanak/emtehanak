@@ -1037,7 +1037,7 @@ function AuthScreen({
     onError: () => setError(t(lang, "authErrGeneric")),
   });
   const requestOtpM = useMutation({
-    mutationFn: async () => await withTimeout(api.requestLoginCode({ identifier }), 20000, "otp_send_timeout"),
+    mutationFn: async () => await withTimeout(api.requestLoginCode({ identifier }), 70000, "otp_send_timeout"),
     onSuccess: (res) => {
       if (res.error === "email_send_failed") {
         // The email could not be sent at all (Supabase's email/SMTP
@@ -1088,7 +1088,7 @@ function AuthScreen({
     onError: () => setError(t(lang, "authErrGeneric")),
   });
   const resendPendingM = useMutation({
-    mutationFn: async () => await withTimeout(api.requestLoginCode({ identifier }), 20000, "otp_send_timeout"),
+    mutationFn: async () => await withTimeout(api.requestLoginCode({ identifier }), 70000, "otp_send_timeout"),
     onSuccess: (res) => {
       if (res.error === "account_banned") { setError(t(lang, "authErrBanned")); return; }
       if (res.error === "email_send_failed") { setError(t(lang, "otpSendFailed")); return; }
