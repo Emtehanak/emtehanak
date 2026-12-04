@@ -408,6 +408,12 @@ interface SbProfile {
 
 interface LocalExtras {
   avatarPreset: string | null;
+  /** The student's own uploaded profile photo as a data URL (the
+   *  client sends a ≤512px JPEG after avatarImage.ts preparation).
+   *  The Pages edition has no blob store, so the photo lives here,
+   *  with the account's other on-device extras; it is this device's
+   *  copy of the hosted edition's avatar blob. */
+  avatarPhoto: string | null;
   profileStyle: string | null;
   companionHat: string | null;
   companionOutfit: string | null;
@@ -431,6 +437,7 @@ interface LocalExtras {
 
 const blankExtras = (): LocalExtras => ({
   avatarPreset: null,
+  avatarPhoto: null,
   profileStyle: null,
   companionHat: null,
   companionOutfit: null,
@@ -861,7 +868,7 @@ function toPublicUser(session: SbSession, profile: SbProfile): PublicUser {
     bannedAt: ban?.at ?? null,
     banReason: ban?.reason ?? null,
     avatarPreset: extras.avatarPreset,
-    avatarUrl: null,
+    avatarUrl: extras.avatarPreset === "custom" ? extras.avatarPhoto : null,
     profileStyle: extras.profileStyle,
     companionHat: extras.companionHat,
     companionOutfit: extras.companionOutfit,
@@ -1566,16 +1573,53 @@ const handlers: Record<string, Handler> = {
     const profile = await fetchProfile(session);
     if (!profile) return { ok: false, error: "unauthorized", user: null };
     const preset = (args.preset as string | null) ?? null;
-    if (preset === "custom") return { ok: false, error: "no_custom_photo", user: null };
     const extras = loadExtras(session.userId);
+    // "custom" selects the student's own uploaded photo — valid only
+    // once a photo actually exists on this device.
+    if (preset === "custom" && !extras.avatarPhoto) return { ok: false, error: "no_custom_photo", user: null };
     extras.avatarPreset = preset;
     saveExtras(session.userId, extras);
     return { ok: true, error: null, user: toPublicUser(session, profile) };
   },
 
-  uploadAvatarPhoto: async () => {
-    // Photo upload needs blob storage; the Pages edition has none.
-    throw new Error("static_unavailable");
+  uploadAvatarPhoto: async (args) => {
+    // The Pages edition has no blob store, so the photo is kept as a
+    // data URL in the account's on-device extras (the client sends a
+    // ≤512px JPEG prepared by avatarImage.ts, ~40–120 KB). The bytes
+    // are validated exactly like the hosted edition: the declared
+    // type's signature must match and the size cap holds — anything
+    // else is refused with 'invalid_image' and nothing is stored.
+    // (This handler used to throw "static_unavailable", which made
+    // EVERY gallery upload on the site fail with «الصورة دي
+    // متنفعش» no matter the photo.)
+    const session = await requireSession();
+    const profile = await fetchProfile(session);
+    if (!profile) return { ok: false, error: "unauthorized", user: null };
+    const mimeType = str(args.mimeType);
+    const dataBase64 = str(args.dataBase64);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+      return { ok: false, error: "invalid_image", user: null };
+    }
+    if (dataBase64.length < 100 || dataBase64.length > 1_000_000) {
+      return { ok: false, error: "invalid_image", user: null };
+    }
+    let sigOk = false;
+    try {
+      const bin = atob(dataBase64.slice(0, 64));
+      const b = (i: number) => bin.charCodeAt(i);
+      if (mimeType === "image/png") sigOk = b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4e && b(3) === 0x47;
+      else if (mimeType === "image/webp") {
+        sigOk = b(0) === 0x52 && b(1) === 0x49 && b(2) === 0x46 && b(3) === 0x46 && b(8) === 0x57 && b(9) === 0x45 && b(10) === 0x42 && b(11) === 0x50;
+      } else sigOk = b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff;
+    } catch {
+      sigOk = false;
+    }
+    if (!sigOk) return { ok: false, error: "invalid_image", user: null };
+    const extras = loadExtras(session.userId);
+    extras.avatarPhoto = `data:${mimeType};base64,${dataBase64}`;
+    extras.avatarPreset = "custom";
+    saveExtras(session.userId, extras);
+    return { ok: true, error: null, user: toPublicUser(session, profile) };
   },
 
   changePassword: async (args) => {
@@ -2512,7 +2556,7 @@ Object.assign(handlers, {
         rank,
         name: r.name,
         avatarPreset: extras?.avatarPreset ?? null,
-        avatarUrl: null,
+        avatarUrl: extras?.avatarPreset === "custom" ? (extras?.avatarPhoto ?? null) : null,
         profileStyle: extras?.profileStyle ?? null,
         rankTier: isMe ? rankInfoFromTotals(r.userId, r.gamePoints, r.correct).tier : rankTierOf(rankPts),
         points,
@@ -2626,7 +2670,7 @@ Object.assign(handlers, {
         rank: i + 1,
         name: e.name,
         avatarPreset: extras?.avatarPreset ?? null,
-        avatarUrl: null,
+        avatarUrl: extras?.avatarPreset === "custom" ? (extras?.avatarPhoto ?? null) : null,
         profileStyle: extras?.profileStyle ?? null,
         rankTier: isMe
           ? rankInfoFromTotals(e.userId, totals.get(e.userId)?.gamePoints ?? 0, totals.get(e.userId)?.correctAnswers ?? 0).tier
@@ -2974,7 +3018,7 @@ function publicUserFromRow(row: SbProfileRow): PublicUser {
     bannedAt: ban?.at ?? null,
     banReason: ban?.reason ?? null,
     avatarPreset: extras.avatarPreset,
-    avatarUrl: null,
+    avatarUrl: extras.avatarPreset === "custom" ? extras.avatarPhoto : null,
     profileStyle: extras.profileStyle,
     companionHat: extras.companionHat,
     companionOutfit: extras.companionOutfit,
@@ -4813,7 +4857,7 @@ function personEntryFrom(
     userId: numericIdOf(uuid),
     name: p.full_name,
     avatarPreset: extras.avatarPreset,
-    avatarUrl: null,
+    avatarUrl: extras.avatarPreset === "custom" ? extras.avatarPhoto : null,
     profileStyle: extras.profileStyle,
     rankTier: rank.tier,
     level: effectiveLevelOf(rank.levelOverride, gamePoints),
@@ -6219,14 +6263,16 @@ function splitSpeechChunksLocal(text: string): string[] {
 }
 
 /** A playable URL for one speech chunk in the Pages edition: the
- *  natural neural voice first, Google's read-aloud URL as the
- *  always-available fallback (a plain audio URL needs no key). */
+ *  natural neural voice chain (neuralTts.ts — the project's
+ *  Supabase `tts` function first, the direct neural service second).
+ *  When no neural tier answers this returns null and the caller
+ *  reports ok:false, so the student gets the honest retry state —
+ *  Google Translate's read-aloud URL used to sit here as the
+ *  fallback, and it IS the robotic Google voice the owner rejected,
+ *  so it has been removed from every speech path. */
 async function spokenChunkUrl(text: string, lang: "ar" | "en"): Promise<string | null> {
-  const { edgeSynthesize } = await import("./edgeTts");
-  const url = await edgeSynthesize(text, lang);
-  if (url) return url;
-  const tl = lang === "ar" ? "ar-EG" : "en-US";
-  return `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(text.slice(0, 190))}`;
+  const { neuralSynthesize } = await import("./neuralTts");
+  return await neuralSynthesize(text, lang);
 }
 
 Object.assign(handlers, {

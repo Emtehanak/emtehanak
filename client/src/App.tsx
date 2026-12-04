@@ -28,6 +28,7 @@ import { SpeedScreen } from "./Speed";
 import { CityScreen } from "./City";
 import type { BoardGameKind } from "../../server/src/boardgames";
 import { AVATAR_PRESETS, UserAvatar } from "./UserAvatar";
+import { fileToAvatarJpegBase64 } from "./avatarImage";
 import { CertificatesSection } from "./Certificates";
 import { CurriculaSection } from "./Curricula";
 import { PlacementScreen } from "./Placement";
@@ -3525,50 +3526,26 @@ export function App() {
     onError: () => setAvatarMsg(t(lang, "avatarErrImage")),
   });
 
-  // Gallery pick → downscale to at most 512px on the long edge and JPEG-
-  // encode in the browser, so the upload stays small whatever the original
-  // photo size; the server validates the bytes before storing them.
+  // Gallery pick → prepared by avatarImage.ts (bitmap decode with
+  // EXIF orientation, HEIC conversion when the photo needs it, and a
+  // size-capped 512px JPEG re-encode), so large photos and
+  // HEIC/WebP/PNG picks upload reliably in both editions; the
+  // server/static backend validates the bytes before storing them.
+  const [avatarPreparing, setAvatarPreparing] = useState(false);
   const onAvatarFile = (file: File | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setAvatarMsg(t(lang, "avatarErrImage"));
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const scale = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      const cx = canvas.getContext("2d");
-      if (!cx) {
+    if (!file || avatarPreparing) return;
+    setAvatarMsg(null);
+    setAvatarPreparing(true);
+    void fileToAvatarJpegBase64(file)
+      .then((base64) => {
+        uploadAvatarM.mutate(base64);
+      })
+      .catch(() => {
         setAvatarMsg(t(lang, "avatarErrImage"));
-        return;
-      }
-      cx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          setAvatarMsg(t(lang, "avatarErrImage"));
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = typeof reader.result === "string" ? reader.result : "";
-          const base64 = dataUrl.split(",")[1] ?? "";
-          if (base64) uploadAvatarM.mutate(base64);
-          else setAvatarMsg(t(lang, "avatarErrImage"));
-        };
-        reader.onerror = () => setAvatarMsg(t(lang, "avatarErrImage"));
-        reader.readAsDataURL(blob);
-      }, "image/jpeg", 0.85);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      setAvatarMsg(t(lang, "avatarErrImage"));
-    };
-    img.src = url;
+      })
+      .finally(() => {
+        setAvatarPreparing(false);
+      });
   };
 
   // While the edit-profile modal is open: lock page scroll and close on Escape.
@@ -6448,12 +6425,12 @@ export function App() {
                       <div className="flex items-center gap-3">
                         <UserAvatar source={user} size={64} />
                         <div className="min-w-0 flex-1">
-                          <button type="button" disabled={uploadAvatarM.isPending || setAvatarM.isPending}
+                          <button type="button" disabled={uploadAvatarM.isPending || setAvatarM.isPending || avatarPreparing}
                             onClick={() => avatarFileRef.current?.click()}
                             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 font-display text-sm font-bold text-white transition active:scale-[0.98] disabled:opacity-50">
                             <ImagePlus className="h-4.5 w-4.5" /> {t(lang, "avatarFromGallery")}
                           </button>
-                          {uploadAvatarM.isPending && (
+                          {(uploadAvatarM.isPending || avatarPreparing) && (
                             <p className="mt-1.5 flex items-center gap-1.5 text-xs font-bold text-dim">
                               <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t(lang, "avatarUploading")}
                             </p>

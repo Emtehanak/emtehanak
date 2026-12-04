@@ -25,15 +25,28 @@
 // The v2 token below is a faithful port of the current reference
 // construction (the edge-tts project's DRM module), verified
 // byte-for-byte against the reference implementation's outputs for
-// fixed timestamps. Synthesis tries the classic endpoint first and
-// the newer api.msedgeservices.com endpoint second (Microsoft is
-// migrating between them), with one retry, before the circuit
-// breaker lets callers fall back to the device voice.
+// fixed timestamps.
+//
+// THE HARDER TRUTH (diagnosed live 2026-12-05): the v2 token is
+// CORRECT — the full protocol was verified end-to-end from a server
+// (handshake 101, real ar-EG-SalmaNeural MP3 returned). But the
+// service ALSO gates on the User-Agent: only an Edge UA (Edg/143…,
+// EdgA/143…) passes; a Chrome/Android UA is answered 403 Forbidden
+// regardless of the token, and a web page cannot set its
+// WebSocket's User-Agent. So this direct path now only answers for
+// students who open the site in Microsoft Edge. For everyone else
+// the PRIMARY path is the project's Supabase Edge Function
+// (neuralTts.ts tier 1 → supabase/functions/tts), which performs
+// this same synthesis server-side where the Edge UA can be sent.
+// Synthesis here tries the classic endpoint first and the newer
+// api.msedgeservices.com endpoint second, two rounds, before the
+// circuit breaker lets callers fall back.
 //
 // Reliability contract: synthesis is best-effort. A circuit breaker
-// remembers a failure for a minute, so when the service is blocked or
-// unreachable (some networks/carriers), callers fall back instantly
-// to the device voice (voice.ts) instead of retrying per sentence.
+// remembers a failure for 45 seconds, so when the service is blocked
+// or unreachable (some networks/carriers), callers fall back
+// instantly instead of retrying per sentence — and a failed text is
+// never cached, so a later ask really retries.
 // ============================================================================
 
 const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
@@ -50,7 +63,7 @@ const VOICES: Record<"ar" | "en", string> = {
 const XML_LANG: Record<"ar" | "en", string> = { ar: "ar-EG", en: "en-US" };
 
 const SYNTH_TIMEOUT_MS = 9_000;
-const BREAKER_MS = 60_000;
+const BREAKER_MS = 45_000;
 let breakerUntil = 0;
 
 function breakerOpen(): boolean {
@@ -354,12 +367,13 @@ function synthesizeOnEndpoint(endpoint: string, text: string, lang: "ar" | "en")
   });
 }
 
-/** One synthesis across the endpoint chain: the classic host, the
- *  migrated host, then one retry of the classic host (the service
- *  drops the occasional request; a single retry is the reference
- *  clients' own policy). */
+/** One synthesis across the endpoint chain: two full rounds over
+ *  both hosts (the classic host and the migrated host), because the
+ *  service drops the occasional request and a fresh Sec-MS-GEC is
+ *  minted per attempt — a transient rejection must not cost the
+ *  student the natural voice for the whole sentence. */
 async function synthesizeOnce(text: string, lang: "ar" | "en"): Promise<Blob | null> {
-  for (const endpoint of [WSS_ENDPOINTS[0], WSS_ENDPOINTS[1], WSS_ENDPOINTS[0]]) {
+  for (const endpoint of [WSS_ENDPOINTS[0], WSS_ENDPOINTS[1], WSS_ENDPOINTS[0], WSS_ENDPOINTS[1]]) {
     const blob = await synthesizeOnEndpoint(endpoint, text, lang);
     if (blob && blob.size > 0) return blob;
   }
@@ -398,11 +412,15 @@ export function edgeSynthesize(text: string, lang: "ar" | "en"): Promise<string 
   const p = synthesizeOnce(clean, lang).then((blob) => {
     if (!blob || blob.size === 0) {
       tripBreaker();
+      // Failures are not cached: once the breaker cools down, the
+      // same sentence must be able to succeed on a fresh attempt.
+      cache.delete(key);
       return null;
     }
     return URL.createObjectURL(blob);
   }).catch(() => {
     tripBreaker();
+    cache.delete(key);
     return null;
   });
   cache.set(key, p);
