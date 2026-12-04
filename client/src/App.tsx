@@ -1031,11 +1031,12 @@ function AuthScreen({
     // sign-in (owner's fix, 2026-12-04 — a hung connection once spun
     // this button for minutes because the static backend allowed
     // 60s × 2 attempts per Auth request). The static backend now
-    // enforces the same 30s cap internally (single password attempt,
-    // 10s code-send ceiling, direct completion if the code send is
-    // slower than that); this timeout is the UI's own guarantee that
-    // the button frees and shows the clear unreachable-server error
-    // within 30 seconds no matter what.
+    // enforces the same 30s cap internally and completes the sign-in
+    // in ONE step on the proven password (no emailed-code wait in
+    // this edition — that second network step was the wall between
+    // the owner's correct password and the menus); this timeout is
+    // the UI's own guarantee that the button frees and shows the
+    // clear unreachable-server error within 30 seconds no matter what.
     mutationFn: async () => await withTimeout(api.login({ identifier, password, remember }), staticEdition ? 30000 : 120000, "auth_timeout"),
     onSuccess: finish,
     onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
@@ -1145,14 +1146,19 @@ function AuthScreen({
     onError: (e) => setError(e instanceof Error && e.message === "otp_send_timeout" ? t(lang, "otpSendFailed") : t(lang, "authErrGeneric")),
   });
   const verifyOtpM = useMutation({
-    mutationFn: async () => await api.verifyLoginCode({ identifier, code: otpInput.trim(), remember }),
+    // Bounded like every other auth button: the code check used to
+    // run with NO ceiling at all, so a stalled connection could spin
+    // it indefinitely — the same hang as the sign-in button, one step
+    // later. 60s covers the static backend's strictly-bounded verify
+    // chain (20s per step) with room to spare.
+    mutationFn: async () => await withTimeout(api.verifyLoginCode({ identifier, code: otpInput.trim(), remember }), 60000, "auth_timeout"),
     onSuccess: finish,
-    onError: () => setError(t(lang, "authErrGeneric")),
+    onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
   });
   const verifyPendingM = useMutation({
-    mutationFn: async () => await api.verifyLoginCode({ identifier, code: pendingInput.trim(), remember }),
+    mutationFn: async () => await withTimeout(api.verifyLoginCode({ identifier, code: pendingInput.trim(), remember }), 60000, "auth_timeout"),
     onSuccess: finish,
-    onError: () => setError(t(lang, "authErrGeneric")),
+    onError: (e) => setError(e instanceof Error && e.message === "auth_timeout" ? t(lang, "authErrUnreachable") : t(lang, "authErrGeneric")),
   });
   const resendPendingM = useMutation({
     mutationFn: async () => await withTimeout(api.requestLoginCode({ identifier }), 70000, "otp_send_timeout"),

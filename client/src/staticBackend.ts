@@ -114,25 +114,24 @@ interface SbResult { status: number; body: unknown }
  *  EXCEPTION — the password sign-in flow (`login` below) does NOT use
  *  this generous policy: the owner watched it hang for minutes when
  *  the request never even reached Supabase (2026-12-04). Sign-in runs
- *  under the strict LOGIN_* ceilings instead: one password attempt,
- *  a 10s ceiling on the code send, and a hard 30s deadline over the
- *  whole operation. Callers opt in per request with
- *  `strictBudget: true` (+ `maxAttempts: 1`). */
+ *  under the strict LOGIN_* ceilings instead: one password attempt
+ *  and a hard 30s deadline over the whole operation. Callers opt in
+ *  per request with `strictBudget: true` (+ `maxAttempts: 1`). */
 const AUTH_TIMEOUT_MS = 60000;
 
 /** Strict ceilings for the whole password sign-in operation in this
- *  edition (password grant + code send + finishing the sign-in):
- *  30 seconds TOTAL, never more. The password request gets a single
- *  attempt with an 18s budget (measured healthy grants answer in
- *  ~8s); the code send gets at most 10s, and if it has not answered
- *  by then the sign-in completes directly on the proven password
- *  instead of waiting for the email. Whatever is still outstanding
- *  when the 30s deadline fires is aborted and the caller answers
- *  with a clear `supabase_unreachable` error, so the sign-in button
- *  always frees up. */
+ *  edition (password grant + finishing the sign-in): 30 seconds
+ *  TOTAL, never more. The password request gets a single attempt
+ *  with an 18s budget (measured healthy grants answer in ~8s, and
+ *  ~1s when the project is warm); the profile fetch that finishes
+ *  the sign-in runs under the same 30s deadline and falls back to
+ *  the cached/local profile the moment the deadline fires. Whatever
+ *  is still outstanding when the deadline fires is aborted and the
+ *  caller answers with a clear `supabase_unreachable` error, so the
+ *  sign-in button always frees up. There is NO email-code step in
+ *  this path any more — see `login` below for why. */
 const LOGIN_DEADLINE_MS = 30000;
 const LOGIN_PASSWORD_TIMEOUT_MS = 18000;
-const LOGIN_OTP_TIMEOUT_MS = 10000;
 
 interface SbFetchOpts {
   /** Use `timeoutMs` exactly (no 60s Auth raise). */
@@ -789,8 +788,9 @@ async function sendOtp(email: string, createUser: boolean, callOpts?: AuthCallOp
     // OTP sends go through the SMTP provider (Gmail) and can take much
     // longer than ordinary Supabase calls; like every Auth request it
     // carries a 60s budget (sbFetch raises all /auth/ calls to 60s).
-    // The sign-in flow passes `strict` instead: a 10s single-attempt
-    // ceiling, after which the caller completes the sign-in directly.
+    // Callers that sit behind a watched button pass `strict` instead:
+    // a single attempt under their own ceiling (20s at registration,
+    // 45s for a code-tab/resend request).
     const res = await sbFetch("/auth/v1/otp", {
       method: "POST",
       body: JSON.stringify({ email, create_user: createUser, shouldCreateUser: createUser }),
@@ -828,12 +828,13 @@ async function sendRecovery(email: string): Promise<{ ok: boolean; error: string
   }
 }
 
-async function verifyOtp(email: string, code: string, type: "email" | "recovery" | "signup"): Promise<{ session: SbSession | null; error: string | null }> {
+async function verifyOtp(email: string, code: string, type: "email" | "recovery" | "signup", callOpts?: AuthCallOpts): Promise<{ session: SbSession | null; error: string | null }> {
   try {
     const res = await sbFetch("/auth/v1/verify", {
       method: "POST",
       body: JSON.stringify({ email, token: code, type }),
-    });
+    }, undefined, callOpts?.timeoutMs ?? 12000, callOpts?.externalSignal,
+      callOpts?.strict ? { strictBudget: true, maxAttempts: 1 } : undefined);
     const session = sessionFromAuthBody(res.body);
     if (res.status >= 200 && res.status < 300 && session) return { session, error: null };
     return { session: null, error: sbErrorText(res.body, res.status) };
@@ -1110,7 +1111,12 @@ const handlers: Record<string, Handler> = {
     };
     writeJson(PENDING_KEY, pending);
     setPendingPassword(str(args.password));
-    const sent = await sendOtp(ident.identifier, false);
+    // Bounded send (single attempt, 20s): registration still verifies
+    // by emailed code — a brand-new account must prove it owns the
+    // email — but the wait for the send is capped well inside the
+    // screen's ceiling, and a slow send still lands on the code step,
+    // where the resend button (with its own bounded call) can retry.
+    const sent = await sendOtp(ident.identifier, false, { timeoutMs: 20000, strict: true });
     return {
       ok: true,
       error: null,
@@ -1129,16 +1135,28 @@ const handlers: Record<string, Handler> = {
   login: async (args) => {
     const ident = normalizeIdentifier(str(args.identifier));
     if (!ident || ident.type !== "email") return authFail("invalid_credentials");
-    // STRICT 30-SECOND CEILING over the whole sign-in (owner's fix,
-    // 2026-12-04): the previous policy — a 60s Auth budget × 2
-    // attempts for the password grant, then the same again for the
-    // code send — let a hung connection (one that never even reached
-    // Supabase) spin the sign-in button for minutes. Now: the
-    // password request is a SINGLE attempt with an 18s budget, the
-    // code send gets at most 10s, and a hard deadline aborts
-    // whatever is still outstanding at 30s. On any timeout the
-    // handler answers `supabase_unreachable` (a clear message in the
-    // UI) and the button is re-enabled — it can never hang.
+    // ONE-STEP sign-in on a correct password (owner's fix, second
+    // round, 2026-12-04): the owner typed his correct password and
+    // never reached the menus — the mandatory emailed-code step that
+    // used to follow the password grant was the wall. That step
+    // chained a second, slow network operation (the OTP email send,
+    // ~11s on a healthy day through the project's SMTP, and the
+    // first thing to stall or fail whenever the email service has a
+    // problem) between the proven password and the app, and in THIS
+    // edition it never added real security anyway: Supabase hands
+    // the full session to the password grant itself, so the code
+    // step was friction, not a boundary. The hosted edition keeps
+    // its server-held two-step rule unchanged; here, a correct
+    // password now opens the session immediately, and signing in
+    // WITH a code remains available as its own tab
+    // (requestLoginCode / verifyLoginCode) for anyone who wants it.
+    //
+    // STRICT 30-SECOND CEILING over the whole sign-in: the password
+    // request is a SINGLE attempt with an 18s budget and a hard
+    // deadline aborts whatever is still outstanding at 30s. On any
+    // timeout the handler answers `supabase_unreachable` (a clear
+    // message in the UI) and the button is re-enabled — it can
+    // never hang.
     const deadline = new AbortController();
     const deadlineTimer = setTimeout(() => deadline.abort(), LOGIN_DEADLINE_MS);
     try {
@@ -1158,41 +1176,12 @@ const handlers: Record<string, Handler> = {
             : "invalid_credentials",
         );
       }
-      // Password proven — but the session is NOT persisted yet: the
-      // mandatory code step follows first (the hosted edition's rule),
-      // and only a verified code (or the email-failure fallback below,
-      // which completes through finishSignIn) stores a session.
-      const pending: PendingVerification = { email: ident.identifier };
-      writeJson(PENDING_KEY, pending);
-      setPendingPassword(str(args.password));
-      const sent = await sendOtp(ident.identifier, false, {
-        timeoutMs: LOGIN_OTP_TIMEOUT_MS,
-        strict: true,
-        externalSignal: deadline.signal,
-      });
-      if (!sent.ok && sent.retryAfter === null) {
-        // The email could not be sent — including the case where the
-        // send simply took longer than its 10s ceiling: do not strand
-        // the student. The password was correct, so complete the
-        // sign-in directly and say so through the normal success
-        // shape (still inside the 30s deadline: finishSignIn runs
-        // under the same signal, and its profile fetch falls back to
-        // the cached/local profile the moment the deadline fires).
-        return await finishSignIn(grant.session, pending, deadline.signal);
-      }
-      return {
-        ok: true,
-        error: null,
-        token: null,
-        user: null,
-        claimed: 0,
-        requiresVerification: true,
-        verificationChannel: "supabase" as const,
-        verificationCode: null,
-        verificationBackupCode: null,
-        verificationExpiresInMinutes: 60,
-        verificationRetryAfterSeconds: sent.retryAfter,
-      };
+      // Password proven — finish the sign-in right away: persist the
+      // session and load (or create) the profile, still under the
+      // 30s deadline. finishSignIn's profile fetch falls back to the
+      // cached/local profile the moment the deadline fires, so even
+      // a half-dead connection lands the student inside the app.
+      return await finishSignIn(grant.session, { email: ident.identifier }, deadline.signal);
     } finally {
       clearTimeout(deadlineTimer);
     }
@@ -1202,7 +1191,11 @@ const handlers: Record<string, Handler> = {
     const none = { ok: true, error: null, code: null, backupCode: null, channel: "none" as const, expiresInMinutes: 10, retryAfterSeconds: null };
     const ident = normalizeIdentifier(str(args.identifier));
     if (!ident || ident.type !== "email") return none;
-    const sent = await sendOtp(ident.identifier, false);
+    // Bounded to a single 45s attempt so the answer always lands
+    // inside the sign-in screen's own 70s ceiling for this call —
+    // the generic 60s × 2 policy could outlive the button and read
+    // as another hang even when the email did go out.
+    const sent = await sendOtp(ident.identifier, false, { timeoutMs: 45000, strict: true });
     if (sent.ok || sent.retryAfter !== null) {
       const pending = readJson<PendingVerification | null>(PENDING_KEY, null);
       writeJson(PENDING_KEY, { ...(pending ?? { email: ident.identifier }), email: ident.identifier });
@@ -1235,17 +1228,22 @@ const handlers: Record<string, Handler> = {
     // this edition can only be a recovery/reset code — handled by
     // resetPassword — so a 6-digit sign-in code is simply wrong.)
     if (code.length !== 8) return authFail("invalid_code");
-    const verified = await verifyOtp(ident.identifier, code, "email");
+    // Every step below is strictly bounded (single attempt, 20s):
+    // this handler used to inherit the generic 60s × 2-attempts Auth
+    // policy for up to THREE sequential calls, so a stalled
+    // connection could spin the code button for minutes — the same
+    // hang the owner hit after the password, one step later.
+    const verified = await verifyOtp(ident.identifier, code, "email", { timeoutMs: 20000, strict: true });
     if (!verified.session && verified.error === "supabase_unreachable") return authFail("supabase_unreachable");
     if (!verified.session) {
       // Registration path: the account was created moments ago and the
       // emailed code may be a *confirmation* code rather than a sign-in
       // code. Confirm it, then sign in with the pending password.
-      const conf = await verifyOtp(ident.identifier, code, "signup");
+      const conf = await verifyOtp(ident.identifier, code, "signup", { timeoutMs: 20000, strict: true });
       if (conf.session) return finishSignIn(conf.session, pending ?? undefined);
       const pw = getPendingPassword();
       if (pw) {
-        const grant = await passwordGrant(ident.identifier, pw);
+        const grant = await passwordGrant(ident.identifier, pw, { timeoutMs: 20000, strict: true });
         if (grant.session) return finishSignIn(grant.session, pending ?? undefined);
       }
       return authFail("invalid_code");
