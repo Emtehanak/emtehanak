@@ -33,7 +33,7 @@
 import { api } from "./api";
 import { isStaticEdition } from "./edition";
 import { GRADE_SUBJECTS, subjectName, type Lang } from "./i18n";
-import { CURRICULUM_FACTS } from "./curriculumFacts";
+import { CURRICULUM_FACTS, getEffectiveFacts } from "./curriculumFacts";
 
 // ---------- settings (device-local only) ----------
 
@@ -170,7 +170,10 @@ function matchedFacts(question: string, subjectLabel: string, userGradeId?: stri
   // else the signed-in student's own secondary grade.
   const storyGrade = gradeNamedIn(hay)
     ?? (userGradeId === "sec1" || userGradeId === "sec2" || userGradeId === "sec3" ? userGradeId : null);
-  return CURRICULUM_FACTS.filter((f) => {
+  // The admin-editable fact list (Pages edition: the admin panel's
+  // stored list on this device; bundled snapshot otherwise) — the
+  // same "edits change answers immediately" rule as the server table.
+  return getEffectiveFacts().filter((f) => {
     const kws = f.keywords.split(",").map((k) => normalize(k)).filter((k) => k.length >= 3);
     if (kws.some((k) => hay.includes(k))) return true;
     // Distinctive single tokens from the fact's own keywords (a title or

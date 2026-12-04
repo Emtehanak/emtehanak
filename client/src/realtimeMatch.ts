@@ -23,6 +23,12 @@
 //   • resign/leave is broadcast as "resign"; a waiting host leaving
 //     broadcasts "cancel".
 //
+// Platform matchmaking (quick match + the open-challenges lobby)
+// works over the same transport: waiting PUBLIC matches are
+// advertised by their hosts in one shared lobby presence channel
+// (see the lobby section below), so any signed-in student can find
+// and join them exactly like the hosted edition's lobby.
+//
 // Honest limits of this transport (also stated in PUBLISHING.md):
 // both players must be online at the same time (nothing is stored
 // server-side, so a match cannot be resumed after both sides close
@@ -67,6 +73,12 @@ export interface RtMatch {
   createdAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+  /** "code" = a private friend match shared by its code (the original
+   *  Pages-edition transport); "public" = a platform matchmaking
+   *  match: while it waits, its host advertises it in the shared
+   *  lobby channel (see the lobby section below), so quick match and
+   *  the open-challenges list work exactly like the hosted edition. */
+  visibility: "code" | "public";
 }
 
 const STORE_PREFIX = "emtehanak.rt.matches.v1.";
@@ -139,6 +151,11 @@ interface ChannelState {
   presenceHandlers: PresenceHandler[];
   presencePayload: Record<string, unknown>;
   presenceKey: string;
+  /** Local copy of the channel's presence (key → metas), kept in
+   *  sync by presence_state + presence_diff — the same bookkeeping
+   *  supabase-js does internally. Handlers always receive the FULL
+   *  merged player list, whichever event updated it. */
+  presenceMap: Map<string, Record<string, unknown>[]>;
 }
 
 const channels = new Map<string, ChannelState>();
@@ -194,13 +211,49 @@ function trackPresence(ch: ChannelState): void {
   });
 }
 
-function handlePresenceState(ch: ChannelState, payload: Record<string, unknown>): void {
+function emitPresence(ch: ChannelState): void {
   const players: { key: string; payload: Record<string, unknown> }[] = [];
-  for (const [key, value] of Object.entries(payload)) {
-    const metas = (value as { metas?: Record<string, unknown>[] })?.metas ?? [];
+  for (const [key, metas] of ch.presenceMap) {
     for (const meta of metas) players.push({ key, payload: meta });
   }
   for (const h of ch.presenceHandlers) h(players);
+}
+
+function handlePresenceState(ch: ChannelState, payload: Record<string, unknown>): void {
+  ch.presenceMap = new Map();
+  for (const [key, value] of Object.entries(payload)) {
+    const metas = (value as { metas?: Record<string, unknown>[] })?.metas ?? [];
+    ch.presenceMap.set(key, [...metas]);
+  }
+  emitPresence(ch);
+}
+
+/** Applies a Phoenix presence_diff (joins/leaves, metas identified by
+ *  presence_ref) to the local presence map and re-emits the merged
+ *  list. Without this, anyone who joins a channel AFTER we did never
+ *  reaches the handlers — the original code only re-tracked and hoped
+ *  for a fresh state push, which Realtime does not guarantee. */
+function handlePresenceDiff(ch: ChannelState, payload: Record<string, unknown>): void {
+  const joins = (payload.joins ?? {}) as Record<string, { metas?: Record<string, unknown>[] }>;
+  const leaves = (payload.leaves ?? {}) as Record<string, { metas?: Record<string, unknown>[] }>;
+  for (const [key, value] of Object.entries(leaves)) {
+    const current = ch.presenceMap.get(key) ?? [];
+    const leftRefs = new Set((value.metas ?? []).map((m) => String(m.presence_ref ?? "")));
+    const kept = current.filter((m) => !leftRefs.has(String(m.presence_ref ?? "")));
+    if (kept.length > 0) ch.presenceMap.set(key, kept);
+    else ch.presenceMap.delete(key);
+  }
+  for (const [key, value] of Object.entries(joins)) {
+    const current = ch.presenceMap.get(key) ?? [];
+    for (const meta of value.metas ?? []) {
+      const ref = String(meta.presence_ref ?? "");
+      const idx = current.findIndex((m) => String(m.presence_ref ?? "") === ref);
+      if (idx >= 0) current[idx] = meta;
+      else current.push(meta);
+    }
+    ch.presenceMap.set(key, current);
+  }
+  emitPresence(ch);
 }
 
 function handleMessage(raw: string): void {
@@ -231,9 +284,7 @@ function handleMessage(raw: string): void {
     return;
   }
   if (msg.event === "presence_diff" && msg.payload) {
-    // Ask the server for the full state by re-tracking; simpler and
-    // always consistent: presence_state follows a track push.
-    trackPresence(ch);
+    handlePresenceDiff(ch, msg.payload);
     return;
   }
   if (msg.event === "broadcast" && msg.payload) {
@@ -298,6 +349,41 @@ function ensureSocket(): void {
   };
 }
 
+function getOrCreateChannel(topic: string, presenceKey: string, presencePayload: Record<string, unknown>): ChannelState {
+  let ch = channels.get(topic);
+  if (!ch) {
+    ch = {
+      topic,
+      joined: false,
+      joinWaiters: [],
+      broadcastHandlers: [],
+      presenceHandlers: [],
+      presencePayload,
+      presenceKey,
+      presenceMap: new Map(),
+    };
+    channels.set(topic, ch);
+  }
+  return ch;
+}
+
+function waitForJoin(ch: ChannelState): Promise<boolean> {
+  ensureSocket();
+  if (ch.joined) return Promise.resolve(true);
+  if (socketState === "open") joinChannel(ch);
+  return new Promise<boolean>((resolve) => {
+    const waiter = (ok: boolean) => resolve(ok);
+    ch.joinWaiters.push(waiter);
+    window.setTimeout(() => {
+      const idx = ch.joinWaiters.indexOf(waiter);
+      if (idx >= 0) {
+        ch.joinWaiters.splice(idx, 1);
+        resolve(ch.joined);
+      }
+    }, 12_000);
+  });
+}
+
 /** Opens (or reuses) the channel for one match code and waits for the join. */
 function openChannel(
   code: string,
@@ -307,35 +393,10 @@ function openChannel(
   onPresence: PresenceHandler,
 ): Promise<boolean> {
   const topic = `realtime:emtehanak-match-${code}`;
-  let ch = channels.get(topic);
-  if (!ch) {
-    ch = {
-      topic,
-      joined: false,
-      joinWaiters: [],
-      broadcastHandlers: [],
-      presenceHandlers: [],
-      presencePayload: { role, user: me },
-      presenceKey: me.userId,
-    };
-    channels.set(topic, ch);
-  }
+  const ch = getOrCreateChannel(topic, me.userId, { role, user: me });
   if (!ch.broadcastHandlers.includes(onBroadcast)) ch.broadcastHandlers.push(onBroadcast);
   if (!ch.presenceHandlers.includes(onPresence)) ch.presenceHandlers.push(onPresence);
-  ensureSocket();
-  if (ch.joined) return Promise.resolve(true);
-  if (socketState === "open") joinChannel(ch);
-  return new Promise<boolean>((resolve) => {
-    const waiter = (ok: boolean) => resolve(ok);
-    ch!.joinWaiters.push(waiter);
-    window.setTimeout(() => {
-      const idx = ch!.joinWaiters.indexOf(waiter);
-      if (idx >= 0) {
-        ch!.joinWaiters.splice(idx, 1);
-        resolve(ch!.joined);
-      }
-    }, 12_000);
-  });
+  return waitForJoin(ch);
 }
 
 function broadcast(code: string, event: string, payload: Record<string, unknown>): void {
@@ -383,6 +444,7 @@ function snapshotOf(m: RtMatch): Record<string, unknown> {
     createdAt: m.createdAt,
     startedAt: m.startedAt,
     finishedAt: m.finishedAt,
+    visibility: m.visibility,
   };
 }
 
@@ -401,6 +463,7 @@ function matchFromSnapshot(snap: Record<string, unknown>): RtMatch | null {
     createdAt: typeof snap.createdAt === "number" ? snap.createdAt : Date.now(),
     startedAt: typeof snap.startedAt === "number" ? snap.startedAt : null,
     finishedAt: typeof snap.finishedAt === "number" ? snap.finishedAt : null,
+    visibility: snap.visibility === "public" ? "public" : "code",
   };
 }
 
@@ -492,6 +555,7 @@ function wireMatchHandlers(me: RtPlayer, code: string): { onBroadcast: Broadcast
         startedAt: Date.now(),
       };
       upsertMatch(me.userId, next);
+      if (next.visibility === "public") setLobbyAdvertise(me, null);
       broadcast(code, "sync", { match: snapshotOf(next) });
     } else if (local.status === "waiting" && local.host.userId !== me.userId) {
       // Guest side: the host is here — ask for the state snapshot.
@@ -503,11 +567,106 @@ function wireMatchHandlers(me: RtPlayer, code: string): { onBroadcast: Broadcast
   return handlers;
 }
 
+// ---------- the platform lobby (quick match + open challenges) ----------
+//
+// The hosted edition keeps waiting public matches in a database table
+// the lobby reads. The Pages edition has no table, so the waiting
+// hosts advertise themselves in ONE shared Realtime presence channel
+// (`emtehanak-lobby`): every player who opens the arcade joins it,
+// hosts of waiting public matches track a presence payload carrying
+// their match (code / game / host / createdAt), and anyone can read
+// the current presence state as the open-challenges list. Quick match
+// reads the same state: join the oldest advertised match for the
+// game, or open (and advertise) a new one. Presence is live-only —
+// a host who closes the page stops advertising at once, which is
+// exactly the hosted lobby's "still waiting" semantics.
+
+const LOBBY_TOPIC = "realtime:emtehanak-lobby";
+
+export interface RtLobbyEntry {
+  code: string;
+  game: BoardGameKind;
+  host: RtPlayer;
+  createdAt: number;
+}
+
+let lobbyPlayers: { key: string; payload: Record<string, unknown> }[] = [];
+const lobbyWaiters: ((entries: RtLobbyEntry[]) => void)[] = [];
+
+function lobbyEntries(): RtLobbyEntry[] {
+  const out: RtLobbyEntry[] = [];
+  for (const p of lobbyPlayers) {
+    const m = (p.payload as { match?: Record<string, unknown> }).match;
+    if (!m) continue;
+    const code = typeof m.code === "string" ? m.code : "";
+    const host = m.host as RtPlayer | undefined;
+    if (!code || !host || !host.userId) continue;
+    out.push({
+      code,
+      game: m.game as BoardGameKind,
+      host,
+      createdAt: typeof m.createdAt === "number" ? m.createdAt : Date.now(),
+    });
+  }
+  return out.filter((e) => Date.now() - e.createdAt <= WAITING_TIMEOUT_MS);
+}
+
+function handleLobbyPresence(players: { key: string; payload: Record<string, unknown> }[]): void {
+  lobbyPlayers = players;
+  if (lobbyWaiters.length > 0) {
+    const entries = lobbyEntries();
+    const waiters = lobbyWaiters.splice(0);
+    for (const w of waiters) w(entries);
+  }
+}
+
+function lobbyChannel(me: RtPlayer): ChannelState {
+  const ch = getOrCreateChannel(LOBBY_TOPIC, me.userId, { role: "browser", user: me });
+  if (!ch.presenceHandlers.includes(handleLobbyPresence)) ch.presenceHandlers.push(handleLobbyPresence);
+  return ch;
+}
+
+/** Joins the lobby (as a browser, or advertising `match` when given)
+ *  and waits briefly for the first presence state to arrive. */
+async function ensureLobby(me: RtPlayer, waitMs = 1500): Promise<RtLobbyEntry[]> {
+  const ch = lobbyChannel(me);
+  const joined = await waitForJoin(ch);
+  if (!joined) return lobbyEntries();
+  if (lobbyPlayers.length > 0) return lobbyEntries();
+  return new Promise<RtLobbyEntry[]>((resolve) => {
+    const waiter = (entries: RtLobbyEntry[]) => resolve(entries);
+    lobbyWaiters.push(waiter);
+    window.setTimeout(() => {
+      const idx = lobbyWaiters.indexOf(waiter);
+      if (idx >= 0) lobbyWaiters.splice(idx, 1);
+      resolve(lobbyEntries());
+    }, waitMs);
+  });
+}
+
+/** Starts (or stops, with null) advertising my waiting public match
+ *  in the lobby. Fire-and-forget: presence re-tracks with the new
+ *  payload, and the next presence_state reflects it. */
+function setLobbyAdvertise(me: RtPlayer, match: RtMatch | null): void {
+  const ch = lobbyChannel(me);
+  ch.presencePayload = match
+    ? {
+        role: "host",
+        user: me,
+        match: { code: match.code, game: match.game, host: match.host, createdAt: match.createdAt },
+      }
+    : { role: "browser", user: me };
+  ensureSocket();
+  if (ch.joined) trackPresence(ch);
+  else void waitForJoin(ch).then((ok) => { if (ok) trackPresence(ch); });
+}
+
 // ---------- the API staticBackend exposes as board-match actions ----------
 
 export async function rtCreateMatch(
   me: RtPlayer,
   game: BoardGameKind,
+  visibility: "code" | "public" = "code",
 ): Promise<{ ok: boolean; error: string | null; matchId: number | null; code: string | null }> {
   // Cancel my still-waiting matches, like the server edition does.
   const mine = loadMatches(me.userId);
@@ -515,6 +674,9 @@ export async function rtCreateMatch(
     if (m.status === "waiting" && m.host.userId === me.userId) {
       upsertMatch(me.userId, { ...m, status: "cancelled" });
       broadcast(m.code, "resign", { by: me.userId });
+      // A cancelled public match must stop being advertised at once,
+      // or the lobby would offer a match nobody is hosting anymore.
+      if (m.visibility === "public") setLobbyAdvertise(me, null);
     }
   }
   const code = randomCode();
@@ -530,11 +692,13 @@ export async function rtCreateMatch(
     createdAt: Date.now(),
     startedAt: null,
     finishedAt: null,
+    visibility,
   };
   upsertMatch(me.userId, match);
   const handlers = wireMatchHandlers(me, code);
   const joined = await openChannel(code, me, "host", handlers.onBroadcast, handlers.onPresence);
   if (!joined) return { ok: false, error: "realtime_unreachable", matchId: null, code: null };
+  if (visibility === "public") setLobbyAdvertise(me, match);
   return { ok: true, error: null, matchId: match.id, code };
 }
 
@@ -566,6 +730,7 @@ export async function rtJoinMatch(
       createdAt: Date.now(),
       startedAt: null,
       finishedAt: null,
+      visibility: "code",
     });
   }
   const handlers = wireMatchHandlers(me, code);
@@ -590,12 +755,124 @@ export async function rtJoinMatch(
   return { ok: false, error: "match_not_found", matchId: null, game: null };
 }
 
+/** Quick match, mirroring the server action: resume my own waiting
+ *  public match for the game; else join the OLDEST advertised public
+ *  match hosted by another student (matched=true); else open a new
+ *  public waiting match of my own and advertise it in the lobby. */
+export async function rtQuickMatch(
+  me: RtPlayer,
+  game: BoardGameKind,
+): Promise<{ ok: boolean; error: string | null; matchId: number | null; matched: boolean }> {
+  const mine = loadMatches(me.userId).find(
+    (m) => m.status === "waiting" && m.visibility === "public" && m.game === game && m.host.userId === me.userId
+      && Date.now() - m.createdAt <= WAITING_TIMEOUT_MS,
+  );
+  if (mine) {
+    const handlers = wireMatchHandlers(me, mine.code);
+    await openChannel(mine.code, me, "host", handlers.onBroadcast, handlers.onPresence);
+    setLobbyAdvertise(me, mine);
+    return { ok: true, error: null, matchId: mine.id, matched: false };
+  }
+  const entries = await ensureLobby(me, 2500);
+  const candidates = entries
+    .filter((e) => e.game === game && e.host.userId !== me.userId)
+    .sort((a, b) => a.createdAt - b.createdAt);
+  for (const cand of candidates) {
+    const joined = await rtJoinMatch(me, cand.code);
+    if (joined.ok && joined.matchId !== null) {
+      // Remember this match is a public one, like the server marks it.
+      const local = findMatch(me.userId, joined.matchId);
+      if (local && local.visibility !== "public") upsertMatch(me.userId, { ...local, visibility: "public" });
+      return { ok: true, error: null, matchId: joined.matchId, matched: true };
+    }
+    if (joined.error === "match_own") continue;
+    // A stale advertisement (host already gone) falls through to the
+    // next candidate; a transport failure is reported as-is.
+    if (joined.error === "realtime_unreachable") {
+      return { ok: false, error: "realtime_unreachable", matchId: null, matched: false };
+    }
+  }
+  const created = await rtCreateMatch(me, game, "public");
+  if (!created.ok || created.matchId === null) {
+    return { ok: false, error: created.error ?? "realtime_unreachable", matchId: null, matched: false };
+  }
+  return { ok: true, error: null, matchId: created.matchId, matched: false };
+}
+
+/** The open-challenges lobby list (server `listOpenMatches` shape):
+ *  every advertised waiting public match, newest first, at most 20 —
+ *  merged with my own local waiting public matches so my challenge
+ *  shows even before its advertisement has propagated. */
+export async function rtListOpenMatches(me: RtPlayer): Promise<{
+  entries: {
+    id: number;
+    game: BoardGameKind;
+    hostName: string;
+    hostAvatarPreset: string | null;
+    hostStage: string | null;
+    isMine: boolean;
+    createdAt: string;
+  }[];
+}> {
+  const remote = await ensureLobby(me, 1500);
+  const byCode = new Map<string, RtLobbyEntry>();
+  for (const e of remote) byCode.set(e.code, e);
+  for (const m of loadMatches(me.userId)) {
+    if (m.status === "waiting" && m.visibility === "public" && Date.now() - m.createdAt <= WAITING_TIMEOUT_MS) {
+      if (!byCode.has(m.code)) byCode.set(m.code, { code: m.code, game: m.game, host: m.host, createdAt: m.createdAt });
+    }
+  }
+  const entries = [...byCode.values()]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 20)
+    .map((e) => ({
+      id: matchIdOf(e.code),
+      game: e.game,
+      hostName: e.host.name,
+      hostAvatarPreset: e.host.avatarPreset,
+      hostStage: e.host.stage,
+      isMine: e.host.userId === me.userId,
+      createdAt: new Date(e.createdAt).toISOString(),
+    }));
+  return { entries };
+}
+
+/** Joins one lobby entry by its id (server `joinOpenMatch` shape). */
+export async function rtJoinOpenMatch(
+  me: RtPlayer,
+  matchId: number,
+): Promise<{ ok: boolean; error: string | null; matchId: number | null; game: BoardGameKind | null }> {
+  const local = findMatch(me.userId, matchId);
+  if (local && local.host.userId === me.userId) {
+    return { ok: false, error: "match_own", matchId: null, game: null };
+  }
+  let code = local?.code ?? null;
+  if (!code) {
+    const entries = await ensureLobby(me, 1500);
+    const found = entries.find((e) => matchIdOf(e.code) === matchId);
+    if (found) code = found.code;
+  }
+  if (!code) return { ok: false, error: "match_not_found", matchId: null, game: null };
+  const joined = await rtJoinMatch(me, code);
+  if (!joined.ok || joined.matchId === null) {
+    return { ok: false, error: joined.error, matchId: null, game: null };
+  }
+  const m = findMatch(me.userId, joined.matchId);
+  if (m && m.visibility !== "public") upsertMatch(me.userId, { ...m, visibility: "public" });
+  return { ok: true, error: null, matchId: joined.matchId, game: joined.game };
+}
+
 export function rtGetMatch(me: RtPlayer, matchId: number): RtMatch | null {
   let m = findMatch(me.userId, matchId);
   if (!m) return null;
   if (m.status === "waiting" && Date.now() - m.createdAt > WAITING_TIMEOUT_MS) {
     m = { ...m, status: "cancelled" };
     upsertMatch(me.userId, m);
+    if (m.visibility === "public" && m.host.userId === me.userId) setLobbyAdvertise(me, null);
+  }
+  if (m.status === "waiting" && m.visibility === "public" && m.host.userId === me.userId) {
+    // Keep the lobby advertisement alive while the room is open.
+    setLobbyAdvertise(me, m);
   }
   if (m.status === "waiting" || m.status === "active") {
     // Keep the channel alive while the room is open (fire and forget).
@@ -636,6 +913,7 @@ export function rtSubmitMove(
 export function rtLeaveMatch(me: RtPlayer, matchId: number): { ok: boolean; error: string | null } {
   const m = findMatch(me.userId, matchId);
   if (!m) return { ok: false, error: "match_not_found" };
+  if (m.visibility === "public" && m.host.userId === me.userId) setLobbyAdvertise(me, null);
   broadcast(m.code, "resign", { by: me.userId });
   if (m.status === "waiting") {
     upsertMatch(me.userId, { ...m, status: "cancelled", finishedAt: Date.now() });
@@ -677,7 +955,7 @@ export function rtMatchState(m: RtMatch, me: RtPlayer): Record<string, unknown> 
     id: m.id,
     code: m.code,
     game: m.game,
-    visibility: "code",
+    visibility: m.visibility,
     status: m.status,
     isHost,
     moves: m.moves,

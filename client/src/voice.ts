@@ -323,6 +323,122 @@ export class BrowserSpeaker {
   }
 }
 
+/**
+ * Speaks a list of SEGMENTS (one explained question, one dialogue
+ * line, one verse range…) with the device voice, reporting which
+ * segment is being spoken so the UI can highlight it and scroll it
+ * into view — the Pages-edition counterpart of the platform voice's
+ * per-segment MP3 playback (AudioExplain, recitation, oral exam).
+ * Each segment is split into sentences internally; `onSegment`
+ * fires once when a segment's first sentence starts. Pause/resume
+ * map onto speechSynthesis.pause()/resume().
+ */
+export class SegmentSpeaker {
+  private session = 0;
+
+  constructor(private onState: (speaking: boolean) => void) {}
+
+  stop(): void {
+    this.session += 1;
+    if (browserSpeechSupported()) window.speechSynthesis.cancel();
+    this.onState(false);
+  }
+
+  pause(): void {
+    if (browserSpeechSupported()) window.speechSynthesis.pause();
+  }
+
+  resume(): void {
+    if (browserSpeechSupported()) window.speechSynthesis.resume();
+  }
+
+  /** Speaks `texts` from segment `startAt`. Returns false when the
+   *  browser has no speech synthesis at all (caller shows its
+   *  text-only fallback note). */
+  speakSegments(
+    texts: string[],
+    lang: "ar" | "en",
+    startAt: number,
+    onSegment: (index: number) => void,
+  ): boolean {
+    if (!browserSpeechSupported()) return false;
+    this.stop();
+    const session = ++this.session;
+    const queue: { seg: number; text: string }[] = [];
+    texts.forEach((raw, seg) => {
+      if (seg < startAt) return;
+      const clean = raw.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+      if (!clean) return;
+      const sentences = clean.match(/[^.!؟?…]+[.!؟?…]*/g) ?? [clean];
+      for (const s of sentences) {
+        const t = s.trim();
+        if (t) queue.push({ seg, text: t });
+      }
+    });
+    if (queue.length === 0) {
+        return true;
+    }
+    this.onState(true);
+    let pos = 0;
+    let lastSeg = -1;
+    const next = () => {
+      if (session !== this.session) return;
+      const item = queue[pos];
+      if (!item) {
+            this.onState(false);
+        return;
+      }
+      pos += 1;
+      if (item.seg !== lastSeg) {
+        lastSeg = item.seg;
+        onSegment(item.seg);
+      }
+      const voice = pickVoice(lang);
+      const u = new SpeechSynthesisUtterance(item.text);
+      u.lang = lang === "ar" ? "ar-EG" : "en-US";
+      if (voice) u.voice = voice;
+      u.rate = 0.98;
+      u.onend = next;
+      u.onerror = next;
+      window.speechSynthesis.speak(u);
+    };
+    if (window.speechSynthesis.getVoices().length === 0) {
+      const onVoices = () => {
+        window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
+        next();
+      };
+      window.speechSynthesis.addEventListener("voiceschanged", onVoices);
+      window.setTimeout(() => {
+        window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
+        next();
+      }, 600);
+    } else {
+      next();
+    }
+    return true;
+  }
+}
+
+/** Speaks ONE short text with the device voice; resolves true when
+ *  speech actually started, false when unsupported/empty. Used by the
+ *  small one-shot voice buttons (pronunciation model, question
+ *  reading) in the Pages edition. */
+export function speakTextOnce(text: string, lang: "ar" | "en"): boolean {
+  const speaker = new SegmentSpeaker(() => undefined);
+  return speaker.speakSegments([text], lang, 0, () => undefined);
+}
+
+/** Cancels any device-voice speech in flight (shared stop for the
+ *  one-shot helpers above, whose speaker instance is not retained). */
+export function stopBrowserSpeech(): void {
+  if (browserSpeechSupported()) window.speechSynthesis.cancel();
+}
+
+/** Guesses the spoken language of a text from its script. */
+export function speechLangOf(text: string): "ar" | "en" {
+  return /[\u0600-\u06FF]/.test(text) ? "ar" : "en";
+}
+
 /** Plays one short standalone clip (a pronunciation model sentence). */
 export function playClip(url: string): HTMLAudioElement {
   const el = new Audio();

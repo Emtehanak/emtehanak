@@ -31,9 +31,15 @@ Loader2, Mic, Moon, RotateCcw, Search, Send, Square, Sun, Volume2, XCircle,
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
+import { isStaticEdition } from "./edition";
 import { t, type Lang } from "./i18n";
 import { SURAHS, type SurahMeta } from "./quranData";
-import { speechRecognitionSupported, startListening, type ListenHandle } from "./voice";
+import { SegmentSpeaker, speechRecognitionSupported, startListening, type ListenHandle } from "./voice";
+
+// GitHub Pages edition: the chosen range is spoken by the browser's
+// own voice from the locally served Qur'an text (annotation marks
+// stripped, like the server's spoken form).
+const STATIC_VOICE = isStaticEdition();
 import robotWave from "./assets/robot-wave.webp";
 import robotThink from "./assets/robot-think.webp";
 import robotHappy from "./assets/robot-happy.webp";
@@ -229,6 +235,7 @@ export function RecitationScreen({ lang, theme, onToggleTheme, token, onClose }:
   const listenRef = useRef<ListenHandle | null>(null);
   const heardRef = useRef("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speakerRef = useRef<SegmentSpeaker | null>(null);
   const playSessionRef = useRef(0);
 
   const targetWords = useMemo(() => (chosen ? targetTokenize(chosen.text) : []), [chosen]);
@@ -250,6 +257,7 @@ export function RecitationScreen({ lang, theme, onToggleTheme, token, onClose }:
       audioRef.current.src = "";
       audioRef.current = null;
     }
+    speakerRef.current?.stop();
     setSpeaking(false);
   };
 
@@ -258,6 +266,24 @@ export function RecitationScreen({ lang, theme, onToggleTheme, token, onClose }:
     const range = chosen.quran;
     stopAudio();
     const session = ++playSessionRef.current;
+    if (STATIC_VOICE) {
+      setAudioFailed(false);
+      setSpeaking(true);
+      // The spoken form drops the mushaf's annotation marks, exactly
+      // like the server's synthesis input.
+      const clean = chosen.text.replace(/[ۖ-ۭ﴿﴾]/g, " ").replace(/\s+/g, " ").trim();
+      if (!speakerRef.current) {
+        speakerRef.current = new SegmentSpeaker((speaking) => {
+          if (!speaking) setSpeaking(false);
+        });
+      }
+      const ok = speakerRef.current.speakSegments([clean], "ar", 0, () => undefined);
+      if (!ok) {
+        setSpeaking(false);
+        setAudioFailed(true);
+      }
+      return;
+    }
     setAudioFailed(false);
     setSpeaking(true);
     const el = new Audio();

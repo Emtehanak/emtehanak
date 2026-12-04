@@ -19,6 +19,36 @@ export interface CurriculumFact {
   keywords: string;
 }
 
+/** localStorage key holding the admin panel's edited facts in the
+ *  GitHub Pages edition (the hosted edition keeps them in the
+ *  server's curriculum_facts table). Written by the static backend's
+ *  admin actions; read by the local assistant on this device. */
+export const FACTS_OVERRIDE_KEY = "emtehanak.sb.facts.v1";
+
+/** The facts the assistant must answer from RIGHT NOW on this
+ *  device: the admin's edited list when one is stored, otherwise the
+ *  bundled snapshot below. Mirrors the hosted edition, where the
+ *  assistant loads the (admin-editable) table fresh on every call. */
+export function getEffectiveFacts(): CurriculumFact[] {
+  try {
+    const raw = localStorage.getItem(FACTS_OVERRIDE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as CurriculumFact[];
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (f) => f && typeof f.factAr === "string" && typeof f.factEn === "string",
+        ).map((f) => ({
+          key: typeof f.key === "string" ? f.key : "",
+          factAr: f.factAr,
+          factEn: f.factEn,
+          keywords: typeof f.keywords === "string" ? f.keywords : "",
+        }));
+      }
+    }
+  } catch { /* storage unavailable — bundled facts stand */ }
+  return CURRICULUM_FACTS;
+}
+
 export const CURRICULUM_FACTS: CurriculumFact[] = [
   {
     key: "sec3-english-story",

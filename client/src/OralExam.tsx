@@ -22,9 +22,16 @@ Mic, Moon, RotateCcw, Send, Square, Sun, Volume2, XCircle,
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
+import { isStaticEdition } from "./edition";
 import { t, type Lang } from "./i18n";
 import { SubjectPicker } from "./SubjectPicker";
-import { speechRecognitionSupported, startListening, type ListenHandle } from "./voice";
+import { SegmentSpeaker, speechLangOf, speechRecognitionSupported, startListening, type ListenHandle } from "./voice";
+
+// GitHub Pages edition: the sitting's speech is composed locally
+// (the question text for "question"; the bank's own correct answer +
+// explanation — re-derived from the sitting coordinates — for the
+// "answer" correction) and spoken by the browser's own voice.
+const STATIC_VOICE = isStaticEdition();
 import robotWave from "./assets/robot-wave.webp";
 import robotThink from "./assets/robot-think.webp";
 import robotHappy from "./assets/robot-happy.webp";
@@ -84,6 +91,7 @@ export function OralExamScreen({ lang, theme, onToggleTheme, token, user, onClos
   const listenRef = useRef<ListenHandle | null>(null);
   const heardRef = useRef("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speakerRef = useRef<SegmentSpeaker | null>(null);
   const playSessionRef = useRef(0);
 
   const stopAudio = () => {
@@ -93,6 +101,7 @@ export function OralExamScreen({ lang, theme, onToggleTheme, token, user, onClos
       audioRef.current.src = "";
       audioRef.current = null;
     }
+    speakerRef.current?.stop();
     setSpeaking(false);
   };
 
@@ -103,6 +112,46 @@ export function OralExamScreen({ lang, theme, onToggleTheme, token, user, onClos
     const session = ++playSessionRef.current;
     setAudioFailed(false);
     setSpeaking(true);
+    if (STATIC_VOICE) {
+      // Compose the same spoken texts the server composes
+      // (oralSpeech): the question alone, or the correction.
+      try {
+        let text: string;
+        let speechLang: "ar" | "en";
+        if (kind === "question") {
+          const qText = s.questions[idx]?.q ?? "";
+          speechLang = speechLangOf(qText);
+          text = speechLang === "ar" ? `السؤال رقم ${idx + 1}: ${qText}` : `Question ${idx + 1}: ${qText}`;
+        } else {
+          const exam = await api.startExam({ token, bankId: s.bankId, count: s.count, seed: s.seed });
+          if (session !== playSessionRef.current) return;
+          const q = exam.questions[idx];
+          if (!q) throw new Error("question_not_found");
+          const correct = (q.options[q.answer] ?? "").replace(/\s+/g, " ").trim();
+          const why = q.why.replace(/\s+/g, " ").trim();
+          speechLang = speechLangOf([q.q, ...q.options].join(" "));
+          text = speechLang === "ar"
+            ? `الإجابة الصحيحة: ${correct}. ${why}`
+            : `The correct answer: ${correct}. ${why}`;
+        }
+        if (!speakerRef.current) {
+          speakerRef.current = new SegmentSpeaker((speaking) => {
+            if (!speaking) setSpeaking(false);
+          });
+        }
+        const ok = speakerRef.current.speakSegments([text], speechLang, 0, () => undefined);
+        if (!ok) {
+          setSpeaking(false);
+          setAudioFailed(true);
+        }
+      } catch {
+        if (session === playSessionRef.current) {
+          setSpeaking(false);
+          setAudioFailed(true);
+        }
+      }
+      return;
+    }
     const el = new Audio();
     el.preload = "auto";
     audioRef.current = el;
