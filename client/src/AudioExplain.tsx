@@ -25,7 +25,16 @@ import {
 Check, ChevronDown, ChevronUp, Loader2, Pause, Play, Square, Volume2,
 } from "lucide-react";
 import { api } from "./api";
+import { isStaticEdition } from "./edition";
+import { SegmentSpeaker, speechLangOf } from "./voice";
 import { t, type Lang } from "./i18n";
+
+// GitHub Pages edition: there is no platform voice server, so the
+// same segment facts are spoken by the browser's own speech
+// synthesis (SegmentSpeaker), with the same card highlighting and
+// follow-along scrolling. The hosted edition keeps the natural
+// platform voice path below, unchanged.
+const STATIC_VOICE = isStaticEdition();
 
 // Only one explanation plays at a time across the whole page: starting
 // one stops whichever other panel was speaking.
@@ -45,6 +54,7 @@ export function AudioExplainButton({ bankId, topic, lang }: {
   const [failed, setFailed] = useState(false);
 
   const sessionRef = useRef(0);
+  const speakerRef = useRef<SegmentSpeaker | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playPosRef = useRef({ session: 0, index: -1 });
   const cardRefs = useRef(new Map<number, HTMLDivElement>());
@@ -67,6 +77,7 @@ export function AudioExplainButton({ bankId, topic, lang }: {
   const stop = useCallback(() => {
     sessionRef.current += 1;
     audioRef.current?.pause();
+    speakerRef.current?.stop();
     setPlaying(false);
     setPaused(false);
     setCurrentSeg(-1);
@@ -99,6 +110,44 @@ export function AudioExplainButton({ bankId, topic, lang }: {
   const playFrom = useCallback(async (startIdx: number) => {
     if (segmentsRef.current.length === 0) return;
     if (activeStop && activeStop !== stop) activeStop();
+    if (STATIC_VOICE) {
+      // Browser-speech path (Pages edition): speak the segments' own
+      // facts in order; the speaker reports each segment as it starts
+      // so the cards highlight and scroll exactly like the MP3 path.
+      const session = ++sessionRef.current;
+      setFailed(false);
+      setLoadingSeg(-1);
+      if (!speakerRef.current) {
+        speakerRef.current = new SegmentSpeaker((speaking) => {
+          if (!speaking) {
+            setPlaying(false);
+            setPaused(false);
+            setCurrentSeg(-1);
+          }
+        });
+      }
+      const texts = segmentsRef.current.map((s) => s.fact);
+      const ok = speakerRef.current.speakSegments(
+        texts,
+        speechLangOf(texts[startIdx] ?? texts[0] ?? ""),
+        startIdx,
+        (idx) => {
+          if (session === sessionRef.current) setCurrentSeg(idx);
+        },
+      );
+      if (!ok) {
+        setFailed(true);
+        setPlaying(false);
+        setPaused(false);
+        setCurrentSeg(-1);
+        return;
+      }
+      activeStop = stop;
+      setPlaying(true);
+      setPaused(false);
+      setCurrentSeg(startIdx);
+      return;
+    }
     const session = ++sessionRef.current;
     setFailed(false);
     setLoadingSeg(startIdx);
@@ -173,6 +222,7 @@ export function AudioExplainButton({ bankId, topic, lang }: {
       sessionRef.current += 1;
       el.pause();
       el.src = "";
+      speakerRef.current?.stop();
       if (activeStop === stop) activeStop = null;
     };
   }, [stop]);
@@ -191,8 +241,19 @@ export function AudioExplainButton({ bankId, topic, lang }: {
   }, [currentSeg]);
 
   const togglePause = () => {
+    if (!playing) return;
+    if (STATIC_VOICE) {
+      if (paused) {
+        speakerRef.current?.resume();
+        setPaused(false);
+      } else {
+        speakerRef.current?.pause();
+        setPaused(true);
+      }
+      return;
+    }
     const el = audioRef.current;
-    if (!el || !playing) return;
+    if (!el) return;
     if (paused) {
       void el.play().catch(() => undefined);
       setPaused(false);
@@ -226,7 +287,7 @@ export function AudioExplainButton({ bankId, topic, lang }: {
               <p className="mt-2 text-xs font-bold text-dim">
                 {t(lang, "audioFacts", { n: scriptQ.data.facts })} · {t(lang, "audioMinutes", { n: scriptQ.data.minutes })}
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-dim">{t(lang, "audioNaturalNote")}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-dim">{STATIC_VOICE ? t(lang, "aiBrowserVoiceNote") : t(lang, "audioNaturalNote")}</p>
               {failed && (
                 <p className="mt-2 rounded-xl px-3 py-2 text-sm font-bold" style={{ background: "var(--gold-soft)", color: "var(--gold)" }} role="alert">
                   {t(lang, "audioError")}

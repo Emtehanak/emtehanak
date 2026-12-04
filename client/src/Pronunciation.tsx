@@ -13,8 +13,13 @@ import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Loader2, Mic, RefreshCw, Square, Volume2 } from "lucide-react";
 import { api } from "./api";
-import { playClip, speechRecognitionSupported, startListening, type ListenHandle } from "./voice";
+import { isStaticEdition } from "./edition";
+import { playClip, speakTextOnce, speechRecognitionSupported, startListening, type ListenHandle } from "./voice";
 import type { Lang } from "./i18n";
+
+// GitHub Pages edition: the model voice is the browser's own speech
+// synthesis speaking the (locally known) practice sentence.
+const STATIC_VOICE = isStaticEdition();
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
 
@@ -75,6 +80,10 @@ export function PronunciationPanel({ lang, token }: { lang: Lang; token: string 
 
   const playModel = async () => {
     setModelFailed(false);
+    if (STATIC_VOICE) {
+      if (!speakTextOnce(target, "en")) setModelFailed(true);
+      return;
+    }
     setModelBusy(true);
     try {
       const res = await api.getSpeechAudio({ token, index });

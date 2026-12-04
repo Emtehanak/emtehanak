@@ -495,6 +495,7 @@ const dict = {
   takenSignIn: { ar: "تسجيل الدخول بهذا الحساب", en: "Sign in with this account" },
   signingUp: { ar: "جارٍ إنشاء الحساب…", en: "Creating your account…" },
   signingIn: { ar: "جارٍ تسجيل الدخول…", en: "Signing in…" },
+  signingInSlow: { ar: "الخادم بطيء دلوقتي وبياخد وقت أطول من المعتاد — متقلقش، لسه بنحاول ندخّلك…", en: "The server is slow right now and is taking longer than usual — hang on, we're still signing you in…" },
   sendingCode: { ar: "جارٍ إرسال الكود…", en: "Sending the code…" },
   verifying: { ar: "جارٍ التحقق…", en: "Verifying…" },
   authErrShortName: { ar: "اكتب اسماً من حرفين على الأقل.", en: "Enter a name of at least 2 characters." },

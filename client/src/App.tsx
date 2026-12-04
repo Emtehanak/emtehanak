@@ -943,8 +943,9 @@ function AuthScreen({
   // backup is revealed only when the student says that's what arrived.
   const [otpBackupCode, setOtpBackupCode] = useState<string | null>(null);
   const [otpShowBackup, setOtpShowBackup] = useState(false);
-  // Mandatory second step after a correct password (sign-in or account
-  // creation): no session exists until the one-time code is verified.
+  // Confirmation step after ACCOUNT CREATION: a new account has no
+  // session until its one-time code is verified. (Password sign-in
+  // never lands here any more — it returns the session directly.)
   const [pendingVerify, setPendingVerify] = useState<null | {
     channel: "supabase" | "local";
     code: string | null;
@@ -1022,10 +1023,14 @@ function AuthScreen({
   };
 
   const loginM = useMutation({
-    // Hosted edition: 120s — the password grant (~8s) and the code
-    // send (~11s) against Supabase are slow, and the server's
-    // privileged handlers carry long budgets with retries, which
-    // login calls twice in sequence; the button must outlast them
+    // Hosted edition: 120s — password sign-in is ONE step there now
+    // (a correct password returns the session directly; the emailed
+    // code step that used to be chained after it was removed on
+    // 2026-12-04, the same wall the owner hit on the site), so the
+    // only possible wait left is the one-time best-effort Supabase
+    // link attempt for an email account that is not linked yet
+    // (bounded server-side, and skipped entirely once linked); the
+    // generous ceiling simply guarantees the button outlasts it
     // instead of failing a sign-in that would have succeeded.
     // GitHub Pages edition: a STRICT 60s ceiling over the whole
     // sign-in (owner's fix, 2026-12-04 — a hung connection once spun

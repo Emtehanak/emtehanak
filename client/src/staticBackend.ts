@@ -26,15 +26,25 @@
 // and optional Gemini with the student's own key (localAi.ts) — the
 // chat surfaces call that engine directly rather than these actions.
 // Assistant voice here is the browser's own speech synthesis (the
-// platform's natural server voice stays hosted-only). Online BOARD
-// matches by code also work, over Supabase Realtime broadcast
-// channels (realtimeMatch.ts, handlers below). Features that still
-// fundamentally need the platform server — photo OCR/translation
-// without a Gemini key, handwriting review, live duels and word
-// races, study rooms, team battles, tournaments, contests, the
-// community, friends, and the admin panel — are NOT faked here:
-// their actions answer with a clear "not available in the GitHub
-// Pages edition" error. See PUBLISHING.md for the full honest list.
+// platform's natural server voice stays hosted-only), and the spoken
+// surfaces (topic explanations, read-aloud questions, the oral exam,
+// pronunciation and recitation models) speak through it too. Online
+// BOARD matches work in full — by code, by quick match and through
+// the open-challenges lobby — over Supabase Realtime (realtimeMatch.ts).
+// Points, levels and ranks merge this device's rows with the
+// account's Supabase-mirrored totals, so they match the hosted
+// edition across devices. The admin panel works as well: accounts,
+// roles, points and level/rank control read and write the shared
+// Supabase tables, while bans, announcements, curriculum-fact edits
+// and guardian links live in a device-wide store (the four Supabase
+// tables have no room for them) — real on the managing device, as
+// PUBLISHING.md states honestly. Features that still fundamentally
+// need the platform server — photo OCR/translation without a Gemini
+// key, handwriting review, live duels and word races, study rooms,
+// team battles, tournaments, the community and friends — are NOT
+// faked here: their actions answer with a clear "not available in
+// the GitHub Pages edition" error. See PUBLISHING.md for the full
+// honest list.
 //
 // Only the public anon key is used (supabasePublic.ts). No secret of
 // any kind ships in this file.
@@ -53,6 +63,8 @@ import {
   topicScript,
   topicSummary,
 } from "./staticBanks";
+import { FACTS_OVERRIDE_KEY, getEffectiveFacts } from "./curriculumFacts";
+import { PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
 
 // ---------- storage keys ----------
 
@@ -394,6 +406,14 @@ interface LocalExtras {
   robotAccessory: string | null;
   robotEffect: string | null;
   linkCode: string;
+  /** Admin-granted level/rank overrides for THIS account (set from
+   *  the admin panel — adminSetLevelRank writes them here when the
+   *  target is signed in on this device, and into the shared admin
+   *  store below for accounts managed from this device). While set,
+   *  they replace the points-derived values everywhere, exactly like
+   *  the hosted edition's users.level_override / rank_override. */
+  levelOverride: number | null;
+  rankOverride: string | null;
 }
 
 const blankExtras = (): LocalExtras => ({
@@ -409,6 +429,8 @@ const blankExtras = (): LocalExtras => ({
   robotAccessory: null,
   robotEffect: null,
   linkCode: "",
+  levelOverride: null,
+  rankOverride: null,
 });
 
 function loadExtras(userId: string): LocalExtras {
@@ -416,6 +438,138 @@ function loadExtras(userId: string): LocalExtras {
 }
 function saveExtras(userId: string, extras: LocalExtras): void {
   writeJson(`${DATA_PREFIX}extras.${userId}`, extras);
+}
+
+// ---------- shared device stores (admin + family links) ----------
+//
+// The hosted edition keeps admin state (bans, level/rank overrides,
+// announcements, contest entries, guardian links, cheat events) in
+// server tables. The Pages edition has no such tables in Supabase —
+// its four tables carry accounts and progress summaries only — so
+// this state lives in ONE device-wide store. It is fully real on
+// the device where it is managed (the admin panel reads and writes
+// it, sign-in enforces its bans, the assistant answers from its
+// facts), and the parts Supabase CAN carry cross-device (roles,
+// points adjustments, leaderboards, admin account lists) are read
+// from / written to Supabase directly by the admin handlers below.
+// PUBLISHING.md states this split honestly.
+
+const OWNER_ADMIN_EMAIL = "mahmoud74alahly@gmail.com";
+const ADMIN_STORE_KEY = "emtehanak.sb.admin.v1";
+const REGISTRY_KEY = "emtehanak.sb.registry.v1";
+
+interface AdminOverride { level: number | null; rank: string | null }
+interface AdminBan { at: string; reason: string | null }
+interface StoredAnnouncement {
+  id: number;
+  kind: "announcement" | "contest";
+  title: string;
+  body: string;
+  prize: string | null;
+  targetGrade: string | null;
+  endsAt: number | null;
+  createdAt: number;
+}
+interface StoredCheatEvent {
+  subject: string;
+  grade: string;
+  examKind: "standard" | "interactive";
+  kind: "tab_switch" | "window_blur";
+  createdAt: string;
+}
+interface AdminStore {
+  overrides: Record<string, AdminOverride>;
+  bans: Record<string, AdminBan>;
+  announcements: StoredAnnouncement[];
+  announcementEntries: Record<string, string[]>;
+  links: Record<string, string[]>;
+  cheat: Record<string, StoredCheatEvent[]>;
+}
+
+const blankAdminStore = (): AdminStore => ({
+  overrides: {},
+  bans: {},
+  announcements: [],
+  announcementEntries: {},
+  links: {},
+  cheat: {},
+});
+
+function loadAdminStore(): AdminStore {
+  return { ...blankAdminStore(), ...readJson<Partial<AdminStore>>(ADMIN_STORE_KEY, {}) };
+}
+function saveAdminStore(store: AdminStore): void {
+  writeJson(ADMIN_STORE_KEY, store);
+}
+
+/** Every account that has signed in on THIS device (the local user
+ *  registry the guardian-link flow searches — the Pages counterpart
+ *  of looking the student up in the server's users table). */
+interface RegistryEntry { userId: string; email: string; name: string; linkCode: string }
+
+function loadRegistry(): RegistryEntry[] {
+  return readJson<RegistryEntry[]>(REGISTRY_KEY, []);
+}
+function recordRegistryEntry(entry: RegistryEntry): void {
+  const all = loadRegistry().filter((e) => e.userId !== entry.userId);
+  all.push(entry);
+  writeJson(REGISTRY_KEY, all.slice(-200));
+}
+
+/** The effective level/rank overrides for one account: the account's
+ *  own stored extras win, then the admin store's record for it. */
+function overridesFor(userId: string): AdminOverride {
+  const extras = loadExtras(userId);
+  const fromStore = loadAdminStore().overrides[userId];
+  return {
+    level: extras.levelOverride ?? fromStore?.level ?? null,
+    rank: extras.rankOverride ?? fromStore?.rank ?? null,
+  };
+}
+
+function effectiveLevelOf(override: number | null, points: number): number {
+  if (override != null && Number.isFinite(override)) {
+    return Math.min(100, Math.max(1, Math.trunc(override)));
+  }
+  return levelOfPoints(points);
+}
+
+// ---------- Supabase progress totals (cross-device points parity) ----------
+//
+// Points and rank in the hosted edition come from the server's full
+// database. Here, this device's local rows are only part of the
+// account's story: the summaries mirrored to Supabase (game_results
+// points, attempts scores) carry the rest — including results earned
+// in the hosted edition or on another device. Totals therefore read
+// max(local, remote) per component: remote rows are mirrors of local
+// rows plus any earned elsewhere, and a just-earned local row whose
+// mirror is still in flight keeps the local (higher) number.
+
+interface RemoteTotals { gamePoints: number; examCorrect: number; gamesCount: number; attemptsCount: number }
+const remoteTotalsCache = new Map<string, { at: number; totals: RemoteTotals }>();
+
+async function fetchRemoteTotals(session: SbSession): Promise<RemoteTotals> {
+  const cached = remoteTotalsCache.get(session.userId);
+  if (cached && Date.now() - cached.at < 20_000) return cached.totals;
+  const totals: RemoteTotals = { gamePoints: 0, examCorrect: 0, gamesCount: 0, attemptsCount: 0 };
+  try {
+    const [gamesRes, attemptsRes] = await Promise.all([
+      sbFetch(`/rest/v1/game_results?select=points&user_id=eq.${session.userId}&limit=5000`, { method: "GET" }, session.accessToken),
+      sbFetch(`/rest/v1/attempts?select=score&user_id=eq.${session.userId}&limit=5000`, { method: "GET" }, session.accessToken),
+    ]);
+    if (Array.isArray(gamesRes.body)) {
+      totals.gamesCount = gamesRes.body.length;
+      totals.gamePoints = gamesRes.body.reduce(
+        (s: number, r) => s + (typeof (r as { points?: unknown }).points === "number" ? (r as { points: number }).points : 0), 0);
+    }
+    if (Array.isArray(attemptsRes.body)) {
+      totals.attemptsCount = attemptsRes.body.length;
+      totals.examCorrect = attemptsRes.body.reduce(
+        (s: number, r) => s + (typeof (r as { score?: unknown }).score === "number" ? (r as { score: number }).score : 0), 0);
+    }
+  } catch { /* offline: local totals stand */ }
+  remoteTotalsCache.set(session.userId, { at: Date.now(), totals });
+  return totals;
 }
 
 async function fetchProfile(session: SbSession, externalSignal?: AbortSignal): Promise<SbProfile | null> {
@@ -436,6 +590,13 @@ async function fetchProfile(session: SbSession, externalSignal?: AbortSignal): P
         grade: typeof row.grade === "string" ? row.grade : null,
         createdAt: typeof row.created_at === "string" ? row.created_at : new Date().toISOString(),
       };
+      // Owner bootstrap, mirroring the server edition: the platform
+      // owner's account always carries the admin role, so a stale
+      // profile row can never lock the owner out of the admin panel.
+      if (session.email === OWNER_ADMIN_EMAIL && profile.role !== "admin") {
+        profile.role = "admin";
+        void upsertProfile(session, profile).catch(() => undefined);
+      }
       writeJson(PROFILE_KEY, profile);
       return profile;
     }
@@ -670,6 +831,7 @@ function toPublicUser(session: SbSession, profile: SbProfile): PublicUser {
     extras.linkCode = linkCodeOf(session.userId);
     saveExtras(session.userId, extras);
   }
+  const ban = loadAdminStore().bans[session.userId];
   return {
     id: numericIdOf(session.userId),
     accountId: session.userId,
@@ -682,9 +844,9 @@ function toPublicUser(session: SbSession, profile: SbProfile): PublicUser {
     grade: profile.grade,
     linkCode: extras.linkCode,
     createdAt: profile.createdAt,
-    banned: false,
-    bannedAt: null,
-    banReason: null,
+    banned: Boolean(ban),
+    bannedAt: ban?.at ?? null,
+    banReason: ban?.reason ?? null,
     avatarPreset: extras.avatarPreset,
     avatarUrl: null,
     profileStyle: extras.profileStyle,
@@ -700,21 +862,45 @@ function toPublicUser(session: SbSession, profile: SbProfile): PublicUser {
   };
 }
 
-function rankInfoFor(session: SbSession) {
+async function rankInfoFor(session: SbSession) {
   const games = loadGameResults(session.userId);
   const attempts = loadAttempts(session.userId);
-  const gamePoints = games.reduce((s, r) => s + r.points, 0);
-  const examPoints = attempts.reduce((s, r) => s + r.correct, 0) * LEAGUE_EXAM_POINT_PER_CORRECT;
+  const remote = await fetchRemoteTotals(session);
+  const gamePoints = Math.max(games.reduce((s, r) => s + r.points, 0), remote.gamePoints);
+  const examPoints = Math.max(
+    attempts.reduce((s, r) => s + r.correct, 0),
+    remote.examCorrect,
+  ) * LEAGUE_EXAM_POINT_PER_CORRECT;
   const points = gamePoints + examPoints;
+  const overrides = overridesFor(session.userId);
+  const rankOverride = overrides.rank as RankTier | null;
   return {
-    tier: rankTierOf(points),
+    tier: rankOverride ?? rankTierOf(points),
     points,
     gamePoints,
     examPoints,
-    nextAt: rankNextAt(points),
-    granted: false,
-    levelOverride: null,
-    rankOverride: null,
+    nextAt: rankOverride !== null ? null : rankNextAt(points),
+    granted: rankOverride !== null,
+    levelOverride: overrides.level,
+    rankOverride,
+  };
+}
+
+/** Rank info for ANY account (admin views), from caller-supplied totals. */
+function rankInfoFromTotals(userId: string, gamePoints: number, examCorrect: number) {
+  const examPoints = examCorrect * LEAGUE_EXAM_POINT_PER_CORRECT;
+  const points = gamePoints + examPoints;
+  const overrides = overridesFor(userId);
+  const rankOverride = overrides.rank as RankTier | null;
+  return {
+    tier: rankOverride ?? rankTierOf(points),
+    points,
+    gamePoints,
+    examPoints,
+    nextAt: rankOverride !== null ? null : rankNextAt(points),
+    granted: rankOverride !== null,
+    levelOverride: overrides.level,
+    rankOverride,
   };
 }
 
@@ -880,6 +1066,15 @@ async function finishSignIn(session: SbSession, pending?: PendingVerification, e
   }
   lsDel(PENDING_KEY);
   setPendingPassword(null);
+  // A banned account cannot sign in (the hosted edition refuses it
+  // on every path): the ban recorded on this device ends the sign-in
+  // here, before any session is kept.
+  if (loadAdminStore().bans[session.userId]) {
+    saveSession(null);
+    return authFail("account_banned");
+  }
+  const pub = toPublicUser(session, profile);
+  recordRegistryEntry({ userId: session.userId, email: session.email, name: profile.name, linkCode: pub.linkCode });
   return authSuccess(session, profile);
 }
 
@@ -914,9 +1109,12 @@ function attemptSummary(a: LocalAttempt) {
   };
 }
 
-function computeGameStats(rows: LocalGameResult[], today: string) {
+function computeGameStats(rows: LocalGameResult[], today: string, opts?: { remotePoints?: number; levelOverride?: number | null }) {
   const sorted = [...rows].sort((a, b) => b.id - a.id);
-  const totalPoints = rows.reduce((s, r) => s + r.points, 0);
+  // Cross-device parity: points mirrored to Supabase (earned in the
+  // hosted edition or on another device) count toward the total —
+  // and with it the level — exactly like the server's single pool.
+  const totalPoints = Math.max(rows.reduce((s, r) => s + r.points, 0), opts?.remotePoints ?? 0);
   const dates = new Set(rows.map((r) => r.localDate));
   let longestStreak = 0;
   for (const d of dates) {
@@ -960,7 +1158,7 @@ function computeGameStats(rows: LocalGameResult[], today: string) {
     dailyDone: rows.some((r) => r.localDate === today && r.dailyBonus),
     dailyBonusPoints: DAILY_BONUS_POINTS,
     dailyExtraAvailable: 0,
-    levelOverride: null,
+    levelOverride: opts?.levelOverride ?? null,
     badges,
     recent: sorted.slice(0, 8).map((r) => ({
       id: r.id,
@@ -1003,7 +1201,9 @@ function certificateStates(userId: string) {
   const games = loadGameResults(userId);
   const usage = loadUsage(userId);
   const points = games.reduce((s, r) => s + r.points, 0);
-  const level = levelOfPoints(points);
+  // Level certificates follow the EFFECTIVE level (admin override
+  // when set), exactly like the server edition.
+  const level = effectiveLevelOf(overridesFor(userId).level, points);
   const answered = attempts.reduce((s, r) => s + r.total, 0);
   const correct = attempts.reduce((s, r) => s + r.correct, 0);
   const successPct = answered > 0 ? Math.round((correct / answered) * 1000) / 10 : null;
@@ -1268,9 +1468,14 @@ const handlers: Record<string, Handler> = {
     const restore = (async () => {
       const session = await currentSession();
       if (!session) return { user: null, rank: null };
+      // A banned account's sessions stop resolving, like the server.
+      if (loadAdminStore().bans[session.userId]) {
+        saveSession(null);
+        return { user: null, rank: null };
+      }
       const profile = await fetchProfile(session);
       if (!profile) return { user: null, rank: null };
-      return { user: toPublicUser(session, profile), rank: rankInfoFor(session) };
+      return { user: toPublicUser(session, profile), rank: await rankInfoFor(session) };
     })();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<null>((resolve) => {
@@ -1867,11 +2072,13 @@ const ROBOT_ITEMS: { id: string; slot: string; freeLevel: number | null }[] = [
   { id: "robot_fx_sparks", slot: "effect", freeLevel: 11 },
 ];
 
-function storeState(userId: string, today: string) {
+function storeState(userId: string, today: string, remoteEarned = 0) {
   const games = loadGameResults(userId);
   const purchases = loadPurchases(userId);
   const extras = loadExtras(userId);
-  const totalEarned = games.reduce((s, r) => s + r.points, 0);
+  // Earned points include the Supabase-mirrored pool (cross-device),
+  // so the balance matches the points shown everywhere else.
+  const totalEarned = Math.max(games.reduce((s, r) => s + r.points, 0), remoteEarned);
   const totalSpent = purchases.reduce((s, p) => s + p.cost, 0);
   const owned = (prefix: string) => new Set(purchases.filter((p) => p.itemId.startsWith(prefix)).map((p) => p.itemId));
   const ownedStyles = owned("style_");
@@ -2021,7 +2228,32 @@ Object.assign(handlers, {
     }
     return { imported };
   },
-  reportCheatAttempt: async () => ({ ok: true as const }),
+  reportCheatAttempt: async (args: Args) => {
+    // Recorded in the device admin store (the Pages counterpart of
+    // the server's cheat_events table): the admin panel's dossier and
+    // overview read these totals on this device. Same daily cap
+    // spirit as the server (300/day per account).
+    const session = await currentSession();
+    if (!session) return { recorded: false, total: 0 };
+    const store = loadAdminStore();
+    const mine = store.cheat[session.userId] ?? [];
+    const today = new Date().toISOString().slice(0, 10);
+    const todayCount = mine.filter((e) => e.createdAt.slice(0, 10) === today).length;
+    if (todayCount >= 300) return { recorded: false, total: mine.length };
+    const bankId = str(args.bankId);
+    const grade = bankId.split("-")[0] ?? str(args.grade);
+    const subject = bankId.split("-").slice(1).join("-") || str(args.subject);
+    mine.push({
+      subject,
+      grade,
+      examKind: args.examKind === "interactive" ? "interactive" : "standard",
+      kind: args.kind === "window_blur" ? "window_blur" : "tab_switch",
+      createdAt: new Date().toISOString(),
+    });
+    store.cheat[session.userId] = mine.slice(-500);
+    saveAdminStore(store);
+    return { recorded: true, total: mine.length };
+  },
 
   // ----- games -----
   recordGameResult: async (args: Args) => {
@@ -2070,7 +2302,11 @@ Object.assign(handlers, {
   },
   getGameStats: async (args: Args) => {
     const session = await requireSession();
-    return computeGameStats(loadGameResults(session.userId), str(args.today));
+    const remote = await fetchRemoteTotals(session);
+    return computeGameStats(loadGameResults(session.userId), str(args.today), {
+      remotePoints: remote.gamePoints,
+      levelOverride: overridesFor(session.userId).level,
+    });
   },
   recordBoardGameResult: async (args: Args) => {
     const session = await requireSession();
@@ -2094,7 +2330,7 @@ Object.assign(handlers, {
     });
     void mirrorGameResult(session, str(args.game), points);
     const totalPoints = loadGameResults(session.userId).reduce((s, r) => s + r.points, 0);
-    return { pointsAwarded: points, totalPoints, level: levelOfPoints(Math.max(0, totalPoints)) };
+    return { pointsAwarded: points, totalPoints, level: effectiveLevelOf(overridesFor(session.userId).level, Math.max(0, totalPoints)) };
   },
   recordPuzzleResult: async (args: Args) => {
     const session = await currentSession();
@@ -2209,52 +2445,101 @@ Object.assign(handlers, {
   getLeaderboards: async () => {
     const session = await currentSession();
     if (!session) return { games: [], scores: [], usage: [], me: null };
-    const profile = await fetchProfile(session);
-    const games = loadGameResults(session.userId);
-    const attempts = loadAttempts(session.userId);
-    const usage = loadUsage(session.userId);
-    const gamePoints = games.reduce((s, r) => s + r.points, 0);
-    const answered = attempts.reduce((s, r) => s + r.total, 0);
-    const correctTotal = attempts.reduce((s, r) => s + r.correct, 0);
-    const successPct = answered > 0 ? Math.round((correctTotal / answered) * 1000) / 10 : null;
-    const usageMinutes = Object.values(usage).reduce((s, m) => s + m, 0);
-    const rankPts = gamePoints + correctTotal * LEAGUE_EXAM_POINT_PER_CORRECT;
-    const entry = (points: number) => ({
-      rank: 1,
-      name: profile?.name ?? "",
-      avatarPreset: loadExtras(session.userId).avatarPreset,
-      avatarUrl: null,
-      profileStyle: loadExtras(session.userId).profileStyle,
-      rankTier: rankTierOf(rankPts),
-      points,
-      gamesPlayed: games.length,
-      successPct,
-      exams: attempts.length,
-      questionsAnswered: answered,
-      usageMinutes,
-      isMe: true,
-    });
+    // Cross-student boards from the shared Supabase tables (see the
+    // note above fetchAllRows): every account's totals are aggregated
+    // and ranked exactly like the hosted edition's boards; my own row
+    // is merged with this device's fuller local data (max per field),
+    // and my avatar/style come from my local extras like the server's
+    // profile fields.
+    const [profiles, totals] = await Promise.all([
+      fetchAllProfiles(session),
+      fetchAccountTotals(session),
+    ]);
+    const myGames = loadGameResults(session.userId);
+    const myAttempts = loadAttempts(session.userId);
+    const myUsage = loadUsage(session.userId);
+    interface BoardRow {
+      userId: string; name: string; gamePoints: number; gamesPlayed: number;
+      answered: number; correct: number; exams: number; usageMinutes: number;
+    }
+    const rowsByUser = new Map<string, BoardRow>();
+    for (const p of profiles) {
+      const t = totals.get(p.id);
+      rowsByUser.set(p.id, {
+        userId: p.id,
+        name: p.full_name,
+        gamePoints: t?.gamePoints ?? 0,
+        gamesPlayed: t?.gamesPlayed ?? 0,
+        answered: t?.questionsAnswered ?? 0,
+        correct: t?.correctAnswers ?? 0,
+        exams: t?.exams ?? 0,
+        usageMinutes: t?.usageMinutes ?? 0,
+      });
+    }
+    const mine = rowsByUser.get(session.userId) ?? {
+      userId: session.userId, name: "", gamePoints: 0, gamesPlayed: 0,
+      answered: 0, correct: 0, exams: 0, usageMinutes: 0,
+    };
+    mine.gamePoints = Math.max(mine.gamePoints, myGames.reduce((s, r) => s + r.points, 0));
+    mine.gamesPlayed = Math.max(mine.gamesPlayed, myGames.length);
+    mine.answered = Math.max(mine.answered, myAttempts.reduce((s, r) => s + r.total, 0));
+    mine.correct = Math.max(mine.correct, myAttempts.reduce((s, r) => s + r.correct, 0));
+    mine.exams = Math.max(mine.exams, myAttempts.length);
+    mine.usageMinutes = Math.max(mine.usageMinutes, Object.values(myUsage).reduce((s, m) => s + m, 0));
+    rowsByUser.set(session.userId, mine);
+    const all = [...rowsByUser.values()].filter((r) => r.name.length > 0);
+    const toEntry = (r: BoardRow, rank: number, points: number) => {
+      const isMe = r.userId === session.userId;
+      const extras = isMe ? loadExtras(r.userId) : null;
+      const rankPts = r.gamePoints + r.correct * LEAGUE_EXAM_POINT_PER_CORRECT;
+      return {
+        rank,
+        name: r.name,
+        avatarPreset: extras?.avatarPreset ?? null,
+        avatarUrl: null,
+        profileStyle: extras?.profileStyle ?? null,
+        rankTier: isMe ? rankInfoFromTotals(r.userId, r.gamePoints, r.correct).tier : rankTierOf(rankPts),
+        points,
+        gamesPlayed: r.gamesPlayed,
+        successPct: r.answered > 0 ? Math.round((r.correct / r.answered) * 1000) / 10 : null,
+        exams: r.exams,
+        questionsAnswered: r.answered,
+        usageMinutes: r.usageMinutes,
+        isMe,
+      };
+    };
+    const byGames = [...all].filter((r) => r.gamesPlayed > 0 || r.gamePoints !== 0)
+      .sort((a, b) => b.gamePoints - a.gamePoints);
+    const byScores = [...all].filter((r) => r.answered >= 10)
+      .sort((a, b) => (b.correct / Math.max(1, b.answered)) - (a.correct / Math.max(1, a.answered)));
+    const byUsage = [...all].filter((r) => r.usageMinutes > 0)
+      .sort((a, b) => b.usageMinutes - a.usageMinutes);
+    const rankOf = (list: BoardRow[]) => {
+      const i = list.findIndex((r) => r.userId === session.userId);
+      return i >= 0 ? i + 1 : null;
+    };
     return {
-      games: games.length > 0 ? [entry(gamePoints)] : [],
-      scores: attempts.length > 0 ? [entry(correctTotal * LEAGUE_EXAM_POINT_PER_CORRECT)] : [],
-      usage: usageMinutes > 0 ? [entry(usageMinutes)] : [],
+      games: byGames.slice(0, 10).map((r, i) => toEntry(r, i + 1, r.gamePoints)),
+      scores: byScores.slice(0, 10).map((r, i) => toEntry(r, i + 1, r.correct * LEAGUE_EXAM_POINT_PER_CORRECT)),
+      usage: byUsage.slice(0, 10).map((r, i) => toEntry(r, i + 1, r.usageMinutes)),
       me: {
-        gamesRank: games.length > 0 ? 1 : null,
-        gamesPoints: gamePoints,
-        scoresRank: attempts.length > 0 ? 1 : null,
-        successPct,
-        usageRank: usageMinutes > 0 ? 1 : null,
-        usageMinutes,
+        gamesRank: rankOf(byGames),
+        gamesPoints: mine.gamePoints,
+        scoresRank: rankOf(byScores),
+        successPct: mine.answered > 0 ? Math.round((mine.correct / mine.answered) * 1000) / 10 : null,
+        usageRank: rankOf(byUsage),
+        usageMinutes: mine.usageMinutes,
       },
     };
   },
   getWeeklyLeague: async (args: Args) => {
-    // The cross-student league needs the platform server (RLS gives
-    // each student only their own rows); in this edition the student
-    // sees their own week only — documented in PUBLISHING.md.
+    // The league across students: weekly points for other accounts
+    // come from their Supabase rows' timestamps (game_results and
+    // attempts carry created_at), my own week merges those with this
+    // device's exact local rows (max per component — the remote rows
+    // mirror mine plus anything earned on other devices).
     const today = str(args.today) || new Date().toISOString().slice(0, 10);
-    const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-    const weekStart = shiftLocalDate(today, -((dow + 6) % 7));
+    const weekStart = mondayOf(today);
     const weekEnd = shiftLocalDate(weekStart, 6);
     const prevWeekStart = shiftLocalDate(weekStart, -7);
     const prevWeekEnd = shiftLocalDate(weekStart, -1);
@@ -2262,44 +2547,96 @@ Object.assign(handlers, {
     if (!session) {
       return { weekStart, weekEnd, prevWeekStart, prevWeekEnd, entries: [], champions: [], me: null, myPrevRank: null, myPrevPoints: 0 };
     }
-    const weekPoints = (start: string, end: string) => {
-      const games = loadGameResults(session.userId).filter((r) => r.localDate >= start && r.localDate <= end);
-      const attempts = loadAttempts(session.userId).filter((a) => {
-        const day = a.createdAt.slice(0, 10);
-        return day >= start && day <= end;
-      });
-      const gamePoints = games.reduce((s, r) => s + r.points, 0);
-      const examPoints = attempts.reduce((s, r) => s + r.correct, 0) * LEAGUE_EXAM_POINT_PER_CORRECT;
-      return { gamePoints, examPoints, points: gamePoints + examPoints };
+    const [profiles, totals, gameRows, attemptRows] = await Promise.all([
+      fetchAllProfiles(session),
+      fetchAccountTotals(session),
+      fetchAllRows(session, "game_results", "user_id,points,created_at"),
+      fetchAllRows(session, "attempts", "user_id,score,created_at"),
+    ]);
+    const inRange = (createdAt: unknown, start: string, end: string) => {
+      if (typeof createdAt !== "string") return false;
+      const day = createdAt.slice(0, 10);
+      return day >= start && day <= end;
     };
-    const cur = weekPoints(weekStart, weekEnd);
-    const prev = weekPoints(prevWeekStart, prevWeekEnd);
-    const profile = await fetchProfile(session);
-    const extras = loadExtras(session.userId);
-    const allTimeRankPts = loadGameResults(session.userId).reduce((s, r) => s + r.points, 0)
-      + loadAttempts(session.userId).reduce((s, r) => s + r.correct, 0) * LEAGUE_EXAM_POINT_PER_CORRECT;
-    const entry = {
-      rank: 1,
-      name: profile?.name ?? "",
-      avatarPreset: extras.avatarPreset,
-      avatarUrl: null,
-      profileStyle: extras.profileStyle,
-      rankTier: rankTierOf(allTimeRankPts),
-      points: cur.points,
-      gamePoints: cur.gamePoints,
-      examPoints: cur.examPoints,
-      isMe: true,
+    interface WeekPts { gamePoints: number; examPoints: number }
+    const remoteWeek = (userId: string, start: string, end: string): WeekPts => {
+      const gp = gameRows.filter((r) => r.user_id === userId && inRange(r.created_at, start, end))
+        .reduce((s, r) => s + num(r.points), 0);
+      const ep = attemptRows.filter((r) => r.user_id === userId && inRange(r.created_at, start, end))
+        .reduce((s, r) => s + num(r.score), 0) * LEAGUE_EXAM_POINT_PER_CORRECT;
+      return { gamePoints: gp, examPoints: ep };
     };
+    const localWeek = (start: string, end: string): WeekPts => {
+      const gp = loadGameResults(session.userId)
+        .filter((r) => r.localDate >= start && r.localDate <= end)
+        .reduce((s, r) => s + r.points, 0);
+      const ep = loadAttempts(session.userId)
+        .filter((a) => { const d = a.createdAt.slice(0, 10); return d >= start && d <= end; })
+        .reduce((s, r) => s + r.correct, 0) * LEAGUE_EXAM_POINT_PER_CORRECT;
+      return { gamePoints: gp, examPoints: ep };
+    };
+    const myWeek = (start: string, end: string): WeekPts => {
+      const l = localWeek(start, end);
+      const r = remoteWeek(session.userId, start, end);
+      return { gamePoints: Math.max(l.gamePoints, r.gamePoints), examPoints: Math.max(l.examPoints, r.examPoints) };
+    };
+    const standings = (start: string, end: string) => {
+      const list = profiles.map((p) => {
+        const w = p.id === session.userId ? myWeek(start, end) : remoteWeek(p.id, start, end);
+        const t = totals.get(p.id);
+        const allTimePts = p.id === session.userId
+          ? Math.max(
+              loadGameResults(session.userId).reduce((s, r) => s + r.points, 0)
+                + loadAttempts(session.userId).reduce((s, r) => s + r.correct, 0) * LEAGUE_EXAM_POINT_PER_CORRECT,
+              (t?.gamePoints ?? 0) + (t?.correctAnswers ?? 0) * LEAGUE_EXAM_POINT_PER_CORRECT,
+            )
+          : (t?.gamePoints ?? 0) + (t?.correctAnswers ?? 0) * LEAGUE_EXAM_POINT_PER_CORRECT;
+        return {
+          userId: p.id,
+          name: p.full_name,
+          gamePoints: w.gamePoints,
+          examPoints: w.examPoints,
+          points: w.gamePoints + w.examPoints,
+          allTimePts,
+        };
+      }).filter((e) => e.points > 0 && e.name.length > 0)
+        .sort((a, b) => b.points - a.points);
+      return list;
+    };
+    const toEntry = (e: ReturnType<typeof standings>[number], i: number) => {
+      const isMe = e.userId === session.userId;
+      const extras = isMe ? loadExtras(e.userId) : null;
+      return {
+        rank: i + 1,
+        name: e.name,
+        avatarPreset: extras?.avatarPreset ?? null,
+        avatarUrl: null,
+        profileStyle: extras?.profileStyle ?? null,
+        rankTier: isMe
+          ? rankInfoFromTotals(e.userId, totals.get(e.userId)?.gamePoints ?? 0, totals.get(e.userId)?.correctAnswers ?? 0).tier
+          : rankTierOf(e.allTimePts),
+        points: e.points,
+        gamePoints: e.gamePoints,
+        examPoints: e.examPoints,
+        isMe,
+      };
+    };
+    const current = standings(weekStart, weekEnd);
+    const previous = standings(prevWeekStart, prevWeekEnd);
+    const myIdx = current.findIndex((e) => e.userId === session.userId);
+    const myPrevIdx = previous.findIndex((e) => e.userId === session.userId);
+    const cur = myWeek(weekStart, weekEnd);
+    const prev = myWeek(prevWeekStart, prevWeekEnd);
     return {
       weekStart,
       weekEnd,
       prevWeekStart,
       prevWeekEnd,
-      entries: cur.points > 0 ? [entry] : [],
-      champions: [],
-      me: cur.points > 0 ? { rank: 1, points: cur.points, gamePoints: cur.gamePoints, examPoints: cur.examPoints } : null,
-      myPrevRank: null,
-      myPrevPoints: prev.points,
+      entries: current.slice(0, 10).map(toEntry),
+      champions: previous.slice(0, 3).map(toEntry),
+      me: myIdx >= 0 ? { rank: myIdx + 1, points: cur.gamePoints + cur.examPoints, gamePoints: cur.gamePoints, examPoints: cur.examPoints } : null,
+      myPrevRank: myPrevIdx >= 0 ? myPrevIdx + 1 : null,
+      myPrevPoints: prev.gamePoints + prev.examPoints,
     };
   },
 
@@ -2381,7 +2718,8 @@ Object.assign(handlers, {
   // ----- points store -----
   getStore: async (args: Args) => {
     const session = await requireSession();
-    return storeState(session.userId, str(args.today));
+    const remote = await fetchRemoteTotals(session);
+    return storeState(session.userId, str(args.today), remote.gamePoints);
   },
   buyStoreItem: async (args: Args) => {
     const session = await currentSession();
@@ -2390,7 +2728,8 @@ Object.assign(handlers, {
     const extras = loadExtras(userId);
     const item = STORE_ITEMS.find((i) => i.id === str(args.itemId));
     if (!item) return { ok: false, error: "unknown_item", balance: 0, profileStyle: extras.profileStyle };
-    const state = storeState(userId, str(args.today));
+    const remote = await fetchRemoteTotals(session);
+    const state = storeState(userId, str(args.today), remote.gamePoints);
     if ((item.kind === "style" || item.kind === "companion" || item.kind === "robot") && state.items.find((i) => i.id === item.id)?.owned) {
       return { ok: false, error: "already_owned", balance: state.balance, profileStyle: state.profileStyle };
     }
@@ -2438,7 +2777,7 @@ Object.assign(handlers, {
     if (itemId !== null) {
       const def = COMPANION_ITEMS.find((i) => i.id === itemId);
       if (!def || def.slot !== str(args.slot)) return { ok: false, error: "unknown_item" };
-      const level = levelOfPoints(loadGameResults(session.userId).reduce((s, r) => s + r.points, 0));
+      const level = effectiveLevelOf(overridesFor(session.userId).level, loadGameResults(session.userId).reduce((s, r) => s + r.points, 0));
       const owned = loadPurchases(session.userId).some((p) => p.itemId === itemId);
       if (!owned && !(def.freeLevel !== null && level >= def.freeLevel)) return { ok: false, error: "not_owned" };
     }
@@ -2456,7 +2795,7 @@ Object.assign(handlers, {
     if (itemId !== null) {
       const owned = loadPurchases(session.userId).some((p) => p.itemId === itemId);
       const def = ROBOT_ITEMS.find((i) => i.id === itemId);
-      const level = levelOfPoints(loadGameResults(session.userId).reduce((s, r) => s + r.points, 0));
+      const level = effectiveLevelOf(overridesFor(session.userId).level, loadGameResults(session.userId).reduce((s, r) => s + r.points, 0));
       const free = def && def.freeLevel !== null && level >= def.freeLevel;
       if (!owned && !free) return { ok: false, error: "not_owned" };
     }
@@ -2544,6 +2883,1175 @@ Object.assign(handlers, {
       openMatchId: openMatch?.id ?? null,
       openMatchGame: openMatch?.game ?? null,
     };
+  },
+});
+
+// ---------- cross-account reads + admin helpers ----------
+//
+// The Supabase tables are the shared record for every account (the
+// hosted edition's database plays this role there). While the
+// project's current permissive policies stand, these reads return
+// every account's rows, so the leaderboards, the league and the
+// admin panel work across students exactly like the hosted edition.
+// After the owner runs the RLS-tightening script (an owner launch
+// step), the same reads return only the caller's own rows and the
+// boards degrade gracefully to the student's own numbers — the code
+// below never assumes which world it is in.
+
+interface SbProfileRow {
+  id: string;
+  email: string;
+  full_name: string;
+  role: string;
+  stage: string | null;
+  grade: string | null;
+  created_at: string;
+}
+
+async function fetchAllRows(
+  session: SbSession,
+  table: string,
+  select: string,
+  limit = 5000,
+): Promise<Record<string, unknown>[]> {
+  try {
+    const res = await sbFetch(
+      `/rest/v1/${table}?select=${select}&limit=${limit}`,
+      { method: "GET" },
+      session.accessToken,
+    );
+    return Array.isArray(res.body) ? (res.body as Record<string, unknown>[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function fetchAllProfiles(session: SbSession): Promise<SbProfileRow[]> {
+  const rows = await fetchAllRows(session, "profiles", "id,email,full_name,role,stage,grade,created_at", 500);
+  return rows.map((r) => ({
+    id: String(r.id ?? ""),
+    email: String(r.email ?? ""),
+    full_name: String(r.full_name ?? ""),
+    role: ["student", "parent", "teacher", "admin"].includes(String(r.role)) ? String(r.role) : "student",
+    stage: typeof r.stage === "string" ? r.stage : null,
+    grade: typeof r.grade === "string" ? r.grade : null,
+    created_at: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
+  })).filter((r) => r.id.length > 0);
+}
+
+function publicUserFromRow(row: SbProfileRow): PublicUser {
+  const extras = loadExtras(row.id);
+  const ban = loadAdminStore().bans[row.id];
+  return {
+    id: numericIdOf(row.id),
+    accountId: row.id,
+    supabaseId: row.id,
+    name: row.full_name,
+    identifier: row.email,
+    identifierType: "email",
+    role: row.role,
+    stage: row.stage,
+    grade: row.grade,
+    linkCode: linkCodeOf(row.id),
+    createdAt: row.created_at,
+    banned: Boolean(ban),
+    bannedAt: ban?.at ?? null,
+    banReason: ban?.reason ?? null,
+    avatarPreset: extras.avatarPreset,
+    avatarUrl: null,
+    profileStyle: extras.profileStyle,
+    companionHat: extras.companionHat,
+    companionOutfit: extras.companionOutfit,
+    companionAccessory: extras.companionAccessory,
+    robotOutfit: extras.robotOutfit,
+    robotColor: extras.robotColor,
+    robotAnim: extras.robotAnim,
+    robotHat: extras.robotHat,
+    robotAccessory: extras.robotAccessory,
+    robotEffect: extras.robotEffect,
+  };
+}
+
+async function requireAdminSession(): Promise<{ session: SbSession; profile: SbProfile } | null> {
+  const session = await currentSession();
+  if (!session) return null;
+  const profile = await fetchProfile(session);
+  if (!profile || profile.role !== "admin") return null;
+  return { session, profile };
+}
+
+async function resolveProfileRow(session: SbSession, numericId: number): Promise<SbProfileRow | null> {
+  const rows = await fetchAllProfiles(session);
+  return rows.find((r) => numericIdOf(r.id) === numericId) ?? null;
+}
+
+/** Per-account totals aggregated from the shared Supabase tables. */
+interface AccountTotals {
+  exams: number;
+  questionsAnswered: number;
+  correctAnswers: number;
+  gamePoints: number;
+  gamesPlayed: number;
+  usageMinutes: number;
+}
+
+async function fetchAccountTotals(session: SbSession): Promise<Map<string, AccountTotals>> {
+  const [attemptRows, gameRows, usageRows] = await Promise.all([
+    fetchAllRows(session, "attempts", "user_id,score,total"),
+    fetchAllRows(session, "game_results", "user_id,points"),
+    fetchAllRows(session, "usage_minutes", "user_id,minutes"),
+  ]);
+  const map = new Map<string, AccountTotals>();
+  const bump = (userId: unknown): AccountTotals | null => {
+    if (typeof userId !== "string" || !userId) return null;
+    const cur = map.get(userId) ?? { exams: 0, questionsAnswered: 0, correctAnswers: 0, gamePoints: 0, gamesPlayed: 0, usageMinutes: 0 };
+    map.set(userId, cur);
+    return cur;
+  };
+  for (const r of attemptRows) {
+    const c = bump(r.user_id);
+    if (c) { c.exams += 1; c.questionsAnswered += num(r.total); c.correctAnswers += num(r.score); }
+  }
+  for (const r of gameRows) {
+    const c = bump(r.user_id);
+    if (c) { c.gamePoints += num(r.points); c.gamesPlayed += 1; }
+  }
+  for (const r of usageRows) {
+    const c = bump(r.user_id);
+    if (c) c.usageMinutes += num(r.minutes);
+  }
+  return map;
+}
+
+/** Word tokens for the deterministic spoken-answer checks below.
+ *  Single DIGITS are kept: in the primary banks many correct answers
+ *  are one digit ("8"), and dropping them would leave an empty
+ *  answer key that "matches" anything. */
+function speechTokens(s: string): string[] {
+  return s
+    .toLowerCase()
+    .replace(/[ً-ٰٟ]/g, "")
+    .replace(/ـ/g, "")
+    .replace(/[إأآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[^a-z0-9؀-ۿ\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 || /^\d$/.test(w));
+}
+
+function mondayOf(day: string): string {
+  const dow = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return shiftLocalDate(day, -((dow + 6) % 7));
+}
+
+// ---------- board matchmaking + speaking practice + study tools ----------
+
+Object.assign(handlers, {
+  // ----- platform matchmaking over the realtime lobby -----
+  quickBoardMatch: async (args: Args) => {
+    const { rtQuickMatch } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    return rtQuickMatch(me, str(args.game) as import("../../server/src/boardgames").BoardGameKind);
+  },
+  listOpenMatches: async () => {
+    const { rtListOpenMatches } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    return rtListOpenMatches(me);
+  },
+  joinOpenMatch: async (args: Args) => {
+    const { rtJoinOpenMatch } = await import("./realtimeMatch");
+    const me = await rtPlayer();
+    return rtJoinOpenMatch(me, num(args.matchId));
+  },
+
+  // ----- oral exam sitting (questions sampled from the shipped bank) -----
+  startOralExam: async (args: Args) => {
+    await requireSession();
+    const sampled = await sampleBank({
+      bankId: str(args.bankId),
+      count: Math.min(10, Math.max(3, num(args.count) || 5)),
+      seed: num(args.seed),
+    });
+    return {
+      bankId: str(args.bankId),
+      total: sampled.total,
+      questions: sampled.questions.map((q) => ({ q: q.q })),
+    };
+  },
+  evaluateOralAnswer: async (args: Args) => {
+    // Deterministic grading against the question's OWN correct answer
+    // and explanation (the hosted edition grades with a model call;
+    // this edition has no server model, so it compares the student's
+    // words with the answer key's words — the verdict bands mirror
+    // the server's: correct ≥ 80, partial 40–79, wrong < 40).
+    await requireSession();
+    const sampled = await sampleBank({
+      bankId: str(args.bankId),
+      count: Math.min(10, Math.max(3, num(args.count) || 5)),
+      seed: num(args.seed),
+    });
+    const q = sampled.questions[num(args.index)];
+    if (!q) throw new Error("question_not_found");
+    const correctAnswer = q.options[q.answer] ?? "";
+    const heard = str(args.heard);
+    const heardSet = new Set(speechTokens(heard));
+    const answerTokens = [...new Set(speechTokens(correctAnswer))];
+    const whyTokens = [...new Set(speechTokens(q.why).filter((w) => w.length >= 3 && !answerTokens.includes(w)))].slice(0, 12);
+    const hitRatio = (tokens: string[]) =>
+      tokens.length === 0 ? 0 : tokens.filter((t) => heardSet.has(t)).length / tokens.length;
+    let score = Math.round(100 * (0.75 * hitRatio(answerTokens) + 0.25 * hitRatio(whyTokens)));
+    const normJoin = (s: string) => speechTokens(s).join(" ");
+    const normAnswer = normJoin(correctAnswer);
+    if (normAnswer && normJoin(heard).includes(normAnswer)) score = Math.max(score, 95);
+    score = Math.max(0, Math.min(100, score));
+    const verdict = score >= 80 ? ("correct" as const) : score >= 40 ? ("partial" as const) : ("wrong" as const);
+    const ar = args.lang === "ar";
+    const missing = correctAnswer
+      .split(/\s+/)
+      .filter((w) => w.replace(/[^\p{L}\p{N}]/gu, "").length >= 3 && !heardSet.has(speechTokens(w)[0] ?? ""))
+      .slice(0, 3);
+    const feedback = ar
+      ? verdict === "correct"
+        ? `أحسنت! إجابتك تحمل المعنى الصحيح. الإجابة الكاملة: ${correctAnswer}.`
+        : verdict === "partial"
+          ? `قريب! جزء من إجابتك صح، لكن لسه ناقصك${missing.length ? `: ${missing.join("، ")}` : " جزء من الإجابة"}. الإجابة الصحيحة: ${correctAnswer}.`
+          : `مش دي الإجابة المرة دي. الإجابة الصحيحة: ${correctAnswer} — اسمع الشرح وحاول تاني.`
+      : verdict === "correct"
+        ? `Well done! Your answer carries the right meaning. The full answer: ${correctAnswer}.`
+        : verdict === "partial"
+          ? `Close! Part of your answer is right, but you are still missing${missing.length ? `: ${missing.join(", ")}` : " part of the answer"}. The correct answer: ${correctAnswer}.`
+          : `Not this time. The correct answer: ${correctAnswer} — listen to the explanation and try again.`;
+    return { verdict, score, feedback, correctAnswer, why: q.why };
+  },
+
+  // ----- pronunciation + recitation coach notes (deterministic) -----
+  checkPronunciation: async (args: Args) => {
+    await requireSession();
+    const ar = args.lang === "ar";
+    const targetWords = str(args.target).split(/\s+/).filter(Boolean);
+    const heardSet = new Set(speechTokens(str(args.heard)));
+    const missed = targetWords.filter((w) => {
+      const t = speechTokens(w)[0];
+      return t ? !heardSet.has(t) : false;
+    });
+    const feedback = missed.length === 0
+      ? (ar
+        ? "ممتاز! نطقت كل كلمات الجملة تقريبًا صح. كمّل كده وحاول جملة أصعب."
+        : "Excellent! You pronounced nearly every word of the sentence correctly. Keep it up and try a harder sentence.")
+      : (ar
+        ? `كويس! ركّز على الكلمات دي وجرّب تنطقها تاني ببطء: ${missed.slice(0, 5).join("، ")}. اسمع النطق الصح وقلّده كلمة كلمة.`
+        : `Good try! Focus on these words and say them again slowly: ${missed.slice(0, 5).join(", ")}. Listen to the model voice and copy it word by word.`);
+    return { feedback };
+  },
+  checkRecitation: async (args: Args) => {
+    await requireSession();
+    const ar = args.lang === "ar";
+    const score = num(args.score);
+    const missed = Array.isArray(args.missed) ? args.missed.map((m) => String(m)).slice(0, 5) : [];
+    const wrong = Array.isArray(args.wrong)
+      ? (args.wrong as { expected?: unknown; said?: unknown }[]).slice(0, 3)
+      : [];
+    const parts: string[] = [];
+    if (ar) {
+      parts.push(score >= 100
+        ? "ما شاء الله! تسميع كامل من غير أي خطأ. جرّب نصًا أطول المرة الجاية."
+        : `أحسنت! سمّعت ${score}٪ من الكلمات صح.`);
+      if (missed.length) parts.push(`الكلمات اللي نسيتها: ${missed.join("، ")} — كرّر المقطع اللي فيه الكلمات دي ثلاث مرات واربطه باللي قبله.`);
+      if (wrong.length) parts.push(`وكلمات اتقالت غلط: ${wrong.map((w) => `${String(w.expected ?? "")} (قلت: ${String(w.said ?? "")})`).join("، ")}.`);
+      if (missed.length === 0 && wrong.length === 0 && score < 100) parts.push("راجع المواضع اللي وقفت عندها وكرّرها ببطء.");
+    } else {
+      parts.push(score >= 100
+        ? "Perfect recitation — every word right! Try a longer text next time."
+        : `Well done! You recited ${score}% of the words correctly.`);
+      if (missed.length) parts.push(`Words you missed: ${missed.join(", ")} — repeat the passage with these words three times and link it to what comes before.`);
+      if (wrong.length) parts.push(`Words said wrong: ${wrong.map((w) => `${String(w.expected ?? "")} (you said: ${String(w.said ?? "")})`).join(", ")}.`);
+      if (missed.length === 0 && wrong.length === 0 && score < 100) parts.push("Review the spots where you paused and repeat them slowly.");
+    }
+    return { feedback: parts.join(" ") };
+  },
+
+  // ----- learning path / analytics / exam night -----
+  getLearningPath: async (args: Args) => {
+    const session = await requireSession();
+    const bankId = str(args.bankId);
+    const topics = await bankTopics({ bankId });
+    const rows = loadAttempts(session.userId).filter((a) => a.bankId === bankId);
+    const byTopic = new Map<string, { attempts: number; bestPct: number | null; passed: boolean }>();
+    for (const r of rows) {
+      if (!r.topic) continue;
+      const cur = byTopic.get(r.topic) ?? { attempts: 0, bestPct: null, passed: false };
+      cur.attempts += 1;
+      cur.bestPct = cur.bestPct === null ? r.scorePct : Math.max(cur.bestPct, r.scorePct);
+      if (r.total >= 5 && r.scorePct >= 60) cur.passed = true;
+      byTopic.set(r.topic, cur);
+    }
+    let chainUnlocked = true;
+    const stages = topics.topics.map((tp) => {
+      const info = byTopic.get(tp.name);
+      const passed = info?.passed ?? false;
+      const unlocked = chainUnlocked;
+      chainUnlocked = chainUnlocked && passed;
+      return {
+        name: tp.name,
+        count: tp.count,
+        attempts: info?.attempts ?? 0,
+        bestPct: info?.bestPct ?? null,
+        passed,
+        unlocked,
+      };
+    });
+    return { bankId, total: topics.total, passedCount: stages.filter((s) => s.passed).length, stages };
+  },
+  getAnalytics: async () => {
+    const session = await requireSession();
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const thisMonday = mondayOf(todayUtc);
+    const weeks: string[] = [];
+    for (let i = 7; i >= 0; i--) weeks.push(shiftLocalDate(thisMonday, -7 * i));
+    const weekIndex = new Map(weeks.map((w, i) => [w, i]));
+    type Bucket = { correct: number; total: number; attempts: number };
+    const blankBuckets = (): Bucket[] => weeks.map(() => ({ correct: 0, total: 0, attempts: 0 }));
+    const overallBuckets = blankBuckets();
+    const subjectBuckets = new Map<string, Bucket[]>();
+    for (const r of loadAttempts(session.userId)) {
+      const idx = weekIndex.get(mondayOf(r.createdAt.slice(0, 10)));
+      if (idx === undefined) continue;
+      const ob = overallBuckets[idx]!;
+      ob.correct += r.correct; ob.total += r.total; ob.attempts += 1;
+      let sb = subjectBuckets.get(r.subject);
+      if (!sb) { sb = blankBuckets(); subjectBuckets.set(r.subject, sb); }
+      const b = sb[idx]!;
+      b.correct += r.correct; b.total += r.total; b.attempts += 1;
+    }
+    const pct = (b: Bucket): number | null => (b.total > 0 ? Math.round((b.correct / b.total) * 1000) / 10 : null);
+    const toPoints = (buckets: Bucket[]) => buckets.map((b, i) => ({
+      weekStart: weeks[i]!,
+      avgPct: pct(b),
+      attempts: b.attempts,
+      questions: b.total,
+    }));
+    const subjects = [...subjectBuckets.entries()].map(([subject, buckets]) => {
+      const active = buckets.filter((b) => b.attempts > 0);
+      let trend: "up" | "down" | "flat" | "new" = "new";
+      if (active.length >= 2) {
+        const half = Math.floor(active.length / 2);
+        const avgOf = (bs: Bucket[]): number => {
+          const c = bs.reduce((s, b) => s + b.correct, 0);
+          const t = bs.reduce((s, b) => s + b.total, 0);
+          return t > 0 ? (c / t) * 100 : 0;
+        };
+        const diff = avgOf(active.slice(half)) - avgOf(active.slice(0, half));
+        trend = diff >= 5 ? "up" : diff <= -5 ? "down" : "flat";
+      }
+      const totalCorrect = buckets.reduce((s, b) => s + b.correct, 0);
+      const totalQuestions = buckets.reduce((s, b) => s + b.total, 0);
+      return {
+        subject,
+        points: toPoints(buckets),
+        trend,
+        avgPct: totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 1000) / 10 : null,
+        attempts: buckets.reduce((s, b) => s + b.attempts, 0),
+      };
+    }).sort((a, b) => b.attempts - a.attempts);
+    return { weeks, subjects, overall: toPoints(overallBuckets) };
+  },
+  getExamNightSession: async (args: Args) => {
+    const session = await requireSession();
+    const bankId = str(args.bankId);
+    const today = str(args.today);
+    let seed = numericIdOf(session.userId) * 7919;
+    for (let i = 0; i < today.length; i++) seed += today.charCodeAt(i) * (i + 3);
+    const topics = await bankTopics({ bankId });
+    const summaries: { topic: string; script: string; facts: number }[] = [];
+    for (const tp of topics.topics.slice(0, 3)) {
+      try {
+        const s = await topicScript({ bankId, topic: tp.name });
+        if (s.facts > 0 && s.script.trim().length > 0) {
+          summaries.push({ topic: tp.name, script: s.script, facts: s.facts });
+        }
+      } catch { /* a topic without a summary is skipped */ }
+    }
+    const sampled = await sampleBank({ bankId, count: 20, seed });
+    return { bankId, summaries, questions: sampled.questions };
+  },
+
+  // ----- term favourites (stored per account on this device) -----
+  getTermFavorites: async () => {
+    const session = await requireSession();
+    return { favorites: readJson<string[]>(`${DATA_PREFIX}termfavs.${session.userId}`, []) };
+  },
+  toggleTermFavorite: async (args: Args) => {
+    const session = await requireSession();
+    const termId = str(args.termId);
+    const key = `${DATA_PREFIX}termfavs.${session.userId}`;
+    const favs = readJson<string[]>(key, []);
+    if (favs.includes(termId)) {
+      writeJson(key, favs.filter((f) => f !== termId));
+      return { ok: true as const, favorite: false };
+    }
+    writeJson(key, [...favs, termId]);
+    return { ok: true as const, favorite: true };
+  },
+
+  // ----- games leaderboard across accounts (Supabase totals) -----
+  getGameLeaderboard: async () => {
+    const session = await currentSession();
+    if (!session) return { entries: [], me: null };
+    const [profiles, totals] = await Promise.all([fetchAllProfiles(session), fetchAccountTotals(session)]);
+    const nameOf = new Map(profiles.map((p) => [p.id, p.full_name]));
+    const ranked = [...totals.entries()]
+      .map(([userId, v]) => ({ userId, name: nameOf.get(userId) ?? "", points: v.gamePoints, games: v.gamesPlayed, correct: v.correctAnswers }))
+      .filter((e) => e.name.length > 0)
+      .sort((a, b) => b.points - a.points || (a.userId < b.userId ? -1 : 1));
+    const myIndex = ranked.findIndex((e) => e.userId === session.userId);
+    return {
+      entries: ranked.slice(0, 10).map((e, i) => ({
+        rank: i + 1,
+        name: e.name,
+        points: e.points,
+        gamesPlayed: e.games,
+        isMe: e.userId === session.userId,
+        rankTier: rankInfoFromTotals(e.userId, e.points, e.correct).tier,
+      })),
+      me: myIndex >= 0 ? { rank: myIndex + 1, points: ranked[myIndex]!.points } : null,
+    };
+  },
+
+  // ----- guardian links (parent/teacher ↔ student) -----
+  linkStudent: async (args: Args) => {
+    const session = await currentSession();
+    if (!session) return { ok: false, error: "unauthorized", student: null };
+    const profile = await fetchProfile(session);
+    if (!profile) return { ok: false, error: "unauthorized", student: null };
+    if (profile.role === "student") return { ok: false, error: "not_guardian", student: null };
+    const key = str(args.studentKey).trim();
+    const keyUpper = key.toUpperCase();
+    // The student is found among the accounts known to this device
+    // (the local registry) or, while the shared profile reads are
+    // open, among all Supabase profiles — by email or link code.
+    let target: { userId: string; email: string; name: string } | null = null;
+    const reg = loadRegistry().find(
+      (e) => e.userId !== session.userId && (e.email.toLowerCase() === key.toLowerCase() || e.linkCode === keyUpper),
+    );
+    if (reg) target = { userId: reg.userId, email: reg.email, name: reg.name };
+    if (!target) {
+      const rows = await fetchAllProfiles(session);
+      const row = rows.find(
+        (r) => r.id !== session.userId && r.role === "student"
+          && (r.email.toLowerCase() === key.toLowerCase() || linkCodeOf(r.id) === keyUpper),
+      );
+      if (row) target = { userId: row.id, email: row.email, name: row.full_name };
+    }
+    if (!target) return { ok: false, error: "student_not_found", student: null };
+    const store = loadAdminStore();
+    const mine = store.links[session.userId] ?? [];
+    if (!mine.includes(target.userId)) {
+      store.links[session.userId] = [...mine, target.userId];
+      saveAdminStore(store);
+    }
+    const row = (await fetchAllProfiles(session)).find((r) => r.id === target!.userId);
+    const student = row
+      ? publicUserFromRow(row)
+      : publicUserFromRow({
+          id: target.userId, email: target.email, full_name: target.name,
+          role: "student", stage: null, grade: null, created_at: new Date().toISOString(),
+        });
+    return { ok: true, error: null, student };
+  },
+  getLinkedStudents: async () => {
+    const session = await currentSession();
+    if (!session) return { students: [] };
+    const profile = await fetchProfile(session);
+    if (!profile || profile.role === "student") return { students: [] };
+    const linkedIds = loadAdminStore().links[session.userId] ?? [];
+    if (linkedIds.length === 0) return { students: [] };
+    const [profiles, totals] = await Promise.all([fetchAllProfiles(session), fetchAccountTotals(session)]);
+    const out = [];
+    for (const studentId of linkedIds) {
+      const row = profiles.find((r) => r.id === studentId);
+      const local = loadAttempts(studentId);
+      let stats;
+      let lastAttemptAt: string | null = null;
+      if (local.length > 0) {
+        stats = statsOf(local);
+        lastAttemptAt = local[local.length - 1]?.createdAt ?? null;
+      } else {
+        const t = totals.get(studentId);
+        stats = {
+          exams: t?.exams ?? 0,
+          questionsAnswered: t?.questionsAnswered ?? 0,
+          correctTotal: t?.correctAnswers ?? 0,
+          avgPct: t && t.questionsAnswered > 0 ? Math.round((t.correctAnswers / t.questionsAnswered) * 1000) / 10 : 0,
+          bestPct: 0,
+        };
+      }
+      out.push({
+        user: row ? publicUserFromRow(row) : publicUserFromRow({
+          id: studentId, email: "", full_name: "", role: "student", stage: null, grade: null,
+          created_at: new Date().toISOString(),
+        }),
+        stats,
+        lastAttemptAt,
+      });
+    }
+    return { students: out };
+  },
+  getStudentProgress: async (args: Args) => {
+    const empty = { student: null, attempts: [], stats: statsOf([]) };
+    const session = await currentSession();
+    if (!session) return empty;
+    const profile = await fetchProfile(session);
+    if (!profile || profile.role === "student") return empty;
+    const linkedIds = loadAdminStore().links[session.userId] ?? [];
+    const profiles = await fetchAllProfiles(session);
+    const row = profiles.find((r) => numericIdOf(r.id) === num(args.studentId));
+    if (!row || !linkedIds.includes(row.id)) return empty;
+    const local = loadAttempts(row.id);
+    const limit = Math.min(100, Math.max(1, num(args.limit) || 30));
+    if (local.length > 0) {
+      const sorted = [...local].sort((a, b) => b.id - a.id);
+      return { student: publicUserFromRow(row), attempts: sorted.slice(0, limit).map(attemptSummary), stats: statsOf(local) };
+    }
+    const attemptRows = await fetchAllRows(session, "attempts", "user_id,subject,score,total,created_at");
+    const mine = attemptRows.filter((r) => r.user_id === row.id);
+    const pseudo: LocalAttempt[] = mine.map((r, i) => {
+      const total = num(r.total);
+      const correct = num(r.score);
+      return {
+        id: i + 1, bankId: "", stage: "", grade: "", subject: String(r.subject ?? ""),
+        topic: null, mode: "exam", total, correct,
+        scorePct: total > 0 ? Math.round((correct / total) * 1000) / 10 : 0,
+        durationSec: 0, timeLimitSec: null,
+        createdAt: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
+        detail: [],
+      };
+    }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    return { student: publicUserFromRow(row), attempts: pseudo.slice(0, limit).map(attemptSummary), stats: statsOf(pseudo) };
+  },
+
+  // ----- official announcements & contests -----
+  getAnnouncements: async () => {
+    const session = await currentSession();
+    if (!session) return { ok: false, items: [] };
+    const profile = await fetchProfile(session);
+    if (!profile) return { ok: false, items: [] };
+    const store = loadAdminStore();
+    const visible = profile.role === "student"
+      ? store.announcements.filter((a) => a.targetGrade === null || a.targetGrade === profile.grade)
+      : store.announcements;
+    return {
+      ok: true,
+      items: [...visible].sort((a, b) => b.id - a.id).map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        title: a.title,
+        body: a.body,
+        prize: a.prize,
+        targetGrade: a.targetGrade,
+        endsAt: a.endsAt,
+        entriesCount: (store.announcementEntries[String(a.id)] ?? []).length,
+        entered: (store.announcementEntries[String(a.id)] ?? []).includes(session.userId),
+        createdAt: a.createdAt,
+      })),
+    };
+  },
+  joinOfficialContest: async (args: Args) => {
+    const fail = (error: string) => ({ ok: false, error, entered: false, entriesCount: 0 });
+    const session = await currentSession();
+    if (!session) return fail("unauthorized");
+    const profile = await fetchProfile(session);
+    if (!profile) return fail("unauthorized");
+    if (profile.role !== "student") return fail("students_only");
+    const store = loadAdminStore();
+    const ann = store.announcements.find((a) => a.id === num(args.announcementId));
+    if (!ann) return fail("not_found");
+    if (ann.kind !== "contest") return fail("not_contest");
+    if (ann.targetGrade !== null && ann.targetGrade !== profile.grade) return fail("wrong_grade");
+    if (ann.endsAt && ann.endsAt < Date.now()) return fail("contest_ended");
+    const key = String(ann.id);
+    const entries = store.announcementEntries[key] ?? [];
+    if (!entries.includes(session.userId)) {
+      store.announcementEntries[key] = [...entries, session.userId];
+      saveAdminStore(store);
+    }
+    return { ok: true, error: null, entered: true, entriesCount: (store.announcementEntries[key] ?? []).length };
+  },
+});
+
+// ---------- admin panel (لوحة المدير) ----------
+//
+// Mirrors the hosted edition's admin actions. Account data comes
+// from the shared Supabase tables (profiles / attempts / game_results
+// / usage_minutes), so the panel sees every account, and role changes
+// + points adjustments are written back to those same tables — they
+// take effect for the student on every device. State that has no
+// Supabase table (bans, level/rank overrides for accounts never seen
+// on this device, announcements, contest entries, curriculum facts)
+// lives in the device admin store / facts override and is enforced
+// and shown on this device; overrides for accounts that sign in here
+// are ALSO written into their own extras so their screens honour
+// them. The owner account is bootstrapped to admin in fetchProfile,
+// exactly like the server.
+
+Object.assign(handlers, {
+  adminOverview: async () => {
+    const empty = {
+      totals: { users: 0, students: 0, parents: 0, teachers: 0, admins: 0, banned: 0, attempts: 0, questionsAnswered: 0, gameResults: 0, gamePoints: 0, usageMinutes: 0, cheatAttempts: 0 },
+      recentUsers: [] as { id: number; name: string; identifier: string; role: string; createdAt: string }[],
+      recentAttempts: [] as Record<string, unknown>[],
+    };
+    const admin = await requireAdminSession();
+    if (!admin) return empty;
+    const [profiles, totals, attemptRows] = await Promise.all([
+      fetchAllProfiles(admin.session),
+      fetchAccountTotals(admin.session),
+      fetchAllRows(admin.session, "attempts", "user_id,subject,score,total,created_at"),
+    ]);
+    const store = loadAdminStore();
+    const agg = [...totals.values()].reduce(
+      (s, t) => ({
+        attempts: s.attempts + t.exams,
+        questionsAnswered: s.questionsAnswered + t.questionsAnswered,
+        gameResults: s.gameResults + t.gamesPlayed,
+        gamePoints: s.gamePoints + t.gamePoints,
+        usageMinutes: s.usageMinutes + t.usageMinutes,
+      }),
+      { attempts: 0, questionsAnswered: 0, gameResults: 0, gamePoints: 0, usageMinutes: 0 },
+    );
+    const byRole = (r: string) => profiles.filter((p) => p.role === r).length;
+    const nameOf = new Map(profiles.map((p) => [p.id, p.full_name]));
+    const recentAttempts = [...attemptRows]
+      .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))
+      .slice(0, 10)
+      .map((r, i) => {
+        const total = num(r.total);
+        const correct = num(r.score);
+        return {
+          id: i + 1,
+          bankId: "",
+          stage: "",
+          grade: "",
+          subject: String(r.subject ?? ""),
+          topic: null,
+          mode: "exam",
+          total,
+          correct,
+          scorePct: total > 0 ? Math.round((correct / total) * 1000) / 10 : 0,
+          durationSec: 0,
+          timeLimitSec: null,
+          createdAt: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
+          userName: typeof r.user_id === "string" ? (nameOf.get(r.user_id) ?? null) : null,
+        };
+      });
+    return {
+      totals: {
+        users: profiles.length,
+        students: byRole("student"),
+        parents: byRole("parent"),
+        teachers: byRole("teacher"),
+        admins: byRole("admin"),
+        banned: Object.keys(store.bans).length,
+        attempts: agg.attempts,
+        questionsAnswered: agg.questionsAnswered,
+        gameResults: agg.gameResults,
+        gamePoints: agg.gamePoints,
+        usageMinutes: agg.usageMinutes,
+        cheatAttempts: Object.values(store.cheat).reduce((s, evs) => s + evs.length, 0),
+      },
+      recentUsers: [...profiles]
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, 10)
+        .map((p) => ({ id: numericIdOf(p.id), name: p.full_name, identifier: p.email, role: p.role, createdAt: p.created_at })),
+      recentAttempts,
+    };
+  },
+
+  adminPublishReadiness: async () => {
+    const empty = {
+      isAdmin: false,
+      supabaseUrl: SUPABASE_URL,
+      supabaseAuthOk: false,
+      supabaseTablesOk: false,
+      supabaseError: null as string | null,
+      accounts: 0,
+      attempts: 0,
+      pagesConfigReady: false,
+      rlsScriptReady: false,
+      publishingGuideReady: false,
+      anonKeyOnly: false,
+      gitRepoReady: false,
+      gitBranch: null as string | null,
+      gitRemote: null as string | null,
+      gitHasCommit: false,
+    };
+    const admin = await requireAdminSession();
+    if (!admin) return empty;
+    // Live probes, never assumed — the same discipline as the server:
+    // Auth answers for the session, the data tables answer a read.
+    let authOk = false;
+    let tablesOk = false;
+    let error: string | null = "supabase_unreachable";
+    try {
+      const me = await sbFetch("/auth/v1/user", { method: "GET" }, admin.session.accessToken);
+      authOk = me.status >= 200 && me.status < 300;
+      if (authOk) error = null;
+    } catch { /* keep unreachable */ }
+    let accounts = 0;
+    let attempts = 0;
+    try {
+      const profiles = await fetchAllProfiles(admin.session);
+      accounts = profiles.length;
+      const attemptRows = await fetchAllRows(admin.session, "attempts", "user_id", 5000);
+      attempts = attemptRows.length;
+      tablesOk = true;
+    } catch { /* tables stay not-ok */ }
+    return {
+      ...empty,
+      isAdmin: true,
+      supabaseAuthOk: authOk,
+      supabaseTablesOk: tablesOk,
+      supabaseError: error,
+      accounts,
+      attempts,
+      // This build IS the Pages edition, and the launch kit ships
+      // inside it — those three checks are true by construction here.
+      pagesConfigReady: true,
+      rlsScriptReady: PUBLISH_RLS_SQL.length > 0,
+      publishingGuideReady: PUBLISH_GUIDE_MD.length > 0,
+      // Only the public anon key exists in this bundle (the panel's
+      // own scan in the hosted edition checks the same invariant).
+      anonKeyOnly: !SUPABASE_ANON_KEY.includes("service_role"),
+      // Git state cannot be read from a browser; the panel lists the
+      // repo steps as owner steps, so these stay honestly unverified.
+      gitRepoReady: false,
+      gitBranch: null,
+      gitRemote: null,
+      gitHasCommit: false,
+    };
+  },
+
+  adminListUsers: async () => {
+    const admin = await requireAdminSession();
+    if (!admin) return { users: [] };
+    const [profiles, totals] = await Promise.all([
+      fetchAllProfiles(admin.session),
+      fetchAccountTotals(admin.session),
+    ]);
+    const store = loadAdminStore();
+    const users = [...profiles]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, 500)
+      .map((row) => {
+        const t = totals.get(row.id) ?? { exams: 0, questionsAnswered: 0, correctAnswers: 0, gamePoints: 0, gamesPlayed: 0, usageMinutes: 0 };
+        const rank = rankInfoFromTotals(row.id, t.gamePoints, t.correctAnswers);
+        return {
+          ...publicUserFromRow(row),
+          exams: t.exams,
+          questionsAnswered: t.questionsAnswered,
+          gamePoints: t.gamePoints,
+          gamesPlayed: t.gamesPlayed,
+          usageMinutes: t.usageMinutes,
+          cheatAttempts: (store.cheat[row.id] ?? []).length,
+          level: effectiveLevelOf(rank.levelOverride, t.gamePoints),
+          rankTier: rank.tier,
+          levelOverride: rank.levelOverride,
+          rankOverride: rank.rankOverride,
+        };
+      });
+    return { users };
+  },
+
+  adminSetUserRole: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized", user: null };
+    const target = await resolveProfileRow(admin.session, num(args.userId));
+    if (!target) return { ok: false, error: "user_not_found", user: null };
+    if (target.id === admin.session.userId) return { ok: false, error: "cannot_change_own_role", user: null };
+    const role = str(args.role);
+    if (!["student", "parent", "teacher", "admin"].includes(role)) return { ok: false, error: "invalid_role", user: null };
+    if (target.email === OWNER_ADMIN_EMAIL && role !== "admin") return { ok: false, error: "owner_locked", user: null };
+    try {
+      const res = await sbFetch(
+        `/rest/v1/profiles?id=eq.${target.id}`,
+        { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ role }) },
+        admin.session.accessToken,
+      );
+      if (res.status < 200 || res.status >= 300) return { ok: false, error: "role_write_failed", user: null };
+    } catch {
+      return { ok: false, error: "role_write_failed", user: null };
+    }
+    return { ok: true, error: null, user: publicUserFromRow({ ...target, role }) };
+  },
+
+  adminBanUser: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized", user: null };
+    const target = await resolveProfileRow(admin.session, num(args.userId));
+    if (!target) return { ok: false, error: "user_not_found", user: null };
+    if (target.id === admin.session.userId) return { ok: false, error: "cannot_ban_self", user: null };
+    if (target.email === OWNER_ADMIN_EMAIL) return { ok: false, error: "owner_locked", user: null };
+    const store = loadAdminStore();
+    const reason = typeof args.reason === "string" && args.reason.trim() ? args.reason.trim().slice(0, 200) : null;
+    store.bans[target.id] = { at: new Date().toISOString(), reason };
+    saveAdminStore(store);
+    return { ok: true, error: null, user: publicUserFromRow(target) };
+  },
+
+  adminUnbanUser: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized", user: null };
+    const target = await resolveProfileRow(admin.session, num(args.userId));
+    if (!target) return { ok: false, error: "user_not_found", user: null };
+    const store = loadAdminStore();
+    delete store.bans[target.id];
+    saveAdminStore(store);
+    return { ok: true, error: null, user: publicUserFromRow(target) };
+  },
+
+  adminListBannedUsers: async () => {
+    const admin = await requireAdminSession();
+    if (!admin) return { users: [] };
+    const store = loadAdminStore();
+    const bannedIds = Object.keys(store.bans);
+    if (bannedIds.length === 0) return { users: [] };
+    const profiles = await fetchAllProfiles(admin.session);
+    const users = bannedIds
+      .map((id) => profiles.find((p) => p.id === id))
+      .filter((p): p is SbProfileRow => Boolean(p))
+      .sort((a, b) => (store.bans[b.id]?.at ?? "").localeCompare(store.bans[a.id]?.at ?? ""))
+      .map((row) => publicUserFromRow(row));
+    return { users };
+  },
+
+  adminUserProgress: async (args: Args) => {
+    const emptyDetails = {
+      usageMinutes: 0,
+      activeDays: 0,
+      usageDays: [] as { date: string; minutes: number }[],
+      subjectGrades: [] as { subject: string; grade: string; exams: number; questions: number; correct: number; avgPct: number; bestPct: number }[],
+      examCount: 0,
+      practiceCount: 0,
+      gamesPlayed: 0,
+      gamePoints: 0,
+      level: 1,
+      levelOverride: null as number | null,
+      rankOverride: null as string | null,
+      rank: { tier: "bronze" as const, points: 0, gamePoints: 0, examPoints: 0, nextAt: 300 as number | null, granted: false, levelOverride: null, rankOverride: null },
+      duelsPlayed: 0,
+      duelsWon: 0,
+      certificates: 0,
+      cheatAttempts: 0,
+      cheatEvents: [] as StoredCheatEvent[],
+    };
+    const empty = { user: null, attempts: [], stats: statsOf([]), details: emptyDetails };
+    const admin = await requireAdminSession();
+    if (!admin) return empty;
+    const target = await resolveProfileRow(admin.session, num(args.userId));
+    if (!target) return empty;
+    const limit = Math.min(100, Math.max(1, num(args.limit) || 30));
+    // Full detail exists locally when the account is used on this
+    // device; otherwise the dossier is built from the shared
+    // Supabase summaries (subject/score/total per attempt).
+    const local = loadAttempts(target.id);
+    let attempts: LocalAttempt[] = local;
+    if (local.length === 0) {
+      const attemptRows = await fetchAllRows(admin.session, "attempts", "user_id,subject,score,total,created_at");
+      attempts = attemptRows
+        .filter((r) => r.user_id === target.id)
+        .map((r, i) => {
+          const total = num(r.total);
+          const correct = num(r.score);
+          return {
+            id: i + 1, bankId: "", stage: "", grade: "", subject: String(r.subject ?? ""),
+            topic: null, mode: "exam", total, correct,
+            scorePct: total > 0 ? Math.round((correct / total) * 1000) / 10 : 0,
+            durationSec: 0, timeLimitSec: null,
+            createdAt: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
+            detail: [],
+          };
+        });
+    }
+    const sorted = [...attempts].sort((a, b) => b.id - a.id || (a.createdAt < b.createdAt ? 1 : -1));
+    const localGames = loadGameResults(target.id);
+    const totals = await fetchAccountTotals(admin.session);
+    const t = totals.get(target.id);
+    const gamePoints = Math.max(localGames.reduce((s, r) => s + r.points, 0), t?.gamePoints ?? 0);
+    const gamesPlayed = Math.max(localGames.length, t?.gamesPlayed ?? 0);
+    const correctAnswers = Math.max(
+      attempts.reduce((s, r) => s + r.correct, 0),
+      t?.correctAnswers ?? 0,
+    );
+    // Usage: local per-day rows when present, else Supabase rows.
+    const localUsage = loadUsage(target.id);
+    let usageDays: { date: string; minutes: number }[] = [];
+    if (Object.keys(localUsage).length > 0) {
+      usageDays = Object.entries(localUsage)
+        .map(([date, minutes]) => ({ date, minutes }))
+        .sort((a, b) => b.date.localeCompare(a.date));
+    } else {
+      const usageRows = await fetchAllRows(admin.session, "usage_minutes", "user_id,local_date,minutes");
+      const byDay = new Map<string, number>();
+      for (const r of usageRows) {
+        if (r.user_id !== target.id) continue;
+        const day = typeof r.local_date === "string" ? r.local_date : "";
+        if (day) byDay.set(day, (byDay.get(day) ?? 0) + num(r.minutes));
+      }
+      usageDays = [...byDay.entries()].map(([date, minutes]) => ({ date, minutes })).sort((a, b) => b.date.localeCompare(a.date));
+    }
+    const bySubject = new Map<string, { subject: string; grade: string; exams: number; questions: number; correct: number; pctSum: number; bestPct: number }>();
+    for (const a of attempts) {
+      const key = `${a.subject}|${a.grade}`;
+      const cur = bySubject.get(key) ?? { subject: a.subject, grade: a.grade, exams: 0, questions: 0, correct: 0, pctSum: 0, bestPct: 0 };
+      cur.exams += 1;
+      cur.questions += a.total;
+      cur.correct += a.correct;
+      cur.pctSum += a.scorePct;
+      cur.bestPct = Math.max(cur.bestPct, a.scorePct);
+      bySubject.set(key, cur);
+    }
+    const subjectGrades = [...bySubject.values()]
+      .map((s) => ({
+        subject: s.subject, grade: s.grade, exams: s.exams, questions: s.questions, correct: s.correct,
+        avgPct: s.exams ? Math.round((s.pctSum / s.exams) * 10) / 10 : 0,
+        bestPct: s.bestPct,
+      }))
+      .sort((a, b) => b.exams - a.exams);
+    const rank = rankInfoFromTotals(target.id, gamePoints, correctAnswers);
+    const store = loadAdminStore();
+    const cheatEvents = [...(store.cheat[target.id] ?? [])].reverse();
+    return {
+      user: publicUserFromRow(target),
+      attempts: sorted.slice(0, limit).map(attemptSummary),
+      stats: statsOf(attempts),
+      details: {
+        usageMinutes: usageDays.reduce((s, d) => s + d.minutes, 0),
+        activeDays: usageDays.length,
+        usageDays: usageDays.slice(0, 60),
+        subjectGrades,
+        examCount: attempts.filter((a) => a.mode === "exam").length,
+        practiceCount: attempts.filter((a) => a.mode === "practice").length,
+        gamesPlayed,
+        gamePoints,
+        level: effectiveLevelOf(rank.levelOverride, gamePoints),
+        levelOverride: rank.levelOverride,
+        rankOverride: rank.rankOverride,
+        rank,
+        duelsPlayed: 0,
+        duelsWon: 0,
+        certificates: local.length > 0 || localGames.length > 0
+          ? certificateStates(target.id).filter((s) => s.earned).length
+          : 0,
+        cheatAttempts: cheatEvents.length,
+        cheatEvents: cheatEvents.slice(0, 20),
+      },
+    };
+  },
+
+  adminAdjustPoints: async (args: Args) => {
+    const denied = { ok: false, appliedDelta: 0, gamePoints: 0, level: 1, rank: null };
+    const admin = await requireAdminSession();
+    if (!admin) return { ...denied, error: "unauthorized" };
+    const target = await resolveProfileRow(admin.session, num(args.userId));
+    if (!target) return { ...denied, error: "user_not_found" };
+    const mode = str(args.mode);
+    const amount = Math.trunc(num(args.amount));
+    if (mode === "add" && amount === 0) return { ...denied, error: "invalid_amount" };
+    if (mode === "set" && amount < 0) return { ...denied, error: "invalid_amount" };
+    if (mode !== "add" && mode !== "set") return { ...denied, error: "invalid_amount" };
+    const totals = await fetchAccountTotals(admin.session);
+    const localRows = loadGameResults(target.id);
+    const localTotal = localRows.reduce((s, r) => s + r.points, 0);
+    const current = Math.max(localTotal, totals.get(target.id)?.gamePoints ?? 0);
+    let delta = mode === "add" ? amount : amount - current;
+    if (current + delta < 0) delta = -current;
+    if (delta !== 0) {
+      // The adjustment is one 'admin' row in the shared points pool —
+      // written to Supabase so it follows the account everywhere, and
+      // mirrored into the local pool when the account is used here.
+      let wroteRemote = false;
+      try {
+        const res = await sbFetch(
+          "/rest/v1/game_results",
+          {
+            method: "POST",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ user_id: target.id, game: "admin", points: delta }),
+          },
+          admin.session.accessToken,
+        );
+        wroteRemote = res.status >= 200 && res.status < 300;
+      } catch { /* handled below */ }
+      const hasLocalPool = localRows.length > 0 || target.id === admin.session.userId || loadRegistry().some((e) => e.userId === target.id);
+      if (hasLocalPool) {
+        const today = typeof args.localDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.localDate)
+          ? args.localDate
+          : new Date().toISOString().slice(0, 10);
+        localRows.push({
+          id: nextLocalId(localRows),
+          gameType: "admin",
+          subject: "admin",
+          grade: "",
+          points: delta,
+          correct: 0,
+          total: 0,
+          dailyBonus: false,
+          localDate: today,
+          createdAt: new Date().toISOString(),
+        });
+        saveGameResults(target.id, localRows);
+      }
+      if (!wroteRemote && !hasLocalPool) return { ...denied, error: "points_write_failed" };
+      remoteTotalsCache.delete(target.id);
+    }
+    const gamePoints = current + delta;
+    const totalsAfter = await fetchAccountTotals(admin.session);
+    const correctAnswers = totalsAfter.get(target.id)?.correctAnswers ?? 0;
+    return {
+      ok: true,
+      error: null,
+      appliedDelta: delta,
+      gamePoints,
+      level: effectiveLevelOf(overridesFor(target.id).level, gamePoints),
+      rank: rankInfoFromTotals(target.id, gamePoints, correctAnswers),
+    };
+  },
+
+  adminSetLevelRank: async (args: Args) => {
+    const denied = { ok: false, gamePoints: 0, level: 1, levelOverride: null, rank: null };
+    const admin = await requireAdminSession();
+    if (!admin) return { ...denied, error: "unauthorized" };
+    const target = await resolveProfileRow(admin.session, num(args.userId));
+    if (!target) return { ...denied, error: "user_not_found" };
+    const setLevel = args.setLevel === true;
+    const setRank = args.setRank === true;
+    if (!setLevel && !setRank) return { ...denied, error: "nothing_to_set" };
+    const store = loadAdminStore();
+    const current = store.overrides[target.id] ?? { level: null, rank: null };
+    const next: AdminOverride = {
+      level: setLevel ? (typeof args.level === "number" ? Math.min(100, Math.max(1, Math.trunc(args.level))) : null) : current.level,
+      rank: setRank ? (typeof args.rankTier === "string" && ["bronze", "silver", "gold", "diamond", "super", "legendary", "global"].includes(args.rankTier) ? args.rankTier : null) : current.rank,
+    };
+    store.overrides[target.id] = next;
+    saveAdminStore(store);
+    // When the account is used on this device, its own extras carry
+    // the override too, so every one of its screens honours it.
+    const extras = loadExtras(target.id);
+    extras.levelOverride = next.level;
+    extras.rankOverride = next.rank;
+    saveExtras(target.id, extras);
+    const totals = await fetchAccountTotals(admin.session);
+    const t = totals.get(target.id);
+    const gamePoints = Math.max(loadGameResults(target.id).reduce((s, r) => s + r.points, 0), t?.gamePoints ?? 0);
+    return {
+      ok: true,
+      error: null,
+      gamePoints,
+      level: effectiveLevelOf(next.level, gamePoints),
+      levelOverride: next.level,
+      rank: rankInfoFromTotals(target.id, gamePoints, t?.correctAnswers ?? 0),
+    };
+  },
+
+  // ----- curriculum facts (حقائق المنهج الحالي) -----
+  adminListCurriculumFacts: async () => {
+    const admin = await requireAdminSession();
+    if (!admin) return { facts: [] };
+    return {
+      facts: getEffectiveFacts().map((f, i) => ({
+        id: i + 1,
+        factKey: f.key || null,
+        factAr: f.factAr,
+        factEn: f.factEn,
+        keywords: f.keywords,
+        updatedAt: Date.now(),
+      })),
+    };
+  },
+  adminUpsertCurriculumFact: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized" };
+    const factAr = str(args.factAr).trim();
+    const factEn = str(args.factEn).trim();
+    const keywords = str(args.keywords).trim();
+    if (factAr.length < 5 || factEn.length < 5) return { ok: false, error: "invalid_fact" };
+    const facts = getEffectiveFacts().map((f) => ({ ...f }));
+    const id = num(args.id);
+    if (id > 0) {
+      const idx = id - 1;
+      if (!facts[idx]) return { ok: false, error: "fact_not_found" };
+      facts[idx] = { ...facts[idx]!, factAr, factEn, keywords };
+    } else {
+      facts.push({ key: "", factAr, factEn, keywords });
+    }
+    writeJson(FACTS_OVERRIDE_KEY, facts);
+    return { ok: true, error: null };
+  },
+  adminDeleteCurriculumFact: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized" };
+    const facts = getEffectiveFacts().filter((_, i) => i !== num(args.id) - 1);
+    writeJson(FACTS_OVERRIDE_KEY, facts);
+    return { ok: true, error: null };
+  },
+
+  // ----- announcements & contests (admin side) -----
+  adminListAnnouncements: async () => {
+    const admin = await requireAdminSession();
+    if (!admin) return { items: [] };
+    const store = loadAdminStore();
+    return {
+      items: [...store.announcements].sort((a, b) => b.id - a.id).map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        title: a.title,
+        body: a.body,
+        prize: a.prize,
+        targetGrade: a.targetGrade,
+        endsAt: a.endsAt,
+        entriesCount: (store.announcementEntries[String(a.id)] ?? []).length,
+        createdAt: a.createdAt,
+      })),
+    };
+  },
+  adminUpsertAnnouncement: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized", id: null };
+    const kind = args.kind === "contest" ? ("contest" as const) : ("announcement" as const);
+    const title = str(args.title).trim();
+    const body = str(args.body).trim();
+    if (title.length < 3 || body.length < 5) return { ok: false, error: "invalid_announcement", id: null };
+    const prize = kind === "contest" && typeof args.prize === "string" && args.prize.trim() ? args.prize.trim().slice(0, 300) : null;
+    const targetGrade = typeof args.targetGrade === "string" && /^(prim|prep|sec)[1-6]$/.test(args.targetGrade) ? args.targetGrade : null;
+    let endsAt: number | null = null;
+    if (typeof args.endsAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.endsAt)) {
+      const d = new Date(`${args.endsAt}T23:59:59`);
+      if (Number.isNaN(d.getTime())) return { ok: false, error: "invalid_date", id: null };
+      endsAt = d.getTime();
+    }
+    const store = loadAdminStore();
+    const id = num(args.id);
+    if (id > 0) {
+      const existing = store.announcements.find((a) => a.id === id);
+      if (!existing) return { ok: false, error: "not_found", id: null };
+      Object.assign(existing, { kind, title, body, prize, targetGrade, endsAt });
+      saveAdminStore(store);
+      return { ok: true, error: null, id };
+    }
+    const newId = store.announcements.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+    store.announcements.push({ id: newId, kind, title, body, prize, targetGrade, endsAt, createdAt: Date.now() });
+    saveAdminStore(store);
+    return { ok: true, error: null, id: newId };
+  },
+  adminDeleteAnnouncement: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized" };
+    const store = loadAdminStore();
+    const id = num(args.id);
+    store.announcements = store.announcements.filter((a) => a.id !== id);
+    delete store.announcementEntries[String(id)];
+    saveAdminStore(store);
+    return { ok: true, error: null };
   },
 });
 

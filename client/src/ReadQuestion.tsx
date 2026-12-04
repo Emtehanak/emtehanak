@@ -23,7 +23,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Pause, Play, Square, Volume2 } from "lucide-react";
 import { api } from "./api";
+import { isStaticEdition } from "./edition";
+import { SegmentSpeaker, speechLangOf } from "./voice";
 import { t, type Lang } from "./i18n";
+
+// GitHub Pages edition: no platform voice server — the question is
+// re-derived locally from the sitting's own sampling coordinates
+// (the static startExam samples the shipped bank with the same
+// logic), composed into the same spoken form the server composes
+// (question + choices only — never the answer), and spoken by the
+// browser's own voice.
+const STATIC_VOICE = isStaticEdition();
+const LETTERS_AR = ["ألف", "باء", "جيم", "دال", "هاء", "واو"];
+const LETTERS_EN = ["A", "B", "C", "D", "E", "F"];
 
 // Only one question reading plays at a time across the whole page:
 // starting one stops whichever other was speaking.
@@ -44,6 +56,7 @@ export function ReadQuestionButton({ token, bankId, seed, count, topic, index, l
   const [failed, setFailed] = useState(false);
 
   const sessionRef = useRef(0);
+  const speakerRef = useRef<SegmentSpeaker | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   // Chunk audio results, keyed by part, for THIS question only (the
   // cache is dropped whenever the question coordinates change).
@@ -58,6 +71,7 @@ export function ReadQuestionButton({ token, bankId, seed, count, topic, index, l
   const stop = useCallback(() => {
     sessionRef.current += 1;
     audioRef.current?.pause();
+    speakerRef.current?.stop();
     setPlaying(false);
     setPaused(false);
     setPreparing(false);
@@ -77,6 +91,53 @@ export function ReadQuestionButton({ token, bankId, seed, count, topic, index, l
 
   const playFrom = useCallback(async (startPart: number) => {
     if (activeStop && activeStop !== stop) activeStop();
+    if (STATIC_VOICE) {
+      const session = ++sessionRef.current;
+      setFailed(false);
+      setPreparing(true);
+      try {
+        const exam = await api.startExam({ token, bankId, count, seed, topic: topic ?? undefined });
+        if (session !== sessionRef.current) return;
+        const q = exam.questions[index];
+        if (!q) throw new Error("question_not_found");
+        const speechLang = speechLangOf([q.q, ...q.options].join(" "));
+        const letters = speechLang === "ar" ? LETTERS_AR : LETTERS_EN;
+        const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+        const choices = q.options.map(
+          (o, i) => `${speechLang === "ar" ? "الاختيار" : "Choice"} ${letters[i] ?? i + 1}: ${clean(o)}`,
+        );
+        const text = speechLang === "ar"
+          ? `السؤال: ${clean(q.q)}. الاختيارات: ${choices.join(". ")}.`
+          : `The question: ${clean(q.q)}. The choices: ${choices.join(". ")}.`;
+        if (!speakerRef.current) {
+          speakerRef.current = new SegmentSpeaker((speaking) => {
+            if (!speaking) {
+              setPlaying(false);
+              setPaused(false);
+              setPreparing(false);
+            }
+          });
+        }
+        const ok = speakerRef.current.speakSegments([text], speechLang, 0, () => undefined);
+        if (session !== sessionRef.current) return;
+        if (!ok) {
+          setFailed(true);
+          setPreparing(false);
+          return;
+        }
+        activeStop = stop;
+        setPreparing(false);
+        setPlaying(true);
+        setPaused(false);
+      } catch {
+        if (session === sessionRef.current) {
+          setFailed(true);
+          setPreparing(false);
+          setPlaying(false);
+        }
+      }
+      return;
+    }
     const session = ++sessionRef.current;
     setFailed(false);
     setPreparing(true);
@@ -151,8 +212,19 @@ export function ReadQuestionButton({ token, bankId, seed, count, topic, index, l
   }, [coords, stop]);
 
   const togglePause = () => {
+    if (!playing) return;
+    if (STATIC_VOICE) {
+      if (paused) {
+        speakerRef.current?.resume();
+        setPaused(false);
+      } else {
+        speakerRef.current?.pause();
+        setPaused(true);
+      }
+      return;
+    }
     const el = audioRef.current;
-    if (!el || !playing) return;
+    if (!el) return;
     if (paused) {
       void el.play().catch(() => undefined);
       setPaused(false);
