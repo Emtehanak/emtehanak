@@ -30,6 +30,17 @@ function loadStaticClient(): Promise<ActionClient> {
         {
           get(_target, prop) {
             if (typeof prop !== "string") return undefined;
+            // CRITICAL: this proxy is the resolution value of the
+            // promise above, so the runtime reads `.then` off it to
+            // check for a thenable. Answering with a function here
+            // makes the proxy a FAKE thenable whose "then" dispatches
+            // a bogus action and never calls resolve — every awaited
+            // static action then hangs forever with no network call
+            // and no error (the post-login freeze/blank page on the
+            // GitHub Pages edition, diagnosed live 2026-12-04: the
+            // only dispatch ever observed was the literal name
+            // "then"). The proxy must NOT look thenable.
+            if (prop === "then") return undefined;
             return (args: Record<string, unknown>) => dispatchStaticAction(prop, args ?? {});
           },
         },
@@ -45,6 +56,9 @@ export const api: ActionClient = new Proxy(
   {
     get(_target, prop) {
       if (typeof prop !== "string") return undefined;
+      // Same thenable trap as in loadStaticClient: never answer
+      // `.then`, or anything awaiting this object stalls forever.
+      if (prop === "then") return undefined;
       if (!isStaticEdition()) {
         const client = serverClient as unknown as Record<string, unknown>;
         return client[prop];

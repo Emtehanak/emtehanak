@@ -295,10 +295,16 @@ export const PrivilegedContracts = definePrivilegedContracts({
   // Every handler is best-effort: it reports { ok: false, error } instead of
   // throwing, so the platform's own server stays the always-available
   // fallback whenever Supabase is unreachable or rejects the call.
+  // The four Auth contracts get a 50s ceiling: sbFetch allows an Auth
+  // call two 20s attempts plus a 1s pause (~41s worst case), and the
+  // executor's timeout must outlast that instead of killing a sign-in
+  // or code send that was about to succeed (the old 20s ceiling sat
+  // under the project's real ~11s OTP-send time once any retry or
+  // queueing was added).
   supabaseSendOtp: {
     request: z.object({ email: z.string().email().max(120) }),
     response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
-    timeoutMs: 20000,
+    timeoutMs: 50000,
   },
   supabaseVerifyOtp: {
     request: z.object({ email: z.string().email().max(120), code: z.string().regex(/^[0-9]{8}$/) }),
@@ -307,7 +313,7 @@ export const PrivilegedContracts = definePrivilegedContracts({
       supabaseUserId: z.string().nullable(),
       error: z.string().nullable(),
     }),
-    timeoutMs: 20000,
+    timeoutMs: 50000,
   },
   supabaseSignUp: {
     request: z.object({
@@ -319,7 +325,7 @@ export const PrivilegedContracts = definePrivilegedContracts({
       supabaseUserId: z.string().nullable(),
       error: z.string().nullable(),
     }),
-    timeoutMs: 20000,
+    timeoutMs: 50000,
   },
   supabasePasswordSignIn: {
     request: z.object({
@@ -331,7 +337,7 @@ export const PrivilegedContracts = definePrivilegedContracts({
       supabaseUserId: z.string().nullable(),
       error: z.string().nullable(),
     }),
-    timeoutMs: 20000,
+    timeoutMs: 50000,
   },
   supabaseSyncProfile: {
     request: z.object({
@@ -373,7 +379,9 @@ export const PrivilegedContracts = definePrivilegedContracts({
       tablesOk: z.boolean(),
       error: z.string().nullable(),
     }),
-    timeoutMs: 20000,
+    // Two sequential probes (Auth health, then a tables read): the
+    // ceiling must cover both sbFetch budgets back to back.
+    timeoutMs: 60000,
   },
   launchPrepStatus: {
     // REAL on-disk verification of the public-launch preparation — nothing
@@ -740,31 +748,62 @@ function mulberry32(seed: number): () => number {
 
 type SbResult = { status: number; body: unknown };
 
+/** Budgets for Supabase calls from the platform server. Auth calls are
+ *  SLOW against this project in practice — measured directly against
+ *  the live project (2026-12-04): ~8s for a password grant and ~11s
+ *  for an OTP email send, because the send goes out through the SMTP
+ *  provider before GoTrue answers. The old flat 8s abort therefore cut
+ *  EVERY emailed-code send off mid-flight (and half the password
+ *  grants), so the hosted edition reported Supabase "unreachable" and
+ *  silently fell back to on-screen codes while the owner waited for an
+ *  email that was never going to arrive. Auth calls now get a 20s
+ *  per-attempt budget plus ONE retry on a network-level failure (a
+ *  dropped connection: fetch rejects with no response at all). Our own
+ *  timeout abort is NOT retried — the request already had its full
+ *  budget — and an HTTP response, even an error one, is an answer and
+ *  is returned, never retried. (A retried OTP send whose first attempt
+ *  did reach GoTrue lands on Supabase's ~60s resend cooldown, which
+ *  the callers already read as "code already sent".) Data calls get
+ *  15s and no retry: they are best-effort mirrors. */
+const SB_AUTH_ATTEMPT_MS = 20000;
+const SB_DATA_MS = 15000;
+
 async function sbFetch(path: string, init: RequestInit): Promise<SbResult> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    const res = await fetch(`${SUPABASE_URL}${path}`, {
-      ...init,
-      signal: controller.signal,
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        "Content-Type": "application/json",
-        ...(init.headers ?? {}),
-      },
-    });
-    const text = await res.text();
-    let body: unknown = null;
+  const isAuth = path.startsWith("/auth/");
+  const budget = isAuth ? SB_AUTH_ATTEMPT_MS : SB_DATA_MS;
+  const maxAttempts = isAuth ? 2 : 1;
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (attempt > 1) await new Promise((r) => setTimeout(r, 1000));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), budget);
     try {
-      body = text ? JSON.parse(text) : null;
-    } catch {
-      body = text;
+      const res = await fetch(`${SUPABASE_URL}${path}`, {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          "Content-Type": "application/json",
+          ...(init.headers ?? {}),
+        },
+      });
+      const text = await res.text();
+      let body: unknown = null;
+      try {
+        body = text ? JSON.parse(text) : null;
+      } catch {
+        body = text;
+      }
+      return { status: res.status, body };
+    } catch (e) {
+      lastError = e;
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
+    } finally {
+      clearTimeout(timer);
     }
-    return { status: res.status, body };
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastError instanceof Error ? lastError : new Error("supabase_unreachable");
 }
 
 function sbErrorText(body: unknown, status: number): string {

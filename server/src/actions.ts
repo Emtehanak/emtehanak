@@ -221,11 +221,12 @@ const authResultSchema = z.object({
   token: z.string().nullable(),
   user: publicUserSchema.nullable(),
   claimed: z.number(),
-  // Two-step verification (added per owner request: even a correct
-  // password — at sign-in or at account creation — must be followed by a
-  // one-time code before any session is issued). When true, `token` is
-  // null and the client must collect the code and finish through
-  // `verifyLoginCode`. The channel/code fields mirror `requestLoginCode`:
+  // Two-step verification at REGISTRATION: a newly created account must
+  // be confirmed with a one-time code before its first session is
+  // issued (when true, `token` is null and the client collects the code
+  // and finishes through `verifyLoginCode`). Password SIGN-IN no longer
+  // sets this — a correct password returns the session directly (see
+  // `login`). The channel/code fields mirror `requestLoginCode`:
   // 'supabase' = an 8-digit code was emailed (plus a local 6-digit
   // `verificationBackupCode` for the link-instead-of-code email case);
   // 'local' = the platform's own 6-digit code in `verificationCode`.
@@ -627,8 +628,10 @@ type VerificationIssue = {
 };
 
 /**
- * Issues the mandatory second-step code after a password was proven (at
- * sign-in or at registration). Same channel rules as `requestLoginCode`:
+ * Issues the confirmation code a NEW account must pass after
+ * registration before its first session is issued. (Password sign-in
+ * no longer issues one — it opens the session directly; see `login`.)
+ * Same channel rules as `requestLoginCode`:
  * email accounts get the Supabase-emailed 8-digit code (with a local
  * 6-digit backup for the link-instead-of-code email case, and the ~60s
  * resend cooldown treated as "already sent", not a failure); everything
@@ -4404,8 +4407,8 @@ export const Actions = {
 
   login: defineAction({
     description:
-      "Verifies email/phone + password, then requires a one-time verification code before any session is issued (security step requested by the owner). A banned account is refused right after the password check with error 'account_banned' — no code is issued: the response has requiresVerification=true with the code channel — an 8-digit code emailed via Supabase for linked email accounts (plus a local 6-digit backup code), or the platform's own 6-digit code shown on screen for phone/unlinked accounts. The client finishes with verifyLoginCode, which issues the session and claims any pre-account guest progress. For an email account not yet linked to Supabase, a successful password is also tried against Supabase Auth (best effort) so the account picks up its permanent Supabase UUID.",
-    privileged: [PrivilegedContracts.supabasePasswordSignIn, PrivilegedContracts.supabaseSyncProfile, PrivilegedContracts.supabaseSendOtp],
+      "Verifies email/phone + password and issues the session IMMEDIATELY on a correct password (one-step sign-in, owner's final decision 2026-12-04: the mandatory emailed-code step that used to follow the password check was the wall that kept him out of his own platform — the code send runs through the project's SMTP, which is currently failing, so the emailed code never arrived and sign-in could not complete at all; the GitHub Pages edition had already dropped the step for the same reason). A banned account is refused right after the password check with error 'account_banned' — no session is issued. On success the response is the full session result (token + user) and any pre-account guest progress is claimed. For an email account not yet linked to Supabase, a successful password is also tried against Supabase Auth (best effort) so the account picks up its permanent Supabase UUID. Signing in WITH a one-time code instead of a password remains available as its own path (requestLoginCode / verifyLoginCode), and registration still verifies new accounts with a code before their first session.",
+    privileged: [PrivilegedContracts.supabasePasswordSignIn, PrivilegedContracts.supabaseSyncProfile],
     request: z.object({
       identifier: z.string().trim().min(3).max(120),
       password: z.string().min(1).max(72),
@@ -4443,12 +4446,14 @@ export const Actions = {
           // Linking is best effort; OTP sign-in can link the account later.
         }
       }
-      // No session yet: a correct password still has to pass the
-      // one-time-code step (verifyLoginCode issues the session and
-      // claims guest progress there).
-      const verification = await issueVerificationCode(ctx, finalUser);
+      // One-step sign-in: the proven password opens the session right
+      // here — no emailed-code step chained after it (see the action
+      // description for why that step was removed). Guest progress
+      // claimed exactly as the code path claims it.
+      const claimed = await claimLegacyAttempts(ctx, finalUser.id);
+      const token = await createSession(ctx, finalUser.id, args.remember);
       ctx.invalidateQueries();
-      return authPending(finalUser, verification);
+      return authSuccess(token, finalUser, claimed);
     },
   }),
 
@@ -4627,16 +4632,16 @@ export const Actions = {
 
   requestPasswordReset: defineAction({
     description:
-      "Starts password recovery for an email/phone identifier: creates a 6-digit code valid for 15 minutes and returns it as the delivery channel (no mail/SMS provider is connected yet).",
+      "Starts password recovery for an email/phone identifier: creates a 6-digit code valid for 15 minutes and returns it as the delivery channel (no mail/SMS provider is connected yet). In the GitHub Pages edition the recovery email is sent by Supabase instead (code stays null) and a failed/timed-out send answers ok=false with error 'email_send_failed'.",
     request: z.object({ identifier: z.string().trim().min(3).max(120) }),
-    response: z.object({ ok: z.boolean(), code: z.string().nullable(), expiresInMinutes: z.number() }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable(), code: z.string().nullable(), expiresInMinutes: z.number() }),
     async handler(ctx, args) {
       const ident = normalizeIdentifier(args.identifier);
-      if (!ident) return { ok: true, code: null, expiresInMinutes: 15 };
+      if (!ident) return { ok: true, error: null, code: null, expiresInMinutes: 15 };
       const db = ctx.db<typeof schema>();
       const rows = await db.select().from(schema.users).where(eq(schema.users.identifier, ident.identifier)).limit(1);
       const user = rows[0];
-      if (!user) return { ok: true, code: null, expiresInMinutes: 15 };
+      if (!user) return { ok: true, error: null, code: null, expiresInMinutes: 15 };
       await db.delete(schema.passwordResets).where(eq(schema.passwordResets.userId, user.id));
       const bytes = new Uint8Array(4);
       crypto.getRandomValues(bytes);
@@ -4647,7 +4652,7 @@ export const Actions = {
         codeHash: await sha256Hex(`${user.id}:${code}`),
         expiresAt: new Date(Date.now() + 15 * 60 * 1000),
       });
-      return { ok: true, code, expiresInMinutes: 15 };
+      return { ok: true, error: null, code, expiresInMinutes: 15 };
     },
   }),
 
@@ -4684,6 +4689,26 @@ export const Actions = {
       await db.delete(schema.passwordResets).where(eq(schema.passwordResets.userId, user.id));
       await db.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
       return { ok: true, error: null };
+    },
+  }),
+
+  getPasswordRecovery: defineAction({
+    description:
+      "Reports whether this page load arrived from a Supabase password-recovery email link (GitHub Pages edition: the link lands with a recovery session in the URL hash, which the static backend captures and holds). The hosted edition never receives such links — its recovery is the on-screen code flow — so it always answers pending=false. `error` carries the recovery link's failure code (e.g. 'otp_expired') when the link itself was rejected.",
+    request: z.object({}),
+    response: z.object({ pending: z.boolean(), email: z.string().nullable(), error: z.string().nullable() }),
+    async handler() {
+      return { pending: false, email: null, error: null };
+    },
+  }),
+
+  completePasswordRecovery: defineAction({
+    description:
+      "Finishes a Supabase recovery-link sign-in (GitHub Pages edition): sets the new password on the held recovery session via Supabase Auth (PUT /auth/v1/user) and returns the full sign-in result, so the student lands inside the platform. Only the static backend can have a pending recovery; the hosted edition answers error 'recovery_not_available'.",
+    request: z.object({ newPassword: z.string().min(1).max(72) }),
+    response: authResultSchema,
+    async handler() {
+      return authFail("recovery_not_available");
     },
   }),
 
@@ -4766,7 +4791,7 @@ export const Actions = {
 
   verifyLoginCode: defineAction({
     description:
-      "Completes sign-in with the one-time code for this email/phone — this is both the code-only sign-in path and the mandatory second step after a correct password (sign-in or registration). A banned account is refused with error 'account_banned' before any code is checked: an 8-digit code for an email account is verified by Supabase Auth, and success links the account to its permanent Supabase UUID (the migration path for pre-existing local accounts) and mirrors its profile; a 6-digit code is verified against the platform's own server — that covers the phone/fallback channel and the backup code issued alongside every emailed Supabase code (for when the email arrives as a sign-in link instead of a code). Only a successful verify issues a session token; it also migrates the account onto its permanent stable UUID if it somehow lacks one and claims any pre-account guest progress.",
+      "Completes sign-in with the one-time code for this email/phone — this is both the code-only sign-in path (its own tab on the sign-in screen) and the confirmation step that issues a newly REGISTERED account its first session (password sign-in itself is one-step and never lands here). A banned account is refused with error 'account_banned' before any code is checked: an 8-digit code for an email account is verified by Supabase Auth, and success links the account to its permanent Supabase UUID (the migration path for pre-existing local accounts) and mirrors its profile; a 6-digit code is verified against the platform's own server — that covers the phone/fallback channel and the backup code issued alongside every emailed Supabase code (for when the email arrives as a sign-in link instead of a code). Only a successful verify issues a session token; it also migrates the account onto its permanent stable UUID if it somehow lacks one and claims any pre-account guest progress.",
     privileged: [PrivilegedContracts.supabaseVerifyOtp, PrivilegedContracts.supabaseSyncProfile],
     request: z.object({
       identifier: z.string().trim().min(3).max(120),
