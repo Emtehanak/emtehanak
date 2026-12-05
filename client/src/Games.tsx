@@ -157,6 +157,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: ShieldCheck, title: lang === "ar" ? "اختبار الأمن السيبراني للأطفال" : "Cyber safety for kids quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "rhetoric":
       return { Icon: Feather, title: lang === "ar" ? "اختبار ورشة البلاغة العربية" : "Arabic rhetoric workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "projectile":
+      return { Icon: Target, title: lang === "ar" ? "اختبار محاكاة حركة المقذوفات" : "Projectile motion simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":

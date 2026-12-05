@@ -78,6 +78,7 @@ import { NileJourneyScreen } from "./NileJourney";
 import { PharaohsMuseumScreen } from "./PharaohsMuseum";
 import { EnglishChatScreen } from "./EnglishChat";
 import { BuoyancyLabScreen } from "./BuoyancyLab";
+import { ProjectileLabScreen } from "./ProjectileLab";
 import { CyberSafetyScreen } from "./CyberSafety";
 import { RhetoricWorkshopScreen } from "./RhetoricWorkshop";
 import { WeatherStationScreen } from "./WeatherStation";
@@ -3416,6 +3417,7 @@ export function App() {
   const [volcanoOpen, setVolcanoOpen] = useState(false);
   const [waterCycleOpen, setWaterCycleOpen] = useState(false);
   const [buoyancyOpen, setBuoyancyOpen] = useState(false);
+  const [projectileOpen, setProjectileOpen] = useState(false);
   const [cyberOpen, setCyberOpen] = useState(false);
   const [rhetoricOpen, setRhetoricOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
@@ -3475,7 +3477,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || cyberOpen || rhetoricOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || cyberOpen || rhetoricOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4589,6 +4591,31 @@ export function App() {
     );
   }
 
+  // Projectile motion simulation (محاكاة حركة المقذوفات): a
+  // cannon the student aims with the real equations — angle
+  // (10–80°) and speed (10–60 m/s) sliders, three real gravities
+  // (Earth 9.8, Moon 1.62, Mars 3.71 m/s²) in free play, the true
+  // parabola drawn dashed before the shot and flown animated, the
+  // range / peak height / flight time from their real formulas,
+  // six target challenges (four on the ground, two on 12 m and
+  // 18 m towers, all on Earth gravity and all solvable inside the
+  // slider ranges), six learn cards, and a 6-question final quiz
+  // paying real points through recordChallengeResult (kind
+  // "projectile"). Progress persists on the device; finishing
+  // every station earns the Sharpshooter badge. Opened from the
+  // lab folder's hands-on labs sub-folder. (First of the seven
+  // newly chosen features, 2026-12-05; the remaining six land one
+  // by one in later edits.)
+  if (projectileOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <ProjectileLabScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setProjectileOpen(false)} />
+      </div>
+    );
+  }
+
   // Cyber safety for kids (الأمن السيبراني للأطفال): six short
   // safety lessons (strong passwords, suspicious links, personal
   // information, strangers online, privacy & app permissions,
@@ -5530,7 +5557,7 @@ export function App() {
           {
             id: "lab-hands", icon: FlaskConical,
             title: lang === "ar" ? "معامل وتجارب عملية" : "Hands-on Labs & Experiments",
-            desc: lang === "ar" ? "المعمل العلمي ومعمل الكيمياء ومطبخ الكيمياء ومختبر خلط الألوان وبناء الدوائر الكهربية والرسم الهندسي التفاعلي ومختبر القياس والأدوات وتجربة الطفو والغوص" : "The science lab, the chemistry lab, the chemistry kitchen, the colour mixing lab, electric-circuit building, interactive geometric drawing, the measurement & tools lab and the buoyancy & diving experiment",
+            desc: lang === "ar" ? "المعمل العلمي ومعمل الكيمياء ومطبخ الكيمياء ومختبر خلط الألوان وبناء الدوائر الكهربية والرسم الهندسي التفاعلي ومختبر القياس والأدوات وتجربة الطفو والغوص ومحاكاة حركة المقذوفات" : "The science lab, the chemistry lab, the chemistry kitchen, the colour mixing lab, electric-circuit building, interactive geometric drawing, the measurement & tools lab, the buoyancy & diving experiment and the projectile motion simulation",
             cards: [
           { icon: FlaskConical, title: t(lang, "labTitle"), desc: t(lang, "labDesc"), open: () => setLabOpen(true) },
           { icon: Ruler, title: lang === "ar" ? "مختبر القياس والأدوات" : "Measurement & Tools Lab", desc: lang === "ar" ? "خمس أدوات قياس حقيقية بين إيديك: مسطرة تقيس بيها أشياء بمقاسها الحقيقي وتحوّل بين المليمتر والسنتيمتر والمتر، ومنقلة تصنع بيها الزوايا وتقرأ درجاتها وتصنّفها (حادة وقائمة ومنفرجة) مع تحدي الزاوية الذهبية، وميزان كفتين توازن بيه الأشياء بأثقال الجرام لحد ما تستوي العارضة، وترمومتر زئبقي من −١٠ لـ١١٠ درجة بعلامات المنهج (تجمّد الماء صفر وجسم الإنسان ٣٧ وغليانه ١٠٠) وتحويل فهرنهايت، وساعة عقارب تضبطها وتقرأ وقتها بالكلام (والربع والنصف وإلا الربع) — مع لوحة وحدات وتحويلات (طول وكتلة وسعة وزمن) واختبار سريع" : "Five real measuring tools in your hands: a ruler to measure true-size objects and convert between millimetres, centimetres and metres; a protractor to build angles, read their degrees and classify them (acute, right, obtuse) with a golden-angle challenge; a beam balance to level against gram weights; a mercury thermometer from −10° to 110° with the curriculum landmarks (water freezes at 0°, the body at 37°, boiling at 100°) and a Fahrenheit conversion; and an analogue clock to set and read in words (quarter past, half past, quarter to) — with a units & conversions board (length, mass, capacity, time) and a quick quiz", open: () => setMeasureOpen(true) },
@@ -5539,6 +5566,7 @@ export function App() {
           { icon: Palette, title: lang === "ar" ? "مختبر خلط الألوان" : "Colour Mixing Lab", desc: lang === "ar" ? "اخلط الألوان الأساسية الثلاثة (الأحمر والأصفر والأزرق) نقطة نقطة واكتشف الألوان الجديدة اللي بتتولد منها: البرتقالي والأخضر والبنفسجي والبني، مع سجل اكتشافات لكل لون جديد توصله أول مرة — واتعلم تصنع درجات كل لون: سلّم من سبع درجات من الغامق بالأسود للنقي للفاتح بالأبيض، ومنزلقات تفتيح وتغميق حرة، وبعدين شوف الفرق بنفسك بين خلط الدهان وخلط الضوء (كشافات أحمر وأخضر وأزرق بتجمع لحد الأبيض)، وتحدي لون هدف بتصنعه بوصفتك ويتفحص بمسافة اللون الحقيقية، واختبار سريع" : "Mix the three paint primaries (red, yellow and blue) drop by drop and discover the new colours born from them — orange, green, purple and brown — with a discovery journal for every colour you reach first, then learn to make every shade of a colour: a seven-step ladder from black-darkened shades through the pure colour to white-lightened tints, free lightening and darkening sliders, the difference between mixing paint and mixing light with your own eyes (red, green and blue lamps adding up to white), a target-colour challenge you reproduce with your own recipe and that is checked by real colour distance, and a quick quiz", open: () => setColorMixOpen(true) },
           { icon: CircuitBoard, title: lang === "ar" ? "بناء الدوائر الكهربية" : "Build Electric Circuits", desc: lang === "ar" ? "وصّل البطارية والأسلاك والمصباح والمقاومات والمفتاح بنفسك على لوحة توصيل — وشاهد التيار يجري والمصباح ينوّر فوراً بفيزياء حقيقية وقانون أوم" : "Wire up the battery, wires, lamp, resistors and switch yourself on a connection board — and watch the current flow and the lamp light up instantly, with real physics and Ohm's law", open: () => setCircuitOpen(true) },
           { icon: LifeBuoy, title: lang === "ar" ? "تجربة الطفو والغوص" : "Buoyancy & Diving Experiment", desc: lang === "ar" ? "حوض زجاجي وغواصة في تجربة فيزياء حقيقية بقاعدة واحدة: قارن كثافة الجسم بكثافة السائل — املأ الحوض بواحد من ٤ سوائل حقيقية (زيت الزيتون ٠٫٩١ وماء عذب ١٫٠٠ وماء البحر ١٫٠٣ وماء البحر الميت ١٫٢٤ جم/سم³) وأسقط واحدًا من ٩ أجسام بكثافاتها الحقيقية (فلين ٠٫٢٤ وخشب ٠٫٦٠ وتفاحة ٠٫٨٥ وبرتقالة بقشرها ٠٫٩٠ وثلج ٠٫٩١٧ وبيضة ١٫٠٣ وبرتقالة مقشّرة ١٫٠٥ وحجر ٢٫٦ وكرة حديد ٧٫٨) وشاهده بيستقر زي ما الفيزياء بتقول: عائمًا بنسبة غاطسة حقيقية، أو حائمًا في النص لما الكثافتين يتساووا (البيضة في ماء البحر!)، أو غاطسًا للقاع — مع شريطي قوة الوزن ضد دفع أرخميدس ووضع توقّع قبل الإسقاط وعدّاد اكتشافات ٣٦ تركيبة. والمفاجآت حقيقية: الثلج بيغوص في الزيت والبرتقالة المقشّرة بتغوص بعد ما كانت بتعوم. وبعدها محطة غواصة بخزانات صابورة بتتحكم في كثافتها المتوسطة (٠٫٨٢–١٫٢٠) فتطلع أو تحوم أو تغوص مع عدّاد عمق وتحدي حومان يكسبك شارة القائد، و٦ بطاقات تعلّم (أرخميدس والكثافة وسر السفينة الحديدية والبحر الميت ومثانة السمكة وخزانات الغواصة) واختبار سريع من ٦ أسئلة، واكتشافاتك وأطول سلسلة توقعاتك وشارة الغواصة بتتحفظ على جهازك" : "A glass tank and a submarine in a real physics experiment with one rule: compare the object's density with the liquid's — fill the tank with one of 4 real liquids (olive oil 0.91, fresh water 1.00, sea water 1.03, Dead Sea water 1.24 g/cm³) and drop in one of 9 objects at their real densities (cork 0.24, wood 0.60, apple 0.85, an orange in its peel 0.90, ice 0.917, an egg 1.03, a peeled orange 1.05, stone 2.60, an iron ball 7.80) and watch it settle exactly as physics says: floating with its true submerged share, hovering mid-water when the densities match (the egg in sea water!), or sunk to the floor — with weight-vs-Archimedes-push force bars, a predict-before-you-drop mode and a 36-combination discovery counter. The surprises are real: ice sinks in oil and the peeled orange sinks where the unpeeled one floated. Then a ballast submarine station: steer her average density (0.82–1.20) to rise, hover or dive, with a depth meter and a hover challenge that earns the captain's badge, plus 6 learn cards (Archimedes, density, the steel ship's secret, the Dead Sea, swim bladders & ballast tanks) and a quick 6-question quiz — your discoveries, best prediction streak and submarine badge saved on your device", open: () => setBuoyancyOpen(true) },
+          { icon: Rocket, title: lang === "ar" ? "محاكاة حركة المقذوفات" : "Projectile Motion Simulation", desc: lang === "ar" ? "مدفع ومعادلات حقيقية: ظبط زاوية القذف (١٠–٨٠°) وسرعته (١٠–٦٠ م/ث) وشاهد الكرة ترسم القطع المكافئ الحقيقي بمعادلتي x = سرعة×جتا الزاوية×الزمن وy = سرعة×جا الزاوية×الزمن − ½×الجاذبية×الزمن² — والمدى وأقصى ارتفاع وزمن التحليق بيتحسبوا قدامك من قوانينهم الحقيقية (المدى = السرعة²×جا ضعف الزاوية÷الجاذبية) والمسار المتوقع بيترسم متقطع قبل القذفة عشان تصوّب بالفيزياء مش بالحظ. في اللعب الحر جرّب جاذبية القمر (١٫٦٢) والمريخ (٣٫٧١) وشاهد نفس القذفة بتطير أبعد بكتير، وفي التحديات ٦ أهداف مستنية إصابتك: أربعة على الأرض (٤٠ و٧٥ و٩٥ و١٢٠ متر) واتنين فوق أبراج (٣٠ متر على برج ١٢ متر، و٦٠ متر على برج ١٨ متر) — والإصابة بتتقاس على المسار الحقيقي نفسه. و٦ بطاقات تعلّم (إيه هو المقذوف، والحركتان المستقلتان، والأرقام الثلاثة، وسر الزاوية ٤٥، والزاويتان التوأم، والعوالم التانية) واختبار ختامي من ٦ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص المحطات التلات واكسب شارة «قنّاص المقذوفات»" : "A cannon and the real equations: set the launch angle (10–80°) and speed (10–60 m/s) and watch the ball draw the true parabola from x = v·cos θ·t and y = v·sin θ·t − ½·g·t² — with the range, peak height and flight time computed in front of you from their real formulas (range = v²·sin 2θ ÷ g) and the predicted path drawn dashed before the shot, so you aim by physics, not luck. In free play try the Moon's gravity (1.62) and Mars' (3.71) and watch the same shot fly far farther; in the challenges, 6 targets await your hit: four on the ground (40, 75, 95 and 120 m) and two on towers (30 m on a 12 m tower, 60 m on an 18 m tower) — a hit is measured on the true path itself. Plus 6 learn cards (what a projectile is, the two independent motions, the three numbers, the secret of 45°, the twin angles, other worlds) and a 6-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Sharpshooter” badge for finishing all three stations", open: () => setProjectileOpen(true) },
           { icon: DraftingCompass, title: lang === "ar" ? "رسم هندسي تفاعلي" : "Interactive Geometric Drawing", desc: lang === "ar" ? "إنشاءات هندسية بالمسطرة والفرجار خطوة بخطوة: المنصّف العمودي ومنصّف الزاوية والمثلث متساوي الأضلاع والعمود من نقطة — وكل خطوة بتتصحح فوراً" : "Ruler-and-compass constructions step by step: the perpendicular bisector, the angle bisector, the equilateral triangle and a perpendicular from a point — every step checked instantly", open: () => setGeometryOpen(true) },
             ],
           },

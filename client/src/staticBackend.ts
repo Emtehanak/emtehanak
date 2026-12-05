@@ -5089,7 +5089,7 @@ const PLAYED_ROUND_TYPES_LOCAL: readonly string[] = [
   "speed", "truefalse", "order", "match", "classify", "memory",
   "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots",
   "breakthrough", "ultimate", "quoridor", "snakes",
-  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric",
+  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile",
 ];
 const PAYOUT_TYPES_LOCAL: readonly string[] = ["quest", "rewardbox", "friend", "admin", "season"];
 
