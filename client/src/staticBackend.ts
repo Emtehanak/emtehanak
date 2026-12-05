@@ -410,10 +410,17 @@ interface LocalExtras {
   avatarPreset: string | null;
   /** The student's own uploaded profile photo as a data URL (the
    *  client sends a ≤512px JPEG after avatarImage.ts preparation).
-   *  The Pages edition has no blob store, so the photo lives here,
-   *  with the account's other on-device extras; it is this device's
-   *  copy of the hosted edition's avatar blob. */
+   *  Kept in the on-device extras as this device's working copy; the
+   *  account's shared copy lives in the Supabase profile row
+   *  (`profiles.avatar` + `profiles.avatar_photo`, see the sync
+   *  section below) so the same picture shows on every device and
+   *  in the leaderboards. */
   avatarPhoto: string | null;
+  /** Epoch ms of the last local avatar/profile-style change. The
+   *  cross-device sync is last-writer-wins on this stamp: a newer
+   *  remote state replaces the local extras, a newer local state is
+   *  pushed up. 0 = this device never changed the avatar. */
+  avatarUpdatedAt: number;
   profileStyle: string | null;
   companionHat: string | null;
   companionOutfit: string | null;
@@ -438,6 +445,7 @@ interface LocalExtras {
 const blankExtras = (): LocalExtras => ({
   avatarPreset: null,
   avatarPhoto: null,
+  avatarUpdatedAt: 0,
   profileStyle: null,
   companionHat: null,
   companionOutfit: null,
@@ -640,6 +648,164 @@ async function upsertProfile(session: SbSession, profile: SbProfile, externalSig
       }),
     }, session.accessToken, 12000, externalSignal);
   } catch { /* best effort — the cached profile keeps the app working */ }
+}
+
+// ---------- cross-device avatar sync (Supabase profile columns) ----------
+//
+// THE BUG THIS FIXES (owner's report, 2026-12-05): a student set his
+// profile photo on the tablet and it never appeared on his phone or
+// in the leaderboard — the Pages edition kept the avatar ONLY in the
+// device's local extras, because the live `profiles` table had no
+// column to carry it (its rows are id / email / full_name / role /
+// stage / grade / created_at only). The hosted edition never had the
+// problem: its avatar lives in the server database + blob store.
+//
+// THE FIX: two columns on the SAME profiles row carry the account's
+// picture to every device —
+//   • `avatar`       (text): a small JSON state
+//                    {"preset": <built-in id | "custom" | null>,
+//                     "style": <profile style id | null>,
+//                     "updatedAt": <epoch ms>}
+//   • `avatar_photo` (text): the uploaded photo itself as a data URL
+//                    (the ≤512px JPEG the client already prepares),
+//                    kept apart from `avatar` so the cross-account
+//                    reads that rank every student fetch only the
+//                    small state for everyone and the photo bytes
+//                    only for the rows actually displayed.
+// The owner adds both columns with ONE statement (PUBLISHING.md,
+// step 6 — `alter table public.profiles add column if not exists
+// avatar text, add column if not exists avatar_photo text;`). The
+// project's existing profile policies already cover the new columns
+// (policies are per-row, not per-column), so no policy change is
+// needed.
+//
+// GRACEFUL DEGRADATION: until that SQL runs, every avatar request is
+// refused by PostgREST (400 naming the column). The code detects
+// exactly that answer once, remembers it for the session, and the
+// avatar simply stays device-local — the pre-fix behavior — with no
+// error shown anywhere. The moment the columns exist, the SAME build
+// starts syncing: the first sign-in from the device that holds the
+// photo pushes it up (its local stamp is newer than the empty remote
+// state), and every other device pulls it down at sign-in.
+//
+// MERGE RULE (last-writer-wins): each side carries `updatedAt`.
+// A strictly newer remote state replaces the local extras; a
+// strictly newer local state is pushed. Equal stamps do nothing, so
+// two devices holding the same state never fight.
+
+interface RemoteAvatarState {
+  preset: string | null;
+  style: string | null;
+  updatedAt: number;
+}
+
+let avatarColumnsState: "unknown" | "ok" | "missing" = "unknown";
+
+function parseRemoteAvatar(raw: unknown): RemoteAvatarState | null {
+  if (typeof raw !== "string" || raw.length === 0) return null;
+  try {
+    const rec = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!rec || typeof rec !== "object") return null;
+    return {
+      preset: typeof rec.preset === "string" ? rec.preset : null,
+      style: typeof rec.style === "string" ? rec.style : null,
+      updatedAt: typeof rec.updatedAt === "number" ? rec.updatedAt : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function serializeRemoteAvatar(extras: LocalExtras): string {
+  const payload: RemoteAvatarState = {
+    preset: extras.avatarPreset,
+    style: extras.profileStyle,
+    updatedAt: extras.avatarUpdatedAt,
+  };
+  return JSON.stringify(payload);
+}
+
+/** True when PostgREST refused a request because the avatar columns
+ *  do not exist yet (the one-time SQL has not been run). */
+function avatarColumnsMissing(res: { status: number; body: unknown }): boolean {
+  return res.status === 400 && /avatar/i.test(sbErrorText(res.body, res.status));
+}
+
+/** Writes this device's avatar state into the account's own profile
+ *  row. Best-effort by design: offline or missing columns leave the
+ *  local copy standing, and the next reconcile retries the push. */
+async function pushRemoteAvatar(session: SbSession, extras: LocalExtras): Promise<void> {
+  if (avatarColumnsState === "missing") return;
+  try {
+    const res = await sbFetch(`/rest/v1/profiles?id=eq.${session.userId}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        avatar: serializeRemoteAvatar(extras),
+        avatar_photo: extras.avatarPhoto,
+      }),
+    }, session.accessToken, 8000);
+    if (res.status >= 200 && res.status < 300) avatarColumnsState = "ok";
+    else if (avatarColumnsMissing(res)) avatarColumnsState = "missing";
+  } catch { /* offline — retried by the next reconcile */ }
+}
+
+/** Stamps the local avatar state as just-changed, saves it, and
+ *  pushes it to the account's profile row. */
+async function stampAndPushAvatar(session: SbSession, extras: LocalExtras): Promise<void> {
+  extras.avatarUpdatedAt = Date.now();
+  saveExtras(session.userId, extras);
+  await pushRemoteAvatar(session, extras);
+}
+
+const avatarSyncAt = new Map<string, number>();
+
+/** Reconciles this device's avatar extras with the account's
+ *  Supabase profile row (last-writer-wins, see the section note).
+ *  Runs at sign-in (forced) and on session restore (throttled to
+ *  once a minute per account — getMe fires on every app open). */
+async function syncRemoteAvatar(session: SbSession, force = false): Promise<void> {
+  if (avatarColumnsState === "missing") return;
+  const last = avatarSyncAt.get(session.userId) ?? 0;
+  if (!force && Date.now() - last < 60_000) return;
+  avatarSyncAt.set(session.userId, Date.now());
+  let row: Record<string, unknown> | null = null;
+  try {
+    const res = await sbFetch(
+      `/rest/v1/profiles?select=avatar,avatar_photo&id=eq.${session.userId}`,
+      { method: "GET" },
+      session.accessToken,
+      8000,
+    );
+    if (res.status >= 200 && res.status < 300 && Array.isArray(res.body)) {
+      avatarColumnsState = "ok";
+      row = (res.body[0] as Record<string, unknown> | undefined) ?? null;
+    } else if (avatarColumnsMissing(res)) {
+      avatarColumnsState = "missing";
+      return;
+    } else {
+      return;
+    }
+  } catch {
+    return; /* offline — the local extras stand */
+  }
+  const extras = loadExtras(session.userId);
+  const remote = parseRemoteAvatar(row?.avatar);
+  const remotePhoto = typeof row?.avatar_photo === "string" ? row.avatar_photo : null;
+  if (remote && remote.updatedAt > extras.avatarUpdatedAt) {
+    // The account's picture was changed on another device: take it.
+    extras.avatarPreset = remote.preset;
+    extras.profileStyle = remote.style;
+    if (remotePhoto !== null) extras.avatarPhoto = remotePhoto;
+    extras.avatarUpdatedAt = remote.updatedAt;
+    saveExtras(session.userId, extras);
+    return;
+  }
+  if (extras.avatarUpdatedAt > (remote?.updatedAt ?? 0)) {
+    // This device holds the newer state (set here, possibly before
+    // the columns existed or while offline): push it up.
+    await pushRemoteAvatar(session, extras);
+  }
 }
 
 // ---------- per-account local data (this device's working store) ----------
@@ -1093,6 +1259,11 @@ async function finishSignIn(session: SbSession, pending?: PendingVerification, e
     saveSession(null);
     return authFail("account_banned");
   }
+  // Pull the account's shared avatar state into this device's extras
+  // (or push this device's newer one up) BEFORE the user object is
+  // built, so the very first screen after sign-in already shows the
+  // picture the student set on their other device.
+  await syncRemoteAvatar(session, true);
   const pub = toPublicUser(session, profile);
   recordRegistryEntry({ userId: session.userId, email: session.email, name: profile.name, linkCode: pub.linkCode });
   return authSuccess(session, profile);
@@ -1498,6 +1669,10 @@ const handlers: Record<string, Handler> = {
       }
       const profile = await fetchProfile(session);
       if (!profile) return { user: null, rank: null };
+      // Throttled avatar reconcile (once a minute per account): a
+      // picture changed on another device since this device last
+      // checked lands in the local extras before the user is built.
+      await syncRemoteAvatar(session);
       return { user: toPublicUser(session, profile), rank: await rankInfoFor(session) };
     })();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1575,16 +1750,22 @@ const handlers: Record<string, Handler> = {
     const preset = (args.preset as string | null) ?? null;
     const extras = loadExtras(session.userId);
     // "custom" selects the student's own uploaded photo — valid only
-    // once a photo actually exists on this device.
+    // once a photo actually exists for the account (on this device,
+    // or pulled from the shared profile row by the sign-in sync).
     if (preset === "custom" && !extras.avatarPhoto) return { ok: false, error: "no_custom_photo", user: null };
     extras.avatarPreset = preset;
-    saveExtras(session.userId, extras);
+    // Stamp + push: the choice is written to the account's Supabase
+    // profile row, so the same picture appears on the student's
+    // other devices and in the leaderboards (see the sync section).
+    await stampAndPushAvatar(session, extras);
     return { ok: true, error: null, user: toPublicUser(session, profile) };
   },
 
   uploadAvatarPhoto: async (args) => {
     // The Pages edition has no blob store, so the photo is kept as a
-    // data URL in the account's on-device extras (the client sends a
+    // data URL in the account's on-device extras AND in the account's
+    // Supabase profile row (`avatar_photo`, via the sync below), so
+    // it follows the student to every device (the client sends a
     // ≤512px JPEG prepared by avatarImage.ts, ~40–120 KB). The bytes
     // are validated exactly like the hosted edition: the declared
     // type's signature must match and the size cap holds — anything
@@ -1618,6 +1799,7 @@ const handlers: Record<string, Handler> = {
     const extras = loadExtras(session.userId);
     extras.avatarPhoto = `data:${mimeType};base64,${dataBase64}`;
     extras.avatarPreset = "custom";
+    extras.avatarUpdatedAt = Date.now();
     saveExtras(session.userId, extras);
     // saveExtras writes to localStorage, whose setter swallows a
     // quota failure — so verify the photo actually persisted before
@@ -1627,6 +1809,13 @@ const handlers: Record<string, Handler> = {
     if (loadExtras(session.userId).avatarPhoto !== extras.avatarPhoto) {
       return { ok: false, error: "storage_full", user: null };
     }
+    // Push the photo to the account's Supabase profile row so it
+    // shows on the student's other devices and in the leaderboards.
+    // Best-effort: if the push cannot land now (offline, or the
+    // one-time avatar-columns SQL not run yet), the local stamp is
+    // newer than the remote state, so the next sign-in reconcile
+    // pushes it again — the upload itself already succeeded here.
+    await pushRemoteAvatar(session, extras);
     return { ok: true, error: null, user: toPublicUser(session, profile) };
   },
 
@@ -2516,9 +2705,11 @@ Object.assign(handlers, {
     // Cross-student boards from the shared Supabase tables (see the
     // note above fetchAllRows): every account's totals are aggregated
     // and ranked exactly like the hosted edition's boards; my own row
-    // is merged with this device's fuller local data (max per field),
-    // and my avatar/style come from my local extras like the server's
-    // profile fields.
+    // is merged with this device's fuller local data (max per field).
+    // Avatars/styles come from each account's shared profile-row
+    // avatar state (the cross-device sync), so the picture a student
+    // set on any device shows beside their name here; my own row and
+    // never-synced accounts fall back to this device's extras.
     const [profiles, totals] = await Promise.all([
       fetchAllProfiles(session),
       fetchAccountTotals(session),
@@ -2529,6 +2720,8 @@ Object.assign(handlers, {
     interface BoardRow {
       userId: string; name: string; gamePoints: number; gamesPlayed: number;
       answered: number; correct: number; exams: number; usageMinutes: number;
+      avatarPreset: string | null; avatarPhoto: string | null;
+      profileStyle: string | null; avatarKnown: boolean;
     }
     const rowsByUser = new Map<string, BoardRow>();
     for (const p of profiles) {
@@ -2542,11 +2735,16 @@ Object.assign(handlers, {
         correct: t?.correctAnswers ?? 0,
         exams: t?.exams ?? 0,
         usageMinutes: t?.usageMinutes ?? 0,
+        avatarPreset: p.avatarPreset,
+        avatarPhoto: p.avatarPhoto,
+        profileStyle: p.profileStyle,
+        avatarKnown: p.avatarKnown,
       });
     }
     const mine = rowsByUser.get(session.userId) ?? {
       userId: session.userId, name: "", gamePoints: 0, gamesPlayed: 0,
       answered: 0, correct: 0, exams: 0, usageMinutes: 0,
+      avatarPreset: null, avatarPhoto: null, profileStyle: null, avatarKnown: false,
     };
     mine.gamePoints = Math.max(mine.gamePoints, myGames.reduce((s, r) => s + r.points, 0));
     mine.gamesPlayed = Math.max(mine.gamesPlayed, myGames.length);
@@ -2558,14 +2756,21 @@ Object.assign(handlers, {
     const all = [...rowsByUser.values()].filter((r) => r.name.length > 0);
     const toEntry = (r: BoardRow, rank: number, points: number) => {
       const isMe = r.userId === session.userId;
-      const extras = isMe ? loadExtras(r.userId) : null;
+      // Every student's picture comes from their shared profile-row
+      // avatar state (the cross-device fix); my own row and any
+      // account that never synced fall back to this device's extras
+      // for that account, like before the fix.
+      const extras = loadExtras(r.userId);
+      const useShared = !isMe && r.avatarKnown;
+      const avatarPreset = useShared ? r.avatarPreset : extras.avatarPreset;
+      const avatarPhoto = useShared ? r.avatarPhoto : extras.avatarPhoto;
       const rankPts = r.gamePoints + r.correct * LEAGUE_EXAM_POINT_PER_CORRECT;
       return {
         rank,
         name: r.name,
-        avatarPreset: extras?.avatarPreset ?? null,
-        avatarUrl: extras?.avatarPreset === "custom" ? (extras?.avatarPhoto ?? null) : null,
-        profileStyle: extras?.profileStyle ?? null,
+        avatarPreset,
+        avatarUrl: avatarPreset === "custom" ? avatarPhoto : null,
+        profileStyle: useShared ? r.profileStyle : extras.profileStyle,
         rankTier: isMe ? rankInfoFromTotals(r.userId, r.gamePoints, r.correct).tier : rankTierOf(rankPts),
         points,
         gamesPlayed: r.gamesPlayed,
@@ -2666,6 +2871,10 @@ Object.assign(handlers, {
           examPoints: w.examPoints,
           points: w.gamePoints + w.examPoints,
           allTimePts,
+          avatarPreset: p.avatarPreset,
+          avatarPhoto: p.avatarPhoto,
+          profileStyle: p.profileStyle,
+          avatarKnown: p.avatarKnown,
         };
       }).filter((e) => e.points > 0 && e.name.length > 0)
         .sort((a, b) => b.points - a.points);
@@ -2673,13 +2882,19 @@ Object.assign(handlers, {
     };
     const toEntry = (e: ReturnType<typeof standings>[number], i: number) => {
       const isMe = e.userId === session.userId;
-      const extras = isMe ? loadExtras(e.userId) : null;
+      // Same avatar resolution as the all-time boards: the shared
+      // profile-row state for other students, this device's extras
+      // for me and for accounts that never synced.
+      const extras = loadExtras(e.userId);
+      const useShared = !isMe && e.avatarKnown;
+      const avatarPreset = useShared ? e.avatarPreset : extras.avatarPreset;
+      const avatarPhoto = useShared ? e.avatarPhoto : extras.avatarPhoto;
       return {
         rank: i + 1,
         name: e.name,
-        avatarPreset: extras?.avatarPreset ?? null,
-        avatarUrl: extras?.avatarPreset === "custom" ? (extras?.avatarPhoto ?? null) : null,
-        profileStyle: extras?.profileStyle ?? null,
+        avatarPreset,
+        avatarUrl: avatarPreset === "custom" ? avatarPhoto : null,
+        profileStyle: useShared ? e.profileStyle : extras.profileStyle,
         rankTier: isMe
           ? rankInfoFromTotals(e.userId, totals.get(e.userId)?.gamePoints ?? 0, totals.get(e.userId)?.correctAnswers ?? 0).tier
           : rankTierOf(e.allTimePts),
@@ -2820,7 +3035,9 @@ Object.assign(handlers, {
     if (item.kind === "style") {
       profileStyle = item.id.replace(/^style_/, "");
       extras.profileStyle = profileStyle;
-      saveExtras(userId, extras);
+      // The style rides the same shared avatar state as the picture
+      // (it is part of how the account looks in the leaderboards).
+      await stampAndPushAvatar(session, extras);
     }
     return { ok: true, error: null, balance: state.balance - item.cost, profileStyle };
   },
@@ -2834,7 +3051,7 @@ Object.assign(handlers, {
       if (!owned) return { ok: false, error: "not_owned", profileStyle: extras.profileStyle };
     }
     extras.profileStyle = style;
-    saveExtras(session.userId, extras);
+    await stampAndPushAvatar(session, extras);
     return { ok: true, error: null, profileStyle: style };
   },
   equipCompanion: async (args: Args) => {
@@ -2974,6 +3191,22 @@ interface SbProfileRow {
   stage: string | null;
   grade: string | null;
   created_at: string;
+  /** The account's shared avatar state from its profile row
+   *  (`avatar` / `avatar_photo` columns — see the sync section).
+   *  `avatarKnown` is true only when a synced state actually exists
+   *  for the account; while it is false (columns not added yet, or
+   *  the account never synced), readers fall back to this device's
+   *  local extras for that account, exactly like before the fix. */
+  avatarPreset: string | null;
+  avatarPhoto: string | null;
+  profileStyle: string | null;
+  avatarKnown: boolean;
+}
+
+/** A profile row with no shared avatar state (rows built locally
+ *  for accounts the shared read could not return). */
+function blankProfileRow(partial: Omit<SbProfileRow, "avatarPreset" | "avatarPhoto" | "profileStyle" | "avatarKnown">): SbProfileRow {
+  return { ...partial, avatarPreset: null, avatarPhoto: null, profileStyle: null, avatarKnown: false };
 }
 
 async function fetchAllRows(
@@ -2995,21 +3228,81 @@ async function fetchAllRows(
 }
 
 async function fetchAllProfiles(session: SbSession): Promise<SbProfileRow[]> {
-  const rows = await fetchAllRows(session, "profiles", "id,email,full_name,role,stage,grade,created_at", 500);
-  return rows.map((r) => ({
-    id: String(r.id ?? ""),
-    email: String(r.email ?? ""),
-    full_name: String(r.full_name ?? ""),
-    role: ["student", "parent", "teacher", "admin"].includes(String(r.role)) ? String(r.role) : "student",
-    stage: typeof r.stage === "string" ? r.stage : null,
-    grade: typeof r.grade === "string" ? r.grade : null,
-    created_at: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
-  })).filter((r) => r.id.length > 0);
+  const rows = (await fetchAllRows(session, "profiles", "id,email,full_name,role,stage,grade,created_at", 500))
+    .map((r) => blankProfileRow({
+      id: String(r.id ?? ""),
+      email: String(r.email ?? ""),
+      full_name: String(r.full_name ?? ""),
+      role: ["student", "parent", "teacher", "admin"].includes(String(r.role)) ? String(r.role) : "student",
+      stage: typeof r.stage === "string" ? r.stage : null,
+      grade: typeof r.grade === "string" ? r.grade : null,
+      created_at: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
+    })).filter((r) => r.id.length > 0);
+  if (rows.length === 0 || avatarColumnsState === "missing") return rows;
+  // The shared avatar states ride a SEPARATE read of just the small
+  // `avatar` JSON column: if the one-time SQL has not been run, this
+  // read fails on its own and the profile list above is completely
+  // unaffected — boards and lists keep working with the device-local
+  // fallback, like before the fix.
+  let avatarRows: Record<string, unknown>[] = [];
+  try {
+    const res = await sbFetch("/rest/v1/profiles?select=id,avatar&limit=500", { method: "GET" }, session.accessToken);
+    if (res.status >= 200 && res.status < 300 && Array.isArray(res.body)) {
+      avatarColumnsState = "ok";
+      avatarRows = res.body as Record<string, unknown>[];
+    } else if (avatarColumnsMissing(res)) {
+      avatarColumnsState = "missing";
+      return rows;
+    } else {
+      return rows;
+    }
+  } catch {
+    return rows;
+  }
+  if (avatarRows.length === 0) return rows;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const ar of avatarRows) {
+    const row = byId.get(String(ar.id ?? ""));
+    const state = parseRemoteAvatar(ar.avatar);
+    if (!row || !state) continue;
+    row.avatarPreset = state.preset;
+    row.profileStyle = state.style;
+    row.avatarKnown = true;
+  }
+  // Photo bytes are fetched ONLY for accounts whose selected picture
+  // is an uploaded photo (capped — boards and lists display a
+  // bounded set of rows), in one filtered read.
+  const customIds = rows
+    .filter((r) => r.avatarKnown && r.avatarPreset === "custom")
+    .slice(0, 100)
+    .map((r) => r.id);
+  if (customIds.length > 0) {
+    try {
+      const res = await sbFetch(
+        `/rest/v1/profiles?select=id,avatar_photo&id=in.(${customIds.join(",")})`,
+        { method: "GET" },
+        session.accessToken,
+        15000,
+      );
+      if (res.status >= 200 && res.status < 300 && Array.isArray(res.body)) {
+        for (const pr of res.body as Record<string, unknown>[]) {
+          const row = byId.get(String(pr.id ?? ""));
+          if (row && typeof pr.avatar_photo === "string") row.avatarPhoto = pr.avatar_photo;
+        }
+      }
+    } catch { /* photos stay unset — those rows render their preset/initial */ }
+  }
+  return rows;
 }
 
 function publicUserFromRow(row: SbProfileRow): PublicUser {
   const extras = loadExtras(row.id);
   const ban = loadAdminStore().bans[row.id];
+  // The account's look: its shared (synced) avatar state when one
+  // exists, else this device's local extras for the account — the
+  // pre-sync fallback for accounts that never synced a picture.
+  const avatarPreset = row.avatarKnown ? row.avatarPreset : extras.avatarPreset;
+  const avatarPhoto = row.avatarKnown ? row.avatarPhoto : extras.avatarPhoto;
   return {
     id: numericIdOf(row.id),
     accountId: row.id,
@@ -3025,9 +3318,9 @@ function publicUserFromRow(row: SbProfileRow): PublicUser {
     banned: Boolean(ban),
     bannedAt: ban?.at ?? null,
     banReason: ban?.reason ?? null,
-    avatarPreset: extras.avatarPreset,
-    avatarUrl: extras.avatarPreset === "custom" ? extras.avatarPhoto : null,
-    profileStyle: extras.profileStyle,
+    avatarPreset,
+    avatarUrl: avatarPreset === "custom" ? avatarPhoto : null,
+    profileStyle: row.avatarKnown ? row.profileStyle : extras.profileStyle,
     companionHat: extras.companionHat,
     companionOutfit: extras.companionOutfit,
     companionAccessory: extras.companionAccessory,
@@ -3421,10 +3714,10 @@ Object.assign(handlers, {
     const row = (await fetchAllProfiles(session)).find((r) => r.id === target!.userId);
     const student = row
       ? publicUserFromRow(row)
-      : publicUserFromRow({
+      : publicUserFromRow(blankProfileRow({
           id: target.userId, email: target.email, full_name: target.name,
           role: "student", stage: null, grade: null, created_at: new Date().toISOString(),
-        });
+        }));
     return { ok: true, error: null, student };
   },
   getLinkedStudents: async () => {
@@ -3455,10 +3748,10 @@ Object.assign(handlers, {
         };
       }
       out.push({
-        user: row ? publicUserFromRow(row) : publicUserFromRow({
+        user: row ? publicUserFromRow(row) : publicUserFromRow(blankProfileRow({
           id: studentId, email: "", full_name: "", role: "student", stage: null, grade: null,
           created_at: new Date().toISOString(),
-        }),
+        })),
         stats,
         lastAttemptAt,
       });
@@ -4861,12 +5154,22 @@ function personEntryFrom(
   }
   const rank = rankInfoFromTotals(uuid, gamePoints, correct);
   const extras = loadExtras(uuid);
+  // My own card always reflects this device's extras (freshest —
+  // the sync keeps them equal to the shared state). Everyone else's
+  // card comes from their shared profile-row state when they have
+  // synced one, so a friend's picture shows even on a device they
+  // never signed in on; the local-extras fallback covers accounts
+  // that never synced (and the pre-SQL world entirely).
+  const isMe = uuid === session.userId;
+  const useShared = !isMe && p.avatarKnown;
+  const avatarPreset = useShared ? p.avatarPreset : extras.avatarPreset;
+  const avatarPhoto = useShared ? p.avatarPhoto : extras.avatarPhoto;
   return {
     userId: numericIdOf(uuid),
     name: p.full_name,
-    avatarPreset: extras.avatarPreset,
-    avatarUrl: extras.avatarPreset === "custom" ? extras.avatarPhoto : null,
-    profileStyle: extras.profileStyle,
+    avatarPreset,
+    avatarUrl: avatarPreset === "custom" ? avatarPhoto : null,
+    profileStyle: useShared ? p.profileStyle : extras.profileStyle,
     rankTier: rank.tier,
     level: effectiveLevelOf(rank.levelOverride, gamePoints),
     points: gamePoints,

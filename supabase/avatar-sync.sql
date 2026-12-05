@@ -1,0 +1,43 @@
+-- ============================================================================
+-- Emtehanak × Supabase — cross-device profile pictures (avatar sync)
+-- ============================================================================
+-- Run this ONCE in the Supabase dashboard:
+--   Project "Emtehanak" → SQL Editor → New query → paste → Run.
+-- It is idempotent: running it again changes nothing.
+--
+-- Why this is needed: the live `profiles` table was created with only
+--   id / email / full_name / role / stage / grade / created_at
+-- so a student's profile picture had nowhere shared to live. The
+-- GitHub Pages edition therefore kept the picture (a built-in avatar
+-- choice or an uploaded gallery photo) in the browser storage of the
+-- device where it was set: it never appeared on the student's other
+-- devices, and never beside their name in the leaderboards.
+--
+-- What this adds — two columns on the SAME profiles row:
+--   avatar       text — the account's picture state as small JSON:
+--                       {"preset": <built-in id | "custom" | null>,
+--                        "style": <profile style id | null>,
+--                        "updatedAt": <epoch ms, last-writer-wins>}
+--   avatar_photo text — the uploaded photo itself as a data URL
+--                       (a ≤512px JPEG the client prepares, ~40–120 KB),
+--                       in its own column so cross-account reads fetch
+--                       the small state for everyone and the photo
+--                       bytes only for rows actually displayed.
+--
+-- No policy or grant changes are needed: the project's existing
+-- profile policies are per-ROW (a signed-in student reads/updates
+-- their own row; the current permissive launch policies cover all
+-- rows), and the table-level grants from fix-permissions.sql already
+-- include select/insert/update on profiles for anon + authenticated.
+-- New columns inherit all of that automatically.
+--
+-- After running it, NO redeploy is needed: the shipped site already
+-- contains the sync code. It detects the columns the first time it
+-- asks for them — the student's next sign-in on the device holding
+-- the photo pushes it up, and their other devices pull it down at
+-- sign-in; leaderboards read the same columns for every student.
+-- ============================================================================
+
+alter table public.profiles
+  add column if not exists avatar text,
+  add column if not exists avatar_photo text;

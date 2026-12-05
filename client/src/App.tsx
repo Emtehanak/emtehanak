@@ -20,7 +20,7 @@ Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, X,
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
 import { QuestsScreen, SocialScreen, TournamentScreen } from "./Social";
 import { NotificationsScreen } from "./Notifications";
-import { PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
+import { PUBLISH_AVATAR_SQL, PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
 import { CompanionCard, CompanionStudio } from "./Companion";
 import { ExploreScreen } from "./Explore";
 import { CodingScreen } from "./Coding";
@@ -1854,10 +1854,10 @@ function AdminPanel({
   });
   // Launch kit (مواد النشر): which embedded text is expanded, and the
   // copy-feedback line. The texts themselves live in ./publishKit.
-  const [kitOpen, setKitOpen] = useState<"rls" | "guide" | null>(null);
+  const [kitOpen, setKitOpen] = useState<"rls" | "guide" | "avatar" | null>(null);
   const [kitMsg, setKitMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const copyKitText = (kind: "rls" | "guide") => {
-    const text = kind === "rls" ? PUBLISH_RLS_SQL : PUBLISH_GUIDE_MD;
+  const copyKitText = (kind: "rls" | "guide" | "avatar") => {
+    const text = kind === "rls" ? PUBLISH_RLS_SQL : kind === "avatar" ? PUBLISH_AVATAR_SQL : PUBLISH_GUIDE_MD;
     void navigator.clipboard?.writeText(text).then(
       () => setKitMsg({ ok: true, text: t(lang, "publishCopied") }),
       () => {
@@ -2363,6 +2363,10 @@ function AdminPanel({
                 className="rounded-xl bg-accent px-3.5 py-2 text-sm font-bold text-white">
                 {t(lang, "publishCopyGuide")}
               </button>
+              <button type="button" onClick={() => copyKitText("avatar")}
+                className="rounded-xl bg-accent px-3.5 py-2 text-sm font-bold text-white">
+                {t(lang, "publishCopyAvatar")}
+              </button>
               <button type="button" aria-expanded={kitOpen === "rls"}
                 onClick={() => setKitOpen(kitOpen === "rls" ? null : "rls")}
                 className="rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-bold">
@@ -2373,6 +2377,11 @@ function AdminPanel({
                 className="rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-bold">
                 {kitOpen === "guide" ? t(lang, "publishHideText") : `${t(lang, "publishShowText")} — Guide`}
               </button>
+              <button type="button" aria-expanded={kitOpen === "avatar"}
+                onClick={() => setKitOpen(kitOpen === "avatar" ? null : "avatar")}
+                className="rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-bold">
+                {kitOpen === "avatar" ? t(lang, "publishHideText") : `${t(lang, "publishShowText")} — Avatar SQL`}
+              </button>
             </div>
             {kitMsg && (
               <p className="mt-2 text-xs font-bold" style={{ color: kitMsg.ok ? "var(--good)" : "var(--bad)" }} role="status">
@@ -2381,7 +2390,7 @@ function AdminPanel({
             )}
             {kitOpen && (
               <pre dir="ltr" className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-surface2 p-3 text-left font-mono text-[11px] leading-relaxed">
-                {kitOpen === "rls" ? PUBLISH_RLS_SQL : PUBLISH_GUIDE_MD}
+                {kitOpen === "rls" ? PUBLISH_RLS_SQL : kitOpen === "avatar" ? PUBLISH_AVATAR_SQL : PUBLISH_GUIDE_MD}
               </pre>
             )}
           </>

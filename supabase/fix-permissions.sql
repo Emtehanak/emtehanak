@@ -85,3 +85,14 @@ drop policy if exists "game_results: server mirror insert" on public.game_result
 create policy "game_results: server mirror insert"
   on public.game_results for insert to anon
   with check (true);
+
+-- 3) Cross-device profile pictures -----------------------------------------
+-- The account's picture state (avatar) and the uploaded photo itself
+-- (avatar_photo) live on the profiles row itself, so the same picture
+-- shows on every device and in the leaderboards. No extra policies or
+-- grants: the per-row policies and table grants above already cover
+-- new columns. (Same statement as supabase/avatar-sync.sql, which is
+-- the one-time run for projects that already exist.)
+alter table public.profiles
+  add column if not exists avatar text,
+  add column if not exists avatar_photo text;
