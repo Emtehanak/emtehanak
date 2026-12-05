@@ -67,6 +67,7 @@ import { MeasureLabScreen } from "./MeasureLab";
 import { CellJourneyScreen } from "./CellJourney";
 import { ComputerJourneyScreen } from "./ComputerJourney";
 import { HeartPulseScreen } from "./HeartPulse";
+import { EngineeringCityScreen } from "./EngineeringCity";
 import { TreasureMapScreen } from "./TreasureMap";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
@@ -3321,6 +3322,7 @@ export function App() {
   const [cellOpen, setCellOpen] = useState(false);
   const [computerOpen, setComputerOpen] = useState(false);
   const [heartPulseOpen, setHeartPulseOpen] = useState(false);
+  const [engineeringCityOpen, setEngineeringCityOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [logicPuzzlesOpen, setLogicPuzzlesOpen] = useState(false);
@@ -3360,7 +3362,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4617,6 +4619,30 @@ export function App() {
     );
   }
 
+  // Engineering city builder (بناء مدينة هندسية): the student
+  // engineers a city on a 6×5 plot grid (20 m × 20 m plots) with a
+  // 150,000 budget — houses, apartments, school, hospital, park,
+  // market, solar plant, wind turbine, water station and factory,
+  // each with a real cost and electricity/water/population/
+  // happiness figures, a live budget/power/water/population/
+  // happiness dashboard, the road-connectivity rule (a building
+  // only counts when a road touches it; the main road is free),
+  // three missions (village → town → smart city), applied maths
+  // challenges (area, perimeter, budget, power balance, road
+  // lengths), six engineering concept cards and a quick quiz.
+  // Opened from the lab folder's new engineering & city building
+  // sub-folder. (Third of the seven newly chosen features,
+  // 2026-12-05; the other four land one by one in later edits.)
+  if (engineeringCityOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <EngineeringCityScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setEngineeringCityOpen(false)} />
+      </div>
+    );
+  }
+
   // Treasure map & coordinates (خريطة الكنز والإحداثيات): the
   // student hunts a buried treasure on a drawn desert-island map
   // and learns real navigation by using it — a tappable compass
@@ -5182,6 +5208,14 @@ export function App() {
             desc: lang === "ar" ? "رحلة داخل الكمبيوتر نفسه: أجزاؤه ووظيفة كل جزء ورحلة البيانات من زرار التشغيل للشاشة" : "A journey inside the computer itself: its parts, what each part does, and the data's trip from the power button to the screen",
             cards: [
           { icon: Cpu, title: lang === "ar" ? "رحلة داخل الكمبيوتر" : "Journey Inside the Computer", desc: lang === "ar" ? "ادخل جوه صندوق الكمبيوتر نفسه: لوحة أم مرسومة قدامك وكل جزء عليها (المعالج والذاكرة العشوائية ووحدة التخزين وكرت الشاشة ومزوّد الطاقة والمروحة والمنافذ…) بتضغط عليه في مكانه فتتعرف على وظيفته ولقبه ومعلومة عنه و«ماذا لو غاب؟» — مع جولة موجّهة جزء جزء، و«رحلة بيانات» متحركة بتتبع صورة وهي مسافرة من زرار التشغيل لحد الشاشة (طاقة ← تخزين ← ذاكرة ← معالج ← كرت شاشة ← الشاشة)، وعدّاد اكتشاف لـ٨ أجزاء، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط الجزء الصح على الرسم، واختبار سريع من ٦ أسئلة" : "Step inside the computer case itself: a drawn motherboard in front of you, and every part on it (the processor, RAM, the storage drive, the graphics card, the power supply, the fan, the ports…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided part-by-part tour, an animated “data journey” following one photo from the power button to the screen (power → storage → memory → processor → graphics card → screen), a discovery counter for 8 parts, a label challenge that hides the names and asks you to tap the right part on the drawing, and a quick 6-question quiz", open: () => setComputerOpen(true) },
+            ],
+          },
+          {
+            id: "lab-build", icon: Building2,
+            title: lang === "ar" ? "الهندسة وبناء المدن" : "Engineering & City Building",
+            desc: lang === "ar" ? "ابنِ مدينة هندسية كاملة بميزانية وكهرباء ومياه وطرق — واتعلم المساحة والمحيط والموازنة وانت بتبني" : "Build a full engineering city with a budget, electricity, water and roads — and learn area, perimeter and balancing as you build",
+            cards: [
+          { icon: Building2, title: lang === "ar" ? "بناء مدينة هندسية" : "Engineering City Builder", desc: lang === "ar" ? "انت مهندس المدينة: معاك ميزانية ١٥٠٠٠٠ وأرض ٦×٥ قطع (كل قطعة ٢٠م×٢٠م = ٤٠٠م²) وطريق رئيسي جاهز هدية في النص — ابنِ بيوت وعمارات سكنية ومدرسة ومستشفى وحديقة وسوق ومحطة طاقة شمسية وتوربين رياح ومحطة مياه ومصنع، وكل مبنى ليه تكلفة حقيقية واستهلاك أو إنتاج كهرباء ومياه وعدد سكان وتأثير على السعادة، ولوحة أرقام حية بتحسب الميزانية الباقية وميزان الكهرباء وميزان المياه والسكان والسعادة لحظة بلحظة — والمبنى مش بيشتغل ولا بيسكّن حد إلا لو طريق بيوصله (قاعدة الاتصال الحقيقية في تخطيط المدن)، وعجز الكهرباء أو المياه بيخصم ٢٥ من السعادة لكل واحد. خلّص ٣ مهام متدرجة (قرية صغيرة: ٥٠ ساكن وسعادة ٦٠٪ وموازنة كهرباء ومياه — بلدة نامية: ١٥٠ ساكن ومدرسة وحديقة — مدينة ذكية: ٣٠٠ ساكن وسعادة ٨٠٪ وفائض كهرباء ١٠ وفائض مياه ٨ ومستشفى وسوق وطاقة متجددة)، مع أرقام مدينتك الهندسية الحية (طول الطرق بالمتر ومساحة البناء ومساحة الأرض)، و٥ تحديات حسابية تطبيقية (مساحة ومحيط وسور وميزانية وميزان كهرباء وأطوال طرق)، و٦ بطاقات تعلّم هندسة (المساحة والمحيط والميزانية وميزان الكهرباء وميزان المياه وشبكات الطرق والسعادة والمفاضلات) بأمثلة محلولة، واختبار سريع من ٦ أسئلة — وهدم أي مبنى بيرجّع نص تكلفته" : "You are the city's engineer: a budget of 150,000, a 6×5 land of plots (each 20 m × 20 m = 400 m²) and a free ready main road across the middle — build houses, apartment blocks, a school, a hospital, a park, a market, a solar plant, a wind turbine, a water station and a factory, every building with a real cost and electricity/water consumption or production, a population and a happiness effect, and a live dashboard computing the remaining budget, the power balance, the water balance, the population and happiness moment by moment — and a building only works and houses people when a road reaches it (the real connectivity rule of city planning), while a power or water deficit subtracts 25 happiness each. Complete 3 graduated missions (Small Village: 50 people, 60% happiness, balanced power & water — Growing Town: 150 people with a school and a park — Smart City: 300 people, 80% happiness, a power surplus of 10, a water surplus of 8, a hospital, a market and renewable power), with your city's live engineering numbers (road length in metres, built area and total land), 5 applied maths challenges (area, perimeter & fencing, budget, power balance and road lengths), 6 engineering concept cards (area & perimeter, budget, power balance, water balance, road networks, and happiness & trade-offs) with worked examples, and a quick 6-question quiz — demolishing any building refunds half its cost", open: () => setEngineeringCityOpen(true) },
             ],
           },
         ],
