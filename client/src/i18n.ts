@@ -517,6 +517,7 @@ const dict = {
   avatarSaved: { ar: "تم تحديث صورة حسابك.", en: "Your profile picture was updated." },
   avatarUploading: { ar: "جارٍ رفع صورتك…", en: "Uploading your photo…" },
   avatarErrImage: { ar: "تعذّر استخدام هذه الصورة. جرّب صورة أخرى.", en: "That picture couldn't be used. Try another one." },
+  avatarErrStorage: { ar: "مساحة تخزين المتصفح ممتلئة، فلم تُحفظ الصورة. امسح بيانات قديمة من المتصفح أو جرّب من جهاز آخر.", en: "The browser storage is full, so the photo wasn't saved. Clear old browser data or try another device." },
   avatarOwl: { ar: "البومة الحكيمة", en: "Wise owl" },
   avatarFox: { ar: "الثعلب", en: "Fox" },
   avatarPanda: { ar: "الباندا", en: "Panda" },
