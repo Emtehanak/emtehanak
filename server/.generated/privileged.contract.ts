@@ -280,10 +280,16 @@ export const PrivilegedContracts = definePrivilegedContracts({
   // Every handler is best-effort: it reports { ok: false, error } instead of
   // throwing, so the platform's own server stays the always-available
   // fallback whenever Supabase is unreachable or rejects the call.
+  // The four Auth contracts get a 50s ceiling: sbFetch allows an Auth
+  // call two 20s attempts plus a 1s pause (~41s worst case), and the
+  // executor's timeout must outlast that instead of killing a sign-in
+  // or code send that was about to succeed (the old 20s ceiling sat
+  // under the project's real ~11s OTP-send time once any retry or
+  // queueing was added).
   supabaseSendOtp: {
     request: z.object({ email: z.string().email().max(120) }),
     response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
-    timeoutMs: 20000,
+    timeoutMs: 50000,
   },
   supabaseVerifyOtp: {
     request: z.object({ email: z.string().email().max(120), code: z.string().regex(/^[0-9]{8}$/) }),
@@ -292,7 +298,7 @@ export const PrivilegedContracts = definePrivilegedContracts({
       supabaseUserId: z.string().nullable(),
       error: z.string().nullable(),
     }),
-    timeoutMs: 20000,
+    timeoutMs: 50000,
   },
   supabaseSignUp: {
     request: z.object({
@@ -304,7 +310,7 @@ export const PrivilegedContracts = definePrivilegedContracts({
       supabaseUserId: z.string().nullable(),
       error: z.string().nullable(),
     }),
-    timeoutMs: 20000,
+    timeoutMs: 50000,
   },
   supabasePasswordSignIn: {
     request: z.object({
@@ -316,7 +322,7 @@ export const PrivilegedContracts = definePrivilegedContracts({
       supabaseUserId: z.string().nullable(),
       error: z.string().nullable(),
     }),
-    timeoutMs: 20000,
+    timeoutMs: 50000,
   },
   supabaseSyncProfile: {
     request: z.object({
@@ -351,6 +357,23 @@ export const PrivilegedContracts = definePrivilegedContracts({
     response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
     timeoutMs: 20000,
   },
+  supabaseDeleteAccountData: {
+    // Best-effort removal of an account's mirrored rows (attempts,
+    // game results, usage minutes, then the profile row itself) when
+    // an admin permanently deletes the account on the platform server.
+    // Runs with the public anon key, so it only takes effect while the
+    // project's current permissive policies stand; after the RLS
+    // tightening the deletes are refused and reported in `error` —
+    // the platform server stays the sign-in gate either way, so the
+    // account is gone from the platform regardless. The Supabase Auth
+    // user itself can only be removed with the service_role key,
+    // which never ships in this codebase.
+    request: z.object({
+      supabaseUserId: z.string().uuid(),
+    }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
+    timeoutMs: 30000,
+  },
   supabaseStatus: {
     request: z.object({}),
     response: z.object({
@@ -358,7 +381,9 @@ export const PrivilegedContracts = definePrivilegedContracts({
       tablesOk: z.boolean(),
       error: z.string().nullable(),
     }),
-    timeoutMs: 20000,
+    // Two sequential probes (Auth health, then a tables read): the
+    // ceiling must cover both sbFetch budgets back to back.
+    timeoutMs: 60000,
   },
   launchPrepStatus: {
     // REAL on-disk verification of the public-launch preparation — nothing

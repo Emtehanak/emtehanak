@@ -7988,6 +7988,153 @@ export const Actions = {
     },
   }),
 
+  adminDeleteUser: defineAction({
+    description:
+      "Admin only: PERMANENTLY deletes an account and everything it owns — profile, sessions and sign-in codes, exam/practice attempts, game results and points, usage minutes, store purchases, certificates, friendships and friend requests, guardian links, duels / word races / board matches / contests / tournament / study-room / exam-challenge rows it took part in, its teams (and their battles), its community posts, notes, translations, dialogues, assistant answers, favourites, notifications and anti-cheat events — then the account row itself and its avatar photo. There is no undo. Safety rules: an admin cannot delete their own account (error 'cannot_delete_self'), the platform owner's account can never be deleted (error 'owner_locked'), and the caller must re-type the account's exact name as `confirmName` (error 'confirm_mismatch') so a stray tap can never erase an account. The account's mirrored Supabase rows (profile / attempts / game results / usage) are removed best-effort through the delete contract; the Supabase Auth login itself can only be removed by the project owner in the Supabase dashboard, because deleting Auth users needs the service_role key, which never ships in this codebase.",
+    privileged: [PrivilegedContracts.supabaseDeleteAccountData],
+    request: z.object({
+      token: z.string().min(10).max(120),
+      userId: z.number().int().positive(),
+      confirmName: z.string().trim().min(1).max(120),
+    }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable(), deletedName: z.string().nullable() }),
+    async handler(ctx, args) {
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return { ok: false, error: "unauthorized", deletedName: null };
+      if (args.userId === admin.id) return { ok: false, error: "cannot_delete_self", deletedName: null };
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.users).where(eq(schema.users.id, args.userId)).limit(1);
+      const target = rows[0];
+      if (!target) return { ok: false, error: "user_not_found", deletedName: null };
+      if (target.identifier === OWNER_ADMIN_IDENTIFIER) {
+        return { ok: false, error: "owner_locked", deletedName: null };
+      }
+      if (args.confirmName.trim() !== target.name) {
+        return { ok: false, error: "confirm_mismatch", deletedName: null };
+      }
+      const uid = target.id;
+      // Parent rows first: collect the ids of every shared activity the
+      // account took part in, so its child rows go with it.
+      const duelRows = await db.select({ id: schema.duels.id }).from(schema.duels)
+        .where(or(eq(schema.duels.hostUserId, uid), eq(schema.duels.guestUserId, uid)));
+      const raceRows = await db.select({ id: schema.wordRaces.id }).from(schema.wordRaces)
+        .where(or(eq(schema.wordRaces.hostUserId, uid), eq(schema.wordRaces.guestUserId, uid)));
+      const contestRows = await db.select({ id: schema.contests.id }).from(schema.contests)
+        .where(eq(schema.contests.hostUserId, uid));
+      const matchRows = await db.select({ id: schema.tournamentMatches.id }).from(schema.tournamentMatches)
+        .where(or(eq(schema.tournamentMatches.aUserId, uid), eq(schema.tournamentMatches.bUserId, uid)));
+      const roomRows = await db.select({ id: schema.studyRooms.id }).from(schema.studyRooms)
+        .where(eq(schema.studyRooms.hostUserId, uid));
+      const examChallengeRows = await db.select({ id: schema.examChallenges.id }).from(schema.examChallenges)
+        .where(or(eq(schema.examChallenges.challengerUserId, uid), eq(schema.examChallenges.opponentUserId, uid)));
+      const questionRows = await db.select({ id: schema.communityQuestions.id }).from(schema.communityQuestions)
+        .where(eq(schema.communityQuestions.userId, uid));
+      const teamRows = await db.select({ id: schema.teams.id }).from(schema.teams)
+        .where(eq(schema.teams.ownerUserId, uid));
+      const teamIds = teamRows.map((r) => r.id);
+      const battleRows = await db.select({ id: schema.teamBattles.id }).from(schema.teamBattles)
+        .where(teamIds.length > 0
+          ? or(eq(schema.teamBattles.createdByUserId, uid), inArray(schema.teamBattles.teamAId, teamIds), inArray(schema.teamBattles.teamBId, teamIds))
+          : eq(schema.teamBattles.createdByUserId, uid));
+      const announcementRows = await db.select({ id: schema.announcements.id }).from(schema.announcements)
+        .where(eq(schema.announcements.createdByUserId, uid));
+
+      const duelIds = duelRows.map((r) => r.id);
+      if (duelIds.length > 0) await db.delete(schema.duelAnswers).where(inArray(schema.duelAnswers.duelId, duelIds));
+      const raceIds = raceRows.map((r) => r.id);
+      if (raceIds.length > 0) await db.delete(schema.wordRaceAnswers).where(inArray(schema.wordRaceAnswers.raceId, raceIds));
+      const contestIds = contestRows.map((r) => r.id);
+      if (contestIds.length > 0) {
+        await db.delete(schema.contestAnswers).where(inArray(schema.contestAnswers.contestId, contestIds));
+        await db.delete(schema.contestPlayers).where(inArray(schema.contestPlayers.contestId, contestIds));
+      }
+      const matchIds = matchRows.map((r) => r.id);
+      if (matchIds.length > 0) await db.delete(schema.tournamentAnswers).where(inArray(schema.tournamentAnswers.matchId, matchIds));
+      const roomIds = roomRows.map((r) => r.id);
+      if (roomIds.length > 0) {
+        await db.delete(schema.studyRoomAnswers).where(inArray(schema.studyRoomAnswers.roomId, roomIds));
+        await db.delete(schema.studyRoomMembers).where(inArray(schema.studyRoomMembers.roomId, roomIds));
+      }
+      const examChallengeIds = examChallengeRows.map((r) => r.id);
+      if (examChallengeIds.length > 0) {
+        await db.delete(schema.examChallengeAnswers).where(inArray(schema.examChallengeAnswers.challengeId, examChallengeIds));
+      }
+      const questionIds = questionRows.map((r) => r.id);
+      if (questionIds.length > 0) await db.delete(schema.communityAnswers).where(inArray(schema.communityAnswers.questionId, questionIds));
+      const battleIds = battleRows.map((r) => r.id);
+      if (battleIds.length > 0) await db.delete(schema.teamBattlePlays).where(inArray(schema.teamBattlePlays.battleId, battleIds));
+      const announcementIds = announcementRows.map((r) => r.id);
+      if (announcementIds.length > 0) {
+        await db.delete(schema.announcementEntries).where(inArray(schema.announcementEntries.announcementId, announcementIds));
+      }
+
+      // The account's own rows in every table that carries its id.
+      await db.delete(schema.sessions).where(eq(schema.sessions.userId, uid));
+      await db.delete(schema.loginCodes).where(eq(schema.loginCodes.userId, uid));
+      await db.delete(schema.passwordResets).where(eq(schema.passwordResets.userId, uid));
+      await db.delete(schema.accountLinks).where(or(eq(schema.accountLinks.guardianId, uid), eq(schema.accountLinks.studentId, uid)));
+      await db.delete(schema.attempts).where(eq(schema.attempts.userId, uid));
+      await db.delete(schema.gameResults).where(eq(schema.gameResults.userId, uid));
+      await db.delete(schema.usageMinutes).where(eq(schema.usageMinutes.userId, uid));
+      await db.delete(schema.duelAnswers).where(eq(schema.duelAnswers.userId, uid));
+      await db.delete(schema.duels).where(or(eq(schema.duels.hostUserId, uid), eq(schema.duels.guestUserId, uid)));
+      await db.delete(schema.wordRaceAnswers).where(eq(schema.wordRaceAnswers.userId, uid));
+      await db.delete(schema.wordRaces).where(or(eq(schema.wordRaces.hostUserId, uid), eq(schema.wordRaces.guestUserId, uid)));
+      await db.delete(schema.certificates).where(eq(schema.certificates.userId, uid));
+      await db.delete(schema.boardMatches).where(or(eq(schema.boardMatches.hostUserId, uid), eq(schema.boardMatches.guestUserId, uid)));
+      await db.delete(schema.flashcardMarks).where(eq(schema.flashcardMarks.userId, uid));
+      await db.delete(schema.storePurchases).where(eq(schema.storePurchases.userId, uid));
+      await db.delete(schema.placementResults).where(eq(schema.placementResults.userId, uid));
+      await db.delete(schema.communityAnswers).where(eq(schema.communityAnswers.userId, uid));
+      await db.delete(schema.communityQuestions).where(eq(schema.communityQuestions.userId, uid));
+      await db.delete(schema.friendships).where(or(eq(schema.friendships.userId, uid), eq(schema.friendships.friendId, uid)));
+      await db.delete(schema.friendRequests).where(or(eq(schema.friendRequests.fromUserId, uid), eq(schema.friendRequests.toUserId, uid)));
+      await db.delete(schema.gameChallenges).where(or(eq(schema.gameChallenges.fromUserId, uid), eq(schema.gameChallenges.toUserId, uid)));
+      await db.delete(schema.dailyRewards).where(eq(schema.dailyRewards.userId, uid));
+      await db.delete(schema.teamBattlePlays).where(eq(schema.teamBattlePlays.userId, uid));
+      if (battleIds.length > 0) await db.delete(schema.teamBattles).where(inArray(schema.teamBattles.id, battleIds));
+      await db.delete(schema.teamMembers).where(eq(schema.teamMembers.userId, uid));
+      if (teamIds.length > 0) await db.delete(schema.teams).where(inArray(schema.teams.id, teamIds));
+      await db.delete(schema.tournamentEntries).where(eq(schema.tournamentEntries.userId, uid));
+      await db.delete(schema.tournamentAnswers).where(eq(schema.tournamentAnswers.userId, uid));
+      if (matchIds.length > 0) await db.delete(schema.tournamentMatches).where(inArray(schema.tournamentMatches.id, matchIds));
+      await db.delete(schema.notifications).where(eq(schema.notifications.userId, uid));
+      await db.delete(schema.contestAnswers).where(eq(schema.contestAnswers.userId, uid));
+      await db.delete(schema.contestPlayers).where(eq(schema.contestPlayers.userId, uid));
+      if (contestIds.length > 0) await db.delete(schema.contests).where(inArray(schema.contests.id, contestIds));
+      await db.delete(schema.assistantAnswers).where(eq(schema.assistantAnswers.userId, uid));
+      await db.delete(schema.announcementEntries).where(eq(schema.announcementEntries.userId, uid));
+      if (announcementIds.length > 0) await db.delete(schema.announcements).where(inArray(schema.announcements.id, announcementIds));
+      await db.delete(schema.studyRoomAnswers).where(eq(schema.studyRoomAnswers.userId, uid));
+      await db.delete(schema.studyRoomMembers).where(eq(schema.studyRoomMembers.userId, uid));
+      if (roomIds.length > 0) await db.delete(schema.studyRooms).where(inArray(schema.studyRooms.id, roomIds));
+      await db.delete(schema.examChallengeAnswers).where(eq(schema.examChallengeAnswers.userId, uid));
+      if (examChallengeIds.length > 0) await db.delete(schema.examChallenges).where(inArray(schema.examChallenges.id, examChallengeIds));
+      await db.delete(schema.termFavorites).where(eq(schema.termFavorites.userId, uid));
+      await db.delete(schema.photoTranslations).where(eq(schema.photoTranslations.userId, uid));
+      await db.delete(schema.smartNotes).where(eq(schema.smartNotes.userId, uid));
+      await db.delete(schema.lessonDialogues).where(eq(schema.lessonDialogues.userId, uid));
+      await db.delete(schema.cheatEvents).where(eq(schema.cheatEvents.userId, uid));
+      // Finally the account row itself, then its avatar photo blob.
+      await db.delete(schema.users).where(eq(schema.users.id, uid));
+      if (target.avatarBlobKey) {
+        try { await ctx.blobs.delete(target.avatarBlobKey); } catch { /* best effort */ }
+      }
+      // Best effort: remove the account's mirrored Supabase rows too.
+      // The Auth user itself stays (service_role only) — see the
+      // action description; the platform no longer knows this account.
+      if (target.supabaseId) {
+        try {
+          await ctx.executePrivileged(PrivilegedContracts.supabaseDeleteAccountData, {
+            supabaseUserId: target.supabaseId,
+          });
+        } catch { /* best effort only */ }
+      }
+      ctx.invalidateQueries();
+      return { ok: true, error: null, deletedName: target.name };
+    },
+  }),
+
   adminListBannedUsers: defineAction({
     description:
       "Admin only: lists every currently banned account (most recently banned first), each with its ban timestamp and the admin's stored reason, for the admin panel's banned-accounts section — the place an admin lifts a ban from.",

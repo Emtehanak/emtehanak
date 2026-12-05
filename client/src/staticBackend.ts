@@ -4468,6 +4468,85 @@ Object.assign(handlers, {
     return { ok: true, error: null, user: publicUserFromRow(target) };
   },
 
+  adminDeleteUser: async (args: Args) => {
+    // PERMANENT account deletion (حذف نهائي) on the Pages edition:
+    // removes the account's rows from every Supabase table that
+    // carries its id — attempts, game results, usage minutes, the
+    // social tables (friends, challenges, teams, exam challenges,
+    // community) — then the profile row itself, and finally this
+    // device's local copies (per-account stores, the admin store's
+    // records for it, and the device registry entry). The deletes run
+    // with the admin's own authenticated session: they take effect
+    // while the project's permissive policies stand; after the RLS
+    // tightening, another account's rows can no longer be deleted
+    // from a browser and the profile delete reports delete_failed
+    // honestly instead of pretending. The Supabase Auth login itself
+    // CANNOT be deleted from here: removing an Auth user requires
+    // the service_role key, which never ships in this bundle — the
+    // project owner removes it in the Supabase dashboard
+    // (Authentication → Users) if a full Auth cleanup is wanted.
+    // With the profile row gone the account no longer exists on the
+    // platform: it vanishes from every list, board and the admin
+    // panel, and its progress is gone with it.
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized", deletedName: null };
+    const target = await resolveProfileRow(admin.session, num(args.userId));
+    if (!target) return { ok: false, error: "user_not_found", deletedName: null };
+    if (target.id === admin.session.userId) return { ok: false, error: "cannot_delete_self", deletedName: null };
+    if (target.email === OWNER_ADMIN_EMAIL) return { ok: false, error: "owner_locked", deletedName: null };
+    const confirmName = typeof args.confirmName === "string" ? args.confirmName.trim() : "";
+    if (confirmName !== target.full_name) return { ok: false, error: "confirm_mismatch", deletedName: null };
+    const uid = target.id;
+    const session = admin.session;
+    const sweeps: Array<[string, string]> = [
+      ["attempts", `user_id=eq.${uid}`],
+      ["game_results", `user_id=eq.${uid}`],
+      ["usage_minutes", `user_id=eq.${uid}`],
+      ["friend_requests", `from_user=eq.${uid}`],
+      ["friend_requests", `to_user=eq.${uid}`],
+      ["friendships", `user_id=eq.${uid}`],
+      ["friendships", `friend_id=eq.${uid}`],
+      ["game_challenges", `from_user=eq.${uid}`],
+      ["game_challenges", `to_user=eq.${uid}`],
+      ["team_members", `user_id=eq.${uid}`],
+      ["team_battle_plays", `user_id=eq.${uid}`],
+      ["team_battles", `created_by=eq.${uid}`],
+      ["exam_challenge_answers", `user_id=eq.${uid}`],
+      ["exam_challenges", `challenger_id=eq.${uid}`],
+      ["exam_challenges", `opponent_id=eq.${uid}`],
+      ["community_answers", `user_id=eq.${uid}`],
+      ["community_questions", `user_id=eq.${uid}`],
+      ["teams", `owner_id=eq.${uid}`],
+    ];
+    for (const [table, query] of sweeps) {
+      // Best effort per table: a missing social table (its one-time
+      // SQL not run yet) or a refused sweep never blocks the rest.
+      await sbDeleteRows(session, table, query);
+    }
+    const profileRes = await sbDeleteRows(session, "profiles", `id=eq.${uid}`);
+    if (!profileRes.ok) return { ok: false, error: "delete_failed", deletedName: null };
+    // This device's local copies of the account's data.
+    try {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.includes(uid)) keys.push(k);
+      }
+      for (const k of keys) lsDel(k);
+    } catch { /* storage unavailable — the shared rows are already gone */ }
+    const store = loadAdminStore();
+    delete store.bans[uid];
+    delete store.overrides[uid];
+    delete store.cheat[uid];
+    delete store.announcementEntries[uid];
+    for (const holder of Object.keys(store.links)) {
+      store.links[holder] = (store.links[holder] ?? []).filter((id) => id !== uid);
+    }
+    saveAdminStore(store);
+    writeJson(REGISTRY_KEY, loadRegistry().filter((e) => e.userId !== uid));
+    return { ok: true, error: null, deletedName: target.full_name };
+  },
+
   adminListBannedUsers: async () => {
     const admin = await requireAdminSession();
     if (!admin) return { users: [] };

@@ -1816,7 +1816,10 @@ function DetailFact({ label, value, ltr }: { label: string; value: string; ltr?:
  * "admin". Platform overview, newest activity, and full account
  * management: search accounts, change any account's role (grant/revoke
  * admin included), ban/unban accounts (with a dedicated banned-accounts
- * section for lifting bans later), and open any account's exam progress.
+ * section for lifting bans later), permanently delete an account with
+ * all its data (behind a type-the-name confirmation; the admin's own
+ * account and the owner's account can never be deleted), and open any
+ * account's exam progress.
  * The "!" button next to an account's name opens its full details
  * dialog: usage hours (total and day by day), grades (overall and per
  * subject, with the latest attempts), games/duels/certificates activity,
@@ -2047,6 +2050,41 @@ function AdminPanel({
         refreshAdminLists();
       } else {
         setMsg({ ok: false, text: banErrText(res.error) });
+      }
+    },
+    onError: () => setMsg({ ok: false, text: t(lang, "authErrGeneric") }),
+  });
+
+  // Permanent deletion flow (حذف نهائي): the account whose inline
+  // delete-confirm form is open, and the name typed into it — the
+  // delete button only arms when the typed name matches the
+  // account's name exactly, and the server re-checks the match.
+  const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+  const [deleteConfirmName, setDeleteConfirmName] = useState("");
+  const deleteErrText = (error: string | null) =>
+    error === "cannot_delete_self"
+      ? t(lang, "adminErrDeleteSelf")
+      : error === "owner_locked"
+        ? t(lang, "adminErrOwnerLocked")
+        : error === "confirm_mismatch"
+          ? t(lang, "adminErrConfirmMismatch")
+          : error === "delete_failed"
+            ? t(lang, "adminErrDeleteFailed")
+            : authErrText(lang, error);
+  const deleteM = useMutation({
+    mutationFn: async (v: { userId: number; name: string; confirmName: string }) =>
+      await api.adminDeleteUser({ token, userId: v.userId, confirmName: v.confirmName }),
+    onSuccess: (res, v) => {
+      if (res.ok) {
+        setMsg({ ok: true, text: t(lang, "adminDeletedDone", { name: res.deletedName ?? v.name }) });
+        setDeleteTargetId(null);
+        setDeleteConfirmName("");
+        if (selectedId === v.userId) setSelectedId(null);
+        if (detailsId === v.userId) setDetailsId(null);
+        refreshAdminLists();
+        void queryClient.invalidateQueries({ queryKey: ["leaderboards"] });
+      } else {
+        setMsg({ ok: false, text: deleteErrText(res.error) });
       }
     },
     onError: () => setMsg({ ok: false, text: t(lang, "authErrGeneric") }),
@@ -2541,6 +2579,48 @@ function AdminPanel({
                       className="flex min-h-11 items-center gap-1 rounded-xl border-2 px-3 text-sm font-bold transition active:scale-95"
                       style={{ borderColor: "var(--bad)", color: "var(--bad)" }}>
                       <Ban className="h-4 w-4" /> {t(lang, "adminBan")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {/* ---- permanent deletion (حذف نهائي) ---- */}
+              {u.id !== meId && (
+                <div className="mt-2.5">
+                  {deleteTargetId === u.id ? (
+                    <div className="pop-in rounded-xl border-2 p-3" style={{ borderColor: "var(--bad)", background: "var(--bad-soft)" }}>
+                      <p className="text-sm font-bold leading-6" style={{ color: "var(--bad)" }}>{t(lang, "adminDeleteConfirmQ")}</p>
+                      <label htmlFor={`admin-delete-name-${u.id}`} className="mt-2 block text-xs font-bold" style={{ color: "var(--bad)" }}>
+                        {t(lang, "adminDeleteTypeName", { name: u.name })}
+                      </label>
+                      <input {...FIELDS.adminDeleteUser.confirmName} id={`admin-delete-name-${u.id}`} type="text" value={deleteConfirmName}
+                        onChange={(e) => setDeleteConfirmName(e.target.value)}
+                        placeholder={u.name}
+                        autoComplete="off"
+                        className="mt-1.5 min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-accent" />
+                      {isStaticEdition() && (
+                        <p className="mt-2 text-xs leading-5 text-dim">{t(lang, "adminDeleteAuthNote")}</p>
+                      )}
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" disabled={deleteM.isPending || deleteConfirmName.trim() !== u.name}
+                          onClick={() => { setMsg(null); deleteM.mutate({ userId: u.id, name: u.name, confirmName: deleteConfirmName.trim() }); }}
+                          className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl px-3 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50"
+                          style={{ background: "var(--bad)" }}>
+                          {deleteM.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                          {t(lang, "adminDeleteConfirm")}
+                        </button>
+                        <button type="button"
+                          onClick={() => { setDeleteTargetId(null); setDeleteConfirmName(""); }}
+                          className="min-h-11 shrink-0 rounded-xl border border-line bg-surface px-3 text-sm font-bold text-ink transition active:scale-95">
+                          {t(lang, "cancel")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button type="button"
+                      onClick={() => { setMsg(null); setDeleteTargetId(u.id); setDeleteConfirmName(""); setBanTargetId(null); }}
+                      className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-bold text-white transition active:scale-95"
+                      style={{ background: "var(--bad)" }}>
+                      <Trash2 className="h-4 w-4" /> {t(lang, "adminDelete")}
                     </button>
                   )}
                 </div>

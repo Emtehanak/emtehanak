@@ -372,6 +372,23 @@ export const PrivilegedContracts = definePrivilegedContracts({
     response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
     timeoutMs: 20000,
   },
+  supabaseDeleteAccountData: {
+    // Best-effort removal of an account's mirrored rows (attempts,
+    // game results, usage minutes, then the profile row itself) when
+    // an admin permanently deletes the account on the platform server.
+    // Runs with the public anon key, so it only takes effect while the
+    // project's current permissive policies stand; after the RLS
+    // tightening the deletes are refused and reported in `error` —
+    // the platform server stays the sign-in gate either way, so the
+    // account is gone from the platform regardless. The Supabase Auth
+    // user itself can only be removed with the service_role key,
+    // which never ships in this codebase.
+    request: z.object({
+      supabaseUserId: z.string().uuid(),
+    }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
+    timeoutMs: 30000,
+  },
   supabaseStatus: {
     request: z.object({}),
     response: z.object({
@@ -1390,6 +1407,31 @@ export const PrivilegedHandlers = definePrivilegedHandlers(PrivilegedContracts, 
     } catch {
       return { ok: false, error: "supabase_unreachable" };
     }
+  },
+
+  supabaseDeleteAccountData: async (args) => {
+    const uid = args.supabaseUserId;
+    const targets: Array<[string, string]> = [
+      ["attempts", "user_id"],
+      ["game_results", "user_id"],
+      ["usage_minutes", "user_id"],
+      ["profiles", "id"],
+    ];
+    let firstError: string | null = null;
+    for (const [table, column] of targets) {
+      try {
+        const res = await sbFetch(`/rest/v1/${table}?${column}=eq.${uid}`, {
+          method: "DELETE",
+          headers: { Prefer: "return=minimal" },
+        });
+        if ((res.status < 200 || res.status >= 300) && firstError === null) {
+          firstError = sbErrorText(res.body, res.status);
+        }
+      } catch {
+        if (firstError === null) firstError = "supabase_unreachable";
+      }
+    }
+    return { ok: firstError === null, error: firstError };
   },
 
   supabaseStatus: async () => {
