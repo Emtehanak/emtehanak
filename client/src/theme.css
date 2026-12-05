@@ -637,6 +637,19 @@ body {
   .anim-wc-sun, .anim-wc-rise, .anim-wc-drift, .anim-wc-wave, .anim-wc-flow { animation: none; }
 }
 
+/* ---- Nile journey (رحلة في نهر النيل) ----
+   The felucca on the drawn river map bobs gently on the water
+   while it sits at a station; sailing between stations is the
+   SVG group's own transform transition. */
+@keyframes boat-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-2.5px) rotate(1deg); }
+}
+.anim-boat-bob { animation: boat-bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-boat-bob { animation: none; }
+}
+
 /* ---- sound & waves lab (مختبر الصوت والموجات) ----
    A ring that keeps expanding out of the speaker badge while a
    tone is playing, so the sound you hear has a visible pulse. */

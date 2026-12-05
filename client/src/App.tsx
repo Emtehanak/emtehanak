@@ -15,7 +15,7 @@ CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, D
 Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Plane, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, SpellCheck, Star, Sun, Timer,
-Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, X,
+Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, Waves, X,
 } from "lucide-react";
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
 import { QuestsScreen, SocialScreen, TournamentScreen } from "./Social";
@@ -73,6 +73,7 @@ import { FlightSimScreen } from "./FlightSim";
 import { KitchenChemistryScreen } from "./KitchenChemistry";
 import { SpaceAdventureScreen } from "./SpaceAdventure";
 import { TreasureMapScreen } from "./TreasureMap";
+import { NileJourneyScreen } from "./NileJourney";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
@@ -3422,6 +3423,7 @@ export function App() {
   const [kitchenChemOpen, setKitchenChemOpen] = useState(false);
   const [spaceOpen, setSpaceOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
+  const [nileOpen, setNileOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [logicPuzzlesOpen, setLogicPuzzlesOpen] = useState(false);
   const [storyWorkshopOpen, setStoryWorkshopOpen] = useState(false);
@@ -3460,7 +3462,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4870,6 +4872,33 @@ export function App() {
     );
   }
 
+  // Nile journey (رحلة في نهر النيل): the student sails a drawn
+  // felucca down a drawn map of the whole river from source to
+  // mouth — Lake Victoria and the White Nile's birth, Lake Albert
+  // and Murchison Falls, the Sudd swamps at Juba, Khartoum where
+  // the Blue Nile joins from Lake Tana, the Atbara (the river's
+  // last tributary), the Nubian bend and the rescued Abu Simbel
+  // temples, then into Egypt at the High Dam and Lake Nasser,
+  // Aswan's first cataract, Luxor the pharaohs' capital, Cairo
+  // and the two Delta branches to the Mediterranean — ten
+  // stations, each with its story, one true fact, its river
+  // distance from the source and a quick question, plus six
+  // learn cards (the two Niles, the 11 basin countries, the
+  // flood and the High Dam, the Delta, «Egypt is the gift of the
+  // Nile», the Nile in numbers) and a quick quiz. Opened from
+  // the lab folder's explore, trips & history sub-folder.
+  // (First of the seven newly chosen features, 2026-12-05; the
+  // other six land one by one in later edits.)
+  if (nileOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <NileJourneyScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setNileOpen(false)} />
+      </div>
+    );
+  }
+
   // Weather station (محطة الطقس): the student runs a complete
   // weather station — temperature, wind, rain, humidity, cloud
   // cover and pressure sliders drive one animated sky scene and
@@ -5401,9 +5430,10 @@ export function App() {
           {
             id: "lab-explore", icon: Binoculars,
             title: lang === "ar" ? "الاستكشاف والرحلات والتاريخ" : "Explore, Trips & History",
-            desc: lang === "ar" ? "خريطة الكنز والإحداثيات وأطلس حيوانات ونباتات مصر واستكشف وتعلّم والرحلات الافتراضية والخط الزمني التاريخي" : "The treasure map & coordinates, the atlas of Egypt's animals & plants, Explore & Learn, virtual trips and the history timeline",
+            desc: lang === "ar" ? "خريطة الكنز والإحداثيات ورحلة في نهر النيل من المنبع للمصب وأطلس حيوانات ونباتات مصر واستكشف وتعلّم والرحلات الافتراضية والخط الزمني التاريخي" : "The treasure map & coordinates, a journey along the Nile from source to mouth, the atlas of Egypt's animals & plants, Explore & Learn, virtual trips and the history timeline",
             cards: [
           { icon: Gem, title: lang === "ar" ? "خريطة الكنز والإحداثيات" : "Treasure Map & Coordinates", desc: lang === "ar" ? "كنز مدفون في جزيرة صحراوية — ومفتاحه إنك تتعلم تقرأ الخريطة بجد: بوصلة تفاعلية بالاتجاهات الثمانية ودرجاتها الحقيقية (الشمال صفر والشرق ٩٠ والجنوب ١٨٠ والغرب ٢٧٠) وعكس كل اتجاه ومعلومة حقيقية عنه، وشبكة إحداثيات ٨×٨ أعمدتها حروف (أ–ح) وصفوفها أرقام (١–٨) بتتعد من تحت، والإحداثي بيتقرأ العمود الأول وبعده الصف — امشِ على الخريطة بأزرار الاتجاهات وشاهد إحداثيك بيتحرك معاك، وبعدين اصطاد الكنز مرتين: مرة باتباع وصفة خطوات اتجاهات مكتوبة، ومرة من دليل إحداثيات واحد بتضغط خليته — والغلطة بترد عليك باتجاه الكنز من مكان ما ضغطت، مع اختبار سريع من ٦ أسئلة" : "A treasure is buried on a desert island — and the key is learning to read a map for real: an interactive compass with the eight directions and their true degrees (north 0°, east 90°, south 180°, west 270°), each direction's opposite and a true fact about it; an 8×8 coordinate grid whose columns are letters (A–H) and whose rows are numbers (1–8) counted from the bottom, read column first then row — walk the map with the direction pad and watch your coordinate move with you, then hunt the treasure twice: once by following a written route of direction steps, and once from a single coordinate clue whose cell you tap — a miss answers with the treasure's compass direction from where you tapped — plus a quick 6-question quiz", open: () => setTreasureOpen(true) },
+          { icon: Waves, title: lang === "ar" ? "رحلة في نهر النيل" : "A Journey Along the Nile", desc: lang === "ar" ? "اركب فلوكة وأبحر على خريطة مرسومة للنيل كله من المنبع للمصب: ١٠ محطات — بحيرة فيكتوريا منبع النيل الأبيض، وبحيرة ألبرت وشلالات مورشيسون، وجوبا ومستنقعات السد في جنوب السودان، والخرطوم حيث يلتقي النيل الأزرق الجاي من بحيرة تانا بالأبيض، ونهر عطبرة آخر رافد، ولفّة النوبة ومعبدا أبو سمبل اللي أنقذتهما اليونسكو، وبعدين مصر: السد العالي وبحيرة ناصر، وأسوان والشلال الأول، والأقصر عاصمة الفراعنة، والقاهرة وفرعا الدلتا رشيد ودمياط لحد البحر المتوسط — وكل محطة ليها حكايتها ومعلومة حقيقية ومسافتها من المنبع (الرحلة كلها نحو ٦٬٦٥٠ كم) وسؤال سريع، مع ٦ بطاقات تعلّم (النيلان الأبيض والأزرق، دول الحوض الإحداشر، الفيضان والسد العالي، الدلتا، «مصر هبة النيل»، والنيل بالأرقام) واختبار سريع من ٦ أسئلة ومحطاتك المزارة بتتحفظ على جهازك" : "Board a felucca and sail a drawn map of the whole Nile from source to mouth: 10 stations — Lake Victoria, the White Nile's source; Lake Albert and Murchison Falls; Juba and the Sudd swamps in South Sudan; Khartoum, where the Blue Nile from Lake Tana meets the White; the Atbara, the last tributary; the Nubian bend and the Abu Simbel temples UNESCO rescued; then Egypt: the High Dam and Lake Nasser, Aswan and the First Cataract, Luxor the pharaohs' capital, and Cairo with the Delta's two branches, Rosetta and Damietta, to the Mediterranean — every station with its story, one true fact, its river distance from the source (the whole journey is about 6,650 km) and a quick question, plus 6 learn cards (the White & Blue Niles, the 11 basin countries, the flood and the High Dam, the Delta, “Egypt is the gift of the Nile”, and the Nile in numbers), a quick 6-question quiz, and your visited stations saved on your device", open: () => setNileOpen(true) },
           { icon: Binoculars, title: lang === "ar" ? "أطلس حيوانات ونباتات مصر" : "Atlas of Egypt's Animals & Plants", desc: lang === "ar" ? "دليل ميداني لكائنات مصر الحقيقية في بيئاتها الخمس: الصحراء ووادي النيل والدلتا والبحر الأحمر وساحل المتوسط والواحات — ٢٠ كائنًا من الفنك والأطوم وتمساح النيل لحد البردي واللوتس والمانجروف، كل واحد باسمه العلمي وقصته وحالة حمايته ومعلومة حقيقية وسؤال سريع، مع سجلّ مستكشف بيجمع اللي شفته وتحدي أطلس من ٨ أسئلة" : "A field guide to Egypt's real creatures across its five habitats — the deserts, the Nile Valley & Delta, the Red Sea, the Mediterranean coast and the oases: 20 species from the fennec, dugong and Nile crocodile to papyrus, lotus and mangrove, each with its scientific name, its story, its conservation status, one true fact and a quick question, plus an explorer's log of what you have seen and an 8-question Atlas Challenge", open: () => setAtlasOpen(true) },
           { icon: Compass, title: lang === "ar" ? "استكشف وتعلّم" : "Explore & Learn", desc: lang === "ar" ? "خريطة مصر الحقيقية وجسم الإنسان الحقيقي والجدول الدوري — اضغط واتعلم والعب اختبارات سريعة" : "The real map of Egypt, the real human body and the periodic table — tap, learn and play quick quizzes", open: () => setExploreOpen(true) },
           { icon: Compass, title: t(lang, "tripTitle"), desc: t(lang, "tripCardDesc"), open: () => setTripsOpen(true) },
