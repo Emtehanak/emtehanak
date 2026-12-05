@@ -18,47 +18,82 @@
 // server side, where the Edge UA can be sent, and returns the MP3
 // over plain HTTPS, which any browser can play.
 //
-// ROUND 2 — WHY THE TRANSPORT WAS REWRITTEN (2026-12-05): the first
-// deployed version of this function used the `ws` npm package. On
+// TRANSPORT HISTORY: round 1 used the `ws` npm package — on
 // Supabase's Edge Runtime (Deno's Node-compatibility layer) every
-// synthesis came back "Unexpected server response: 403" with the
-// runtime warning "Not implemented: ClientRequest.options.agent" —
-// the Node-compat HTTP stack does not carry the request the way a
-// real client does, and Microsoft's UA gate answered 403. The
-// protocol itself was re-verified the same day from a plain client
-// with this function's EXACT header set (101 + a real Salma MP3),
-// and a header matrix confirmed the gate is the User-Agent alone
-// (Edge UA → 101; node/Deno/default UA → 403, any origin). So the
-// WebSocket below is now HAND-ROLLED over Deno.connectTls: this
-// file writes the upgrade request byte-for-byte itself (Edge UA,
-// extension Origin, no-cache headers) and speaks RFC 6455 framing
-// directly — no npm package and no Node-compat layer anywhere
-// between this code and Microsoft's server. Two upstreams are
-// tried in order, both verified live with this token scheme:
+// synthesis came back 403 ("Not implemented:
+// ClientRequest.options.agent"), so round 2 rewrote the transport
+// as a hand-rolled WebSocket over Deno.connectTls (this file writes
+// the upgrade request byte-for-byte itself and speaks RFC 6455
+// framing directly — no npm package and no Node-compat layer).
+// Round 3 rebuilt the caller gate (structural JWT validation
+// instead of byte equality with the injected env key — see
+// `presentedKeyAccepted`). Two upstreams are tried in order, both
+// verified live with this token scheme:
 //   1. speech.platform.bing.com …/readaloud/edge/v1
 //      (TrustedClientToken query parameter)
 //   2. api.msedgeservices.com …/cognitiveservices/websocket/v1
 //      (Ocp-Apim-Subscription-Key query parameter)
-// The hand-rolled client was verified end-to-end under a local
-// Deno (real Salma MP3 through the exact code in this file) before
-// this version was shipped.
-//
 // Voices: ar-EG-SalmaNeural (real Egyptian Arabic neural voice) and
 // en-US-AvaNeural — the same voices the client-side path used.
 //
-// ROUND 3 — THE CALLER GATE WAS REBUILT (2026-12-05): the round-2
-// function byte-compared the caller's `apikey` header against the
-// SUPABASE_ANON_KEY value Supabase injects into the function's
-// environment, and the deployed function answered 401
-// {"error":"unauthorized"} to the site's OWN key: the injected value
-// is not guaranteed to be the same string as the anon JWT the site
-// ships (Supabase has been migrating projects to a new key format,
-// and either representation can be re-issued independently of the
-// other). The gate below therefore validates the presented key
-// structurally — exact match with the injected key OR a well-formed
-// Supabase JWT whose claims check out for THIS project (iss
-// "supabase", role "anon", the project ref taken from the injected
-// SUPABASE_URL, exp in the future). See `presentedKeyAccepted`.
+// ROUND 4 — BOUNDED RESOURCE USE (2026-12-05): after the round-3
+// redeploy, a live POST with the site's own anon key ran ~2.5
+// minutes and died with 546 WORKER_RESOURCE_LIMIT — the isolate was
+// killed at the platform wall/CPU limit instead of answering. The
+// round-2/3 code LOOKED bounded (a 12s timer per upstream that
+// closed the socket), but three defects defeated it:
+//   1. The deadline only closed the socket AFTER connect had
+//      succeeded (the `active` handle was set in a post-connect
+//      callback). A connectTls that stalls — a dropped SYN, a slow
+//      TLS handshake — left the timer with nothing to close, and
+//      the leaked attempt kept its async ops alive in the isolate.
+//   2. The buffered reader trusted `Conn.read` to always block
+//      until data or EOF. On a runtime whose read can resolve with
+//      ZERO bytes (would-block surfaced as an empty read, TLS
+//      control records, …), `readExact`'s fill loop becomes a hot
+//      microtask spin: it never yields to the timer queue, so the
+//      deadline timer itself can never fire, and the isolate burns
+//      CPU until the platform kills it. That is the failure shape
+//      the live test showed (full wall-clock, then 546) — and why
+//      the same file verified fine under a local Deno, whose TCP
+//      stack blocks properly.
+//   3. Nothing capped the work itself: frames up to 16MB were
+//      accepted, the message loop had no count limit, the header
+//      scan re-decoded the whole buffer as UTF-8 on every fill,
+//      and every fill re-copied the entire backlog (O(n²) in the
+//      bytes buffered).
+// The Sec-MS-GEC crypto was measured and is NOT the problem: 200
+// token computations take ~18ms (~0.09ms each). It is unchanged,
+// and is now additionally cached per 5-minute window per isolate.
+// Round 4 therefore keeps the protocol, voices, token and gate
+// byte-for-byte and rebuilds ONLY the resource envelope:
+//   • ONE total deadline (17s) per request and an 8s budget per
+//     upstream attempt, enforced COOPERATIVELY: the deadline is
+//     checked inside every reader/frame/message loop iteration.
+//   • The connect phase is raced against a 4s timer; a connect
+//     that resolves after losing the race is closed immediately,
+//     so no socket can leak into the isolate.
+//   • A watchdog timer closes the socket at the attempt deadline —
+//     it is a backstop, and it CAN fire now because no loop can
+//     spin without yielding (see the empty-read rule).
+//   • Empty reads back off on a real timer (15ms) and fail the
+//     attempt after a few in a row — a would-block read can no
+//     longer starve the event loop.
+//   • The reader is a chunk queue: fills append, reads consume
+//     from the head; nothing re-copies the backlog, and the header
+//     terminator is searched in raw bytes, not decoded text.
+//   • Hard caps everywhere: 16KB handshake headers, ~1.1MB of
+//     buffered unread bytes (one max frame plus slack), 1MB per
+//     frame/message, 2MB of audio, 300 frames per message, 600
+//     messages per synthesis.
+// Worst case for one POST is now ~17 seconds of wall time and a
+// few milliseconds of CPU, after which the caller gets a clean 502
+// and the site falls back — never a 546 again. Verified locally
+// with the real file driven against scripted fake servers (happy
+// path, byte-at-a-time delivery, silent upstream → failover,
+// endless ping flood, both upstreams silent): every scenario
+// finished inside its budget (see the TTS-546 note in
+// DATA-PLAN.md).
 //
 // REDEPLOY (owner, one paste): Supabase dashboard → project
 // Emtehanak → Edge Functions → `tts` → replace the code with this
@@ -88,8 +123,43 @@ const VOICES: Record<string, { voice: string; xmlLang: string }> = {
   ar: { voice: "ar-EG-SalmaNeural", xmlLang: "ar-EG" },
   en: { voice: "en-US-AvaNeural", xmlLang: "en-US" },
 };
-/** Per-upstream deadline; two upstreams keep one request bounded. */
-const SYNTH_TIMEOUT_MS = 12_000;
+
+// ---------- resource envelope (round 4 — see the header note) ----------
+/** Whole-request wall budget across BOTH upstreams. */
+const TOTAL_DEADLINE_MS = 17_000;
+/** Per-upstream budget (connect + handshake + synthesis). */
+const ATTEMPT_BUDGET_MS = 8_000;
+/** The connect phase alone never gets more than this. */
+const CONNECT_TIMEOUT_MS = 4_000;
+/** Backoff after a zero-byte read, and how many in a row are tolerated. */
+const EMPTY_READ_BACKOFF_MS = 15;
+const MAX_EMPTY_READS = 5;
+const MAX_HEADER_BYTES = 16_384;
+const MAX_FRAME_BYTES = 1_048_576;
+/** Unread backlog cap: one largest frame plus one scratch fill, so
+ *  any frame the protocol layer accepts always fits the buffer. */
+const MAX_BUFFERED_BYTES = MAX_FRAME_BYTES + 65_536;
+const MAX_AUDIO_BYTES = 2_097_152;
+const MAX_FRAMES_PER_MESSAGE = 300;
+const MAX_MESSAGES = 600;
+
+/** A wall-clock deadline checked cooperatively by every loop. */
+class Deadline {
+  constructor(readonly at: number) {}
+  get exceeded(): boolean {
+    return Date.now() >= this.at;
+  }
+  remaining(): number {
+    return Math.max(0, this.at - Date.now());
+  }
+  check(): void {
+    if (this.exceeded) throw new Error("deadline_exceeded");
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -301,12 +371,32 @@ function secMsGecV2(): string {
   return `${hexUpper(csBytes)}-${hexUpper(digest)}`;
 }
 
+/** The token is constant inside its 5-minute window (the reference
+ *  construction floors the timestamp to a 300-second boundary, and
+ *  the Windows-epoch offset is an exact multiple of 300s, so the
+ *  windows align with Unix 300s boundaries). Cache it per isolate:
+ *  one computation per window instead of one per upstream attempt.
+ *  (Measured cost is only ~0.09ms — this is hygiene, not the fix.) */
+let gecCache: { windowStart: number; token: string } | null = null;
+function secMsGecV2Cached(): string {
+  const windowStart = Math.floor(Date.now() / 300_000);
+  if (gecCache && gecCache.windowStart === windowStart) return gecCache.token;
+  const token = secMsGecV2();
+  gecCache = { windowStart, token };
+  return token;
+}
+
 // ---------- hand-rolled WebSocket client over Deno.connectTls --------
 // RFC 6455, client side only: we write the HTTP upgrade ourselves
 // (so the Edge User-Agent and Origin reach the server byte-for-byte,
-// which is the whole point of this rewrite), send masked text
+// which is the whole point of this function), send masked text
 // frames, and read server frames (text / binary / ping / close,
 // fragmented messages reassembled). No dependencies.
+//
+// Round-4 reader rules (see the header note): chunk-queue buffering
+// with a hard cap, deadline checks in every loop, zero-byte reads
+// back off on a timer instead of spinning, and a connect phase
+// raced against its own timer with late-close cleanup.
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -323,51 +413,106 @@ async function wsAcceptFor(key: string): Promise<string> {
   return base64Of(new Uint8Array(digest));
 }
 
-/** A buffered reader over a Deno.Conn: the handshake's header block
- *  and the first frame can share one TCP segment, so bytes past the
- *  header terminator must stay buffered for the frame parser. */
+/** A chunk-queue reader over a Deno.Conn. Bytes arrive into a list
+ *  of chunks and are consumed from the head — the backlog is never
+ *  re-copied per read (round 2 re-copied it on every fill), and the
+ *  total unread backlog is capped, so a fast sender cannot grow
+ *  memory or CPU without bound. Every wait checks the attempt
+ *  deadline, and a zero-byte read backs off on a real timer: on a
+ *  runtime whose reads can resolve empty, the loop still yields to
+ *  the timer queue, so the watchdog and the deadline stay live. */
 class ConnBuffer {
-  private buf = new Uint8Array(0);
+  private chunks: Uint8Array[] = [];
+  private head = 0;
+  private buffered = 0;
   private scratch = new Uint8Array(16384);
-  constructor(private conn: Deno.Conn) {}
+  private emptyReads = 0;
 
+  constructor(private conn: Deno.Conn, private deadline: Deadline) {}
+
+  /** Pulls more bytes from the socket. Returns false on clean EOF. */
   private async fill(): Promise<boolean> {
+    this.deadline.check();
     const n = await this.conn.read(this.scratch);
     if (n === null) return false;
-    const next = new Uint8Array(this.buf.length + n);
-    next.set(this.buf, 0);
-    next.set(this.scratch.subarray(0, n), this.buf.length);
-    this.buf = next;
+    if (n === 0) {
+      this.emptyReads += 1;
+      if (this.emptyReads > MAX_EMPTY_READS) throw new Error("empty_reads");
+      await sleep(EMPTY_READ_BACKOFF_MS);
+      return true;
+    }
+    this.emptyReads = 0;
+    this.buffered += n;
+    if (this.buffered > MAX_BUFFERED_BYTES) throw new Error("buffer_overflow");
+    this.chunks.push(this.scratch.slice(0, n));
     return true;
   }
 
-  /** Reads until the \r\n\r\n header terminator (inclusive). */
+  private byteAt(index: number): number {
+    let i = index + this.head;
+    for (const chunk of this.chunks) {
+      if (i < chunk.length) return chunk[i]!;
+      i -= chunk.length;
+    }
+    return 0; // unreachable while index < buffered
+  }
+
+  private async ensure(n: number): Promise<void> {
+    while (this.buffered < n) {
+      if (!(await this.fill())) throw new Error("connection_closed");
+    }
+  }
+
+  /** Reads until the \r\n\r\n header terminator (inclusive). The
+   *  terminator is searched in raw bytes — round 2 decoded the
+   *  whole buffer as UTF-8 text on every fill, which is both
+   *  lossy over binary bytes and O(buffer) per fill. */
   async readHeaders(): Promise<string> {
     for (;;) {
-      const text = new TextDecoder().decode(this.buf);
-      const idx = text.indexOf("\r\n\r\n");
-      if (idx !== -1) {
-        const head = text.slice(0, idx + 4);
-        this.buf = this.buf.subarray(idx + 4);
-        return head;
+      this.deadline.check();
+      let end = -1;
+      for (let i = 0; i + 4 <= this.buffered; i++) {
+        if (
+          this.byteAt(i) === 0x0d && this.byteAt(i + 1) === 0x0a &&
+          this.byteAt(i + 2) === 0x0d && this.byteAt(i + 3) === 0x0a
+        ) {
+          end = i + 4;
+          break;
+        }
       }
-      if (this.buf.length > 32768) throw new Error("handshake_headers_too_large");
+      if (end !== -1) {
+        const raw = await this.readExact(end);
+        return new TextDecoder().decode(raw);
+      }
+      if (this.buffered > MAX_HEADER_BYTES) throw new Error("handshake_headers_too_large");
       if (!(await this.fill())) throw new Error("connection_closed_during_handshake");
     }
   }
 
   async readExact(n: number): Promise<Uint8Array> {
-    while (this.buf.length < n) {
-      if (!(await this.fill())) throw new Error("connection_closed");
+    await this.ensure(n);
+    const out = new Uint8Array(n);
+    let written = 0;
+    while (written < n) {
+      const first = this.chunks[0]!;
+      const avail = first.length - this.head;
+      const take = Math.min(avail, n - written);
+      out.set(first.subarray(this.head, this.head + take), written);
+      written += take;
+      this.buffered -= take;
+      this.head += take;
+      if (this.head >= first.length) {
+        this.chunks.shift();
+        this.head = 0;
+      }
     }
-    const out = this.buf.subarray(0, n);
-    this.buf = this.buf.subarray(n);
     return out;
   }
 
   async writeAll(bytes: Uint8Array): Promise<void> {
     let at = 0;
     while (at < bytes.length) {
+      this.deadline.check();
       at += await this.conn.write(bytes.subarray(at));
     }
   }
@@ -378,12 +523,54 @@ interface WsMessage {
   data: Uint8Array;
 }
 
+/** Opens the TLS connection with a hard timer: if the connect loses
+ *  its race it is closed the moment it eventually resolves, so a
+ *  stalled handshake can never leak a live socket (or its pending
+ *  ops) into the isolate — round 2's uncancellable connect was one
+ *  of the two defects behind the 546. */
+async function connectWithTimeout(host: string, deadline: Deadline): Promise<Deno.Conn> {
+  const budget = Math.min(CONNECT_TIMEOUT_MS, deadline.remaining());
+  if (budget <= 0) throw new Error("deadline_exceeded");
+  let timedOut = false;
+  const attempt: Promise<Deno.Conn | null> = (async () => {
+    const conn = await Deno.connectTls({ hostname: host, port: 443 });
+    if (timedOut) {
+      try { conn.close(); } catch { /* already closed */ }
+      return null;
+    }
+    return conn;
+  })();
+  // A late rejection after the race is lost must never surface as
+  // an unhandled rejection in the isolate.
+  attempt.catch(() => undefined);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new Error("connect_timeout"));
+    }, budget);
+  });
+  try {
+    const conn = await Promise.race([attempt, timeout]);
+    if (conn === null) throw new Error("connect_timeout");
+    return conn;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 class EdgeWs {
   private constructor(private io: ConnBuffer, private conn: Deno.Conn) {}
 
-  static async connect(host: string, pathWithQuery: string): Promise<EdgeWs> {
-    const conn = await Deno.connectTls({ hostname: host, port: 443 });
-    const io = new ConnBuffer(conn);
+  static async connect(host: string, pathWithQuery: string, deadline: Deadline): Promise<EdgeWs> {
+    const conn = await connectWithTimeout(host, deadline);
+    const io = new ConnBuffer(conn, deadline);
+    // Watchdog: if the peer accepts the TCP connection but never
+    // answers the upgrade, close the socket at the deadline so the
+    // blocked header read unwinds instead of hanging the attempt.
+    const watchdog = setTimeout(() => {
+      try { conn.close(); } catch { /* already closed */ }
+    }, deadline.remaining());
     try {
       const keyBytes = new Uint8Array(16);
       crypto.getRandomValues(keyBytes);
@@ -403,19 +590,15 @@ class EdgeWs {
       await io.writeAll(new TextEncoder().encode(request));
       const head = await io.readHeaders();
       const status = /^HTTP\/1\.1 (\d{3})/.exec(head)?.[1] ?? "???";
-      if (status !== "101") {
-        conn.close();
-        throw new Error(`handshake_${status}`);
-      }
+      if (status !== "101") throw new Error(`handshake_${status}`);
       const accept = /sec-websocket-accept:\s*(\S+)/i.exec(head)?.[1] ?? "";
-      if (accept !== (await wsAcceptFor(key))) {
-        conn.close();
-        throw new Error("handshake_bad_accept");
-      }
+      if (accept !== (await wsAcceptFor(key))) throw new Error("handshake_bad_accept");
       return new EdgeWs(io, conn);
     } catch (e) {
       try { conn.close(); } catch { /* already closed */ }
       throw e;
+    } finally {
+      clearTimeout(watchdog);
     }
   }
 
@@ -453,11 +636,19 @@ class EdgeWs {
   }
 
   /** Next complete message, or null when the server closed. Control
-   *  frames are handled inline (ping → pong). */
-  async nextMessage(): Promise<WsMessage | null> {
+   *  frames are handled inline (ping → pong). The frame count per
+   *  message is capped: an endless stream of pings/fragments from
+   *  a misbehaving peer fails fast instead of looping forever
+   *  (round 2 looped without any count). */
+  async nextMessage(deadline: Deadline): Promise<WsMessage | null> {
     let fragKind: "text" | "binary" | null = null;
     let fragParts: Uint8Array[] = [];
+    let fragBytes = 0;
+    let frames = 0;
     for (;;) {
+      deadline.check();
+      frames += 1;
+      if (frames > MAX_FRAMES_PER_MESSAGE) throw new Error("too_many_frames");
       const head = await this.io.readExact(2);
       const fin = (head[0]! & 0x80) !== 0;
       const opcode = head[0]! & 0x0f;
@@ -470,7 +661,7 @@ class EdgeWs {
         const dv = new DataView(ext.buffer, ext.byteOffset, ext.byteLength);
         len = dv.getUint32(0) * 4294967296 + dv.getUint32(4);
       }
-      if (len > 16 * 1024 * 1024) throw new Error("frame_too_large");
+      if (len > MAX_FRAME_BYTES) throw new Error("frame_too_large");
       const payload = len > 0 ? await this.io.readExact(len) : new Uint8Array(0);
       if (opcode === 0x9) {
         await this.sendFrame(0xa, payload);
@@ -481,14 +672,16 @@ class EdgeWs {
       if (opcode === 0x1 || opcode === 0x2) {
         fragKind = opcode === 0x1 ? "text" : "binary";
         fragParts = [payload];
+        fragBytes = payload.length;
       } else if (opcode === 0x0 && fragKind) {
         fragParts.push(payload);
+        fragBytes += payload.length;
+        if (fragBytes > MAX_FRAME_BYTES) throw new Error("message_too_large");
       } else {
         continue;
       }
       if (fin && fragKind) {
-        const total = fragParts.reduce((n, c) => n + c.length, 0);
-        const data = new Uint8Array(total);
+        const data = new Uint8Array(fragBytes);
         let at = 0;
         for (const c of fragParts) { data.set(c, at); at += c.length; }
         return { kind: fragKind, data };
@@ -513,18 +706,25 @@ function escapeXml(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
+const textDecoder = new TextDecoder();
+
 async function synthesizeOn(
   upstream: typeof UPSTREAMS[number],
   text: string,
   lang: "ar" | "en",
-  onConnect?: (ws: EdgeWs) => void,
+  gec: string,
+  deadline: Deadline,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const spec = VOICES[lang]!;
   const query =
     `${upstream.authParam}=${TRUSTED_CLIENT_TOKEN}` +
-    `&Sec-MS-GEC=${secMsGecV2()}&Sec-MS-GEC-Version=${GEC_VERSION}&ConnectionId=${randomHexId()}`;
-  const ws = await EdgeWs.connect(upstream.host, `${upstream.path}?${query}`);
-  onConnect?.(ws);
+    `&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=${GEC_VERSION}&ConnectionId=${randomHexId()}`;
+  const ws = await EdgeWs.connect(upstream.host, `${upstream.path}?${query}`, deadline);
+  // Watchdog backstop for the streaming phase: closing the socket
+  // at the attempt deadline unwinds any blocked read. It can fire
+  // reliably because no loop in this file can spin without
+  // yielding to the timer queue (see the reader rules above).
+  const watchdog = setTimeout(() => ws.close(), deadline.remaining());
   try {
     const stamp = new Date().toISOString();
     await ws.sendText(
@@ -536,57 +736,53 @@ async function synthesizeOn(
       `<voice name='${spec.voice}'><prosody pitch='+0Hz' rate='+0%'>${escapeXml(text)}</prosody></voice></speak>`;
     await ws.sendText(`X-RequestId:${randomHexId()}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${stamp}\r\nPath:ssml\r\n\r\n${ssml}`);
     const chunks: Uint8Array[] = [];
+    let audioBytes = 0;
+    let messages = 0;
     for (;;) {
-      const msg = await ws.nextMessage();
+      deadline.check();
+      messages += 1;
+      if (messages > MAX_MESSAGES) throw new Error("too_many_messages");
+      const msg = await ws.nextMessage(deadline);
       if (msg === null) break;
       if (msg.kind === "text") {
-        if (new TextDecoder().decode(msg.data).includes("Path:turn.end")) break;
+        if (textDecoder.decode(msg.data).includes("Path:turn.end")) break;
         continue;
       }
       if (msg.data.length < 2) continue;
       const headerLen = (msg.data[0]! << 8) | msg.data[1]!;
-      const header = new TextDecoder().decode(msg.data.subarray(2, 2 + headerLen));
-      if (header.includes("Path:audio")) chunks.push(msg.data.subarray(2 + headerLen));
+      const header = textDecoder.decode(msg.data.subarray(2, 2 + headerLen));
+      if (header.includes("Path:audio")) {
+        const part = msg.data.subarray(2 + headerLen);
+        audioBytes += part.length;
+        if (audioBytes > MAX_AUDIO_BYTES) throw new Error("audio_too_large");
+        chunks.push(part);
+      }
     }
     if (chunks.length === 0) throw new Error("empty_audio");
-    const total = chunks.reduce((n, c) => n + c.length, 0);
-    const out = new Uint8Array(total);
+    const out = new Uint8Array(audioBytes);
     let at = 0;
     for (const c of chunks) { out.set(c, at); at += c.length; }
     return out;
   } finally {
+    clearTimeout(watchdog);
     ws.close();
   }
 }
 
-/** One synthesis with a hard deadline: on timeout the socket is
- *  closed, which unblocks the pending read and fails the attempt. */
-async function synthesizeAttempt(upstream: typeof UPSTREAMS[number], text: string, lang: "ar" | "en"): Promise<Uint8Array<ArrayBuffer>> {
-  let active: EdgeWs | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      active?.close();
-      reject(new Error("synthesis_timeout"));
-    }, SYNTH_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([synthesizeOn(upstream, text, lang, (ws) => { active = ws; }), deadline]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
 async function synthesize(text: string, lang: "ar" | "en"): Promise<Uint8Array<ArrayBuffer>> {
+  const total = new Deadline(Date.now() + TOTAL_DEADLINE_MS);
+  const gec = secMsGecV2Cached();
   const failures: string[] = [];
   for (const upstream of UPSTREAMS) {
+    if (total.exceeded) break;
+    const attempt = new Deadline(Math.min(Date.now() + ATTEMPT_BUDGET_MS, total.at));
     try {
-      return await synthesizeAttempt(upstream, text, lang);
+      return await synthesizeOn(upstream, text, lang, gec, attempt);
     } catch (e) {
       failures.push(`${upstream.host}:${e instanceof Error ? e.message : "error"}`);
     }
   }
-  throw new Error(failures.join(" | ").slice(0, 200));
+  throw new Error((failures.join(" | ") || "deadline_exceeded").slice(0, 200));
 }
 
 // ---------- caller gate ----------
