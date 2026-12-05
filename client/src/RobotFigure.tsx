@@ -548,18 +548,31 @@ export function RobotFigure({ src, filter, filterAnim, animClass, dance, hat, ac
   // root of the «الأزياء توقّف الرقصات والحالات» report: with an
   // outfit equipped the widget showed the dance in every mood and
   // the laugh/think/celebration classes never reached the figure).
+  //
+  // The ANIMATED glow (filterAnim: rainbow / galaxy) rides on the
+  // WRAPPER span below, NEVER on the figure element itself. Both
+  // the glow classes and every mood/motion class (float, sway,
+  // wiggle, bounce, spin…) set the single CSS `animation` property,
+  // and the glow classes are defined LAST in theme.css — so on one
+  // element the glow's hue-cycle silently overrode the mood
+  // animation and the robot stood frozen in every mood (no laugh
+  // on tap, no thinking sway, no celebration bounce) whenever an
+  // animated glow was worn together with an outfit: the owner's
+  // repeated «الحركات اللي في المساعد نفسه واقفة مع الزي» report.
+  // On separate elements the two animations compose: the wrapper
+  // cycles the glow's colors while the figure itself keeps moving.
   const body = dance ? (
     <DancingRobot src={src} dance={dance} filter={tint}
-      className={`${filterAnim ?? ""} ${animClass ?? ""} ${imgClassName ?? "h-full w-auto max-w-full"}`} />
+      className={`${animClass ?? ""} ${imgClassName ?? "h-full w-auto max-w-full"}`} />
   ) : (
     <img src={src} alt="" draggable={false}
-      className={`${filterAnim ?? ""} ${animClass ?? ""} ${imgClassName ?? "h-full w-auto max-w-full"} block select-none object-contain`}
+      className={`${animClass ?? ""} ${imgClassName ?? "h-full w-auto max-w-full"} block select-none object-contain`}
       style={tint ? { filter: tint } : undefined} />
   );
   return (
     <span className={`relative inline-block leading-none ${className ?? ""}`} style={shadow ? { filter: shadow } : undefined}>
       {effect && <EffectLayer art={effect} />}
-      <span className="relative block h-full" style={{ zIndex: 1 }}>{body}</span>
+      <span className={`relative block h-full ${filterAnim ?? ""}`} style={{ zIndex: 1 }}>{body}</span>
       {hat && HAT_BOX[hat] && (
         <span className="pointer-events-none absolute block" style={HAT_BOX[hat]} aria-hidden="true">
           <HatArt art={hat} />
