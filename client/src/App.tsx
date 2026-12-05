@@ -12,7 +12,7 @@ import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
 Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
 CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
-Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
+Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Plane, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, Speech, SpellCheck, Star, Sun, Timer,
 Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, Waves, X,
@@ -76,6 +76,7 @@ import { TreasureMapScreen } from "./TreasureMap";
 import { NileJourneyScreen } from "./NileJourney";
 import { PharaohsMuseumScreen } from "./PharaohsMuseum";
 import { EnglishChatScreen } from "./EnglishChat";
+import { BuoyancyLabScreen } from "./BuoyancyLab";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
@@ -3409,6 +3410,7 @@ export function App() {
   const [crosswordOpen, setCrosswordOpen] = useState(false);
   const [volcanoOpen, setVolcanoOpen] = useState(false);
   const [waterCycleOpen, setWaterCycleOpen] = useState(false);
+  const [buoyancyOpen, setBuoyancyOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
   const [funcGraphOpen, setFuncGraphOpen] = useState(false);
@@ -3466,7 +3468,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4536,6 +4538,30 @@ export function App() {
     );
   }
 
+  // Buoyancy & diving experiment (تجربة الطفو والغوص): a glass
+  // tank the student fills with one of four real liquids (olive
+  // oil 0.91, fresh water 1.00, sea water 1.03, Dead Sea 1.24
+  // g/cm³) and drops one of nine real-density objects into —
+  // floating with the true submerged share, hovering when the
+  // densities match (the egg in sea water), or sinking, with the
+  // weight-vs-Archimedes-push force bars, a predict-before-you-
+  // drop mode and a 36-combination discovery counter; then a
+  // ballast submarine whose average density (0.82–1.20) the
+  // student steers to rise, hover or dive, with a depth meter and
+  // a captain's hover badge. Six learn cards and a 6-question
+  // quiz. Opened from the lab folder's hands-on labs sub-folder.
+  // (Fourth of the seven newly chosen features, 2026-12-05; the
+  // remaining three land one by one in later edits.)
+  if (buoyancyOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <BuoyancyLabScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setBuoyancyOpen(false)} />
+      </div>
+    );
+  }
+
   // Sound & waves lab (مختبر الصوت والموجات): the student builds a
   // real tone — frequency, amplitude and waveform — watches it draw
   // itself on an oscilloscope and hears it through the device at the
@@ -5430,7 +5456,7 @@ export function App() {
           {
             id: "lab-hands", icon: FlaskConical,
             title: lang === "ar" ? "معامل وتجارب عملية" : "Hands-on Labs & Experiments",
-            desc: lang === "ar" ? "المعمل العلمي ومعمل الكيمياء ومطبخ الكيمياء ومختبر خلط الألوان وبناء الدوائر الكهربية والرسم الهندسي التفاعلي ومختبر القياس والأدوات" : "The science lab, the chemistry lab, the chemistry kitchen, the colour mixing lab, electric-circuit building, interactive geometric drawing and the measurement & tools lab",
+            desc: lang === "ar" ? "المعمل العلمي ومعمل الكيمياء ومطبخ الكيمياء ومختبر خلط الألوان وبناء الدوائر الكهربية والرسم الهندسي التفاعلي ومختبر القياس والأدوات وتجربة الطفو والغوص" : "The science lab, the chemistry lab, the chemistry kitchen, the colour mixing lab, electric-circuit building, interactive geometric drawing, the measurement & tools lab and the buoyancy & diving experiment",
             cards: [
           { icon: FlaskConical, title: t(lang, "labTitle"), desc: t(lang, "labDesc"), open: () => setLabOpen(true) },
           { icon: Ruler, title: lang === "ar" ? "مختبر القياس والأدوات" : "Measurement & Tools Lab", desc: lang === "ar" ? "خمس أدوات قياس حقيقية بين إيديك: مسطرة تقيس بيها أشياء بمقاسها الحقيقي وتحوّل بين المليمتر والسنتيمتر والمتر، ومنقلة تصنع بيها الزوايا وتقرأ درجاتها وتصنّفها (حادة وقائمة ومنفرجة) مع تحدي الزاوية الذهبية، وميزان كفتين توازن بيه الأشياء بأثقال الجرام لحد ما تستوي العارضة، وترمومتر زئبقي من −١٠ لـ١١٠ درجة بعلامات المنهج (تجمّد الماء صفر وجسم الإنسان ٣٧ وغليانه ١٠٠) وتحويل فهرنهايت، وساعة عقارب تضبطها وتقرأ وقتها بالكلام (والربع والنصف وإلا الربع) — مع لوحة وحدات وتحويلات (طول وكتلة وسعة وزمن) واختبار سريع" : "Five real measuring tools in your hands: a ruler to measure true-size objects and convert between millimetres, centimetres and metres; a protractor to build angles, read their degrees and classify them (acute, right, obtuse) with a golden-angle challenge; a beam balance to level against gram weights; a mercury thermometer from −10° to 110° with the curriculum landmarks (water freezes at 0°, the body at 37°, boiling at 100°) and a Fahrenheit conversion; and an analogue clock to set and read in words (quarter past, half past, quarter to) — with a units & conversions board (length, mass, capacity, time) and a quick quiz", open: () => setMeasureOpen(true) },
@@ -5438,6 +5464,7 @@ export function App() {
           { icon: ChefHat, title: lang === "ar" ? "مطبخ الكيمياء" : "Chemistry Kitchen", desc: lang === "ar" ? "المطبخ هو أول معمل كيمياء في حياتك — ٣ محطات تجارب أكل آمنة: (١) تخمير العجينة بخميرة حية: اتحكم في حرارة الماء (البارد بيبطّأها، والدافئ ٣٥–٤٠° بيصحّيها بأقصى سرعة، والسخن فوق ٥٢° بيموّتها) والسكر اللي هو أكلها ووقت الانتظار، وشاهد العجينة وهي بترتفع بفقاعات ثاني أكسيد الكربون لحد ما تحقق ارتفاع ٦٥٪؛ (٢) إذابة السكر في ١٠٠ مل ماء ضد حدّ الذوبان الحقيقي اللي بيزيد مع الحرارة (حوالي ٢٠٠ جم عند ٢٠° و٣٦٠ جم عند ٨٠°) — والتقليب وتكسير البلّورات بيغيّروا السرعة بس مش الحدّ، والزيادة عن الحدّ بتفضل بلّورات في القاع (محلول مشبّع)، والتحدي تذوّب ٢٤٠ جم بالكامل؛ (٣) كاشف الكرنب الأحمر: صبغة الأنثوسيانين بتقرأ الحمضية باللون (وردي في الحمض وبنفسجي في المتعادل وأزرق وأخضر في القلوي) — اختبر الليمون والخلّ والماء ومحلول البيكربونات وماء الصابون على مقياس pH، وبعدين اعرف السائل الغامض من لونه لوحده. مع ٦ بطاقات علم (التخمير، الحرارة والإنزيمات، الإذابة، التشبّع، الكواشف، أمان المطبخ) وتنبيه أمان تحت كل تجربة واختبار سريع من ٦ أسئلة" : "The kitchen is the first chemistry lab of your life — 3 safe food-experiment stations: (1) dough fermentation with living yeast: control the water temperature (cold slows it, warm 35–40° wakes it at full speed, hotter than 52° kills it), the sugar that is its food and the waiting time, and watch the dough rise on carbon-dioxide bubbles until you reach a 65% rise; (2) dissolving sugar in 100 ml of water against the real solubility limit that grows with heat (about 200 g at 20° and 360 g at 80°) — stirring and crushing crystals change only the speed, never the limit, and anything past the limit stays as crystals at the bottom (a saturated solution), with the challenge of dissolving a full 240 g; (3) the red-cabbage indicator: the anthocyanin pigment reads acidity by colour (pink in acids, purple when neutral, blue and green in alkalis) — test lemon, vinegar, water, baking-soda solution and soapy water on the pH scale, then identify the mystery liquid from its colour alone. With 6 science cards (fermentation, temperature & enzymes, dissolving, saturation, indicators, kitchen safety), a safety note under every experiment and a quick 6-question quiz", open: () => setKitchenChemOpen(true) },
           { icon: Palette, title: lang === "ar" ? "مختبر خلط الألوان" : "Colour Mixing Lab", desc: lang === "ar" ? "اخلط الألوان الأساسية الثلاثة (الأحمر والأصفر والأزرق) نقطة نقطة واكتشف الألوان الجديدة اللي بتتولد منها: البرتقالي والأخضر والبنفسجي والبني، مع سجل اكتشافات لكل لون جديد توصله أول مرة — واتعلم تصنع درجات كل لون: سلّم من سبع درجات من الغامق بالأسود للنقي للفاتح بالأبيض، ومنزلقات تفتيح وتغميق حرة، وبعدين شوف الفرق بنفسك بين خلط الدهان وخلط الضوء (كشافات أحمر وأخضر وأزرق بتجمع لحد الأبيض)، وتحدي لون هدف بتصنعه بوصفتك ويتفحص بمسافة اللون الحقيقية، واختبار سريع" : "Mix the three paint primaries (red, yellow and blue) drop by drop and discover the new colours born from them — orange, green, purple and brown — with a discovery journal for every colour you reach first, then learn to make every shade of a colour: a seven-step ladder from black-darkened shades through the pure colour to white-lightened tints, free lightening and darkening sliders, the difference between mixing paint and mixing light with your own eyes (red, green and blue lamps adding up to white), a target-colour challenge you reproduce with your own recipe and that is checked by real colour distance, and a quick quiz", open: () => setColorMixOpen(true) },
           { icon: CircuitBoard, title: lang === "ar" ? "بناء الدوائر الكهربية" : "Build Electric Circuits", desc: lang === "ar" ? "وصّل البطارية والأسلاك والمصباح والمقاومات والمفتاح بنفسك على لوحة توصيل — وشاهد التيار يجري والمصباح ينوّر فوراً بفيزياء حقيقية وقانون أوم" : "Wire up the battery, wires, lamp, resistors and switch yourself on a connection board — and watch the current flow and the lamp light up instantly, with real physics and Ohm's law", open: () => setCircuitOpen(true) },
+          { icon: LifeBuoy, title: lang === "ar" ? "تجربة الطفو والغوص" : "Buoyancy & Diving Experiment", desc: lang === "ar" ? "حوض زجاجي وغواصة في تجربة فيزياء حقيقية بقاعدة واحدة: قارن كثافة الجسم بكثافة السائل — املأ الحوض بواحد من ٤ سوائل حقيقية (زيت الزيتون ٠٫٩١ وماء عذب ١٫٠٠ وماء البحر ١٫٠٣ وماء البحر الميت ١٫٢٤ جم/سم³) وأسقط واحدًا من ٩ أجسام بكثافاتها الحقيقية (فلين ٠٫٢٤ وخشب ٠٫٦٠ وتفاحة ٠٫٨٥ وبرتقالة بقشرها ٠٫٩٠ وثلج ٠٫٩١٧ وبيضة ١٫٠٣ وبرتقالة مقشّرة ١٫٠٥ وحجر ٢٫٦ وكرة حديد ٧٫٨) وشاهده بيستقر زي ما الفيزياء بتقول: عائمًا بنسبة غاطسة حقيقية، أو حائمًا في النص لما الكثافتين يتساووا (البيضة في ماء البحر!)، أو غاطسًا للقاع — مع شريطي قوة الوزن ضد دفع أرخميدس ووضع توقّع قبل الإسقاط وعدّاد اكتشافات ٣٦ تركيبة. والمفاجآت حقيقية: الثلج بيغوص في الزيت والبرتقالة المقشّرة بتغوص بعد ما كانت بتعوم. وبعدها محطة غواصة بخزانات صابورة بتتحكم في كثافتها المتوسطة (٠٫٨٢–١٫٢٠) فتطلع أو تحوم أو تغوص مع عدّاد عمق وتحدي حومان يكسبك شارة القائد، و٦ بطاقات تعلّم (أرخميدس والكثافة وسر السفينة الحديدية والبحر الميت ومثانة السمكة وخزانات الغواصة) واختبار سريع من ٦ أسئلة، واكتشافاتك وأطول سلسلة توقعاتك وشارة الغواصة بتتحفظ على جهازك" : "A glass tank and a submarine in a real physics experiment with one rule: compare the object's density with the liquid's — fill the tank with one of 4 real liquids (olive oil 0.91, fresh water 1.00, sea water 1.03, Dead Sea water 1.24 g/cm³) and drop in one of 9 objects at their real densities (cork 0.24, wood 0.60, apple 0.85, an orange in its peel 0.90, ice 0.917, an egg 1.03, a peeled orange 1.05, stone 2.60, an iron ball 7.80) and watch it settle exactly as physics says: floating with its true submerged share, hovering mid-water when the densities match (the egg in sea water!), or sunk to the floor — with weight-vs-Archimedes-push force bars, a predict-before-you-drop mode and a 36-combination discovery counter. The surprises are real: ice sinks in oil and the peeled orange sinks where the unpeeled one floated. Then a ballast submarine station: steer her average density (0.82–1.20) to rise, hover or dive, with a depth meter and a hover challenge that earns the captain's badge, plus 6 learn cards (Archimedes, density, the steel ship's secret, the Dead Sea, swim bladders & ballast tanks) and a quick 6-question quiz — your discoveries, best prediction streak and submarine badge saved on your device", open: () => setBuoyancyOpen(true) },
           { icon: DraftingCompass, title: lang === "ar" ? "رسم هندسي تفاعلي" : "Interactive Geometric Drawing", desc: lang === "ar" ? "إنشاءات هندسية بالمسطرة والفرجار خطوة بخطوة: المنصّف العمودي ومنصّف الزاوية والمثلث متساوي الأضلاع والعمود من نقطة — وكل خطوة بتتصحح فوراً" : "Ruler-and-compass constructions step by step: the perpendicular bisector, the angle bisector, the equilateral triangle and a perpendicular from a point — every step checked instantly", open: () => setGeometryOpen(true) },
             ],
           },
