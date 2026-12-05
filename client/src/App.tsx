@@ -25,6 +25,7 @@ import { CompanionCard, CompanionStudio } from "./Companion";
 import { ExploreScreen } from "./Explore";
 import { CodingScreen } from "./Coding";
 import { SpeedScreen } from "./Speed";
+import { MultiplicationRaceScreen } from "./MultiplicationRace";
 import { CityScreen } from "./City";
 import type { BoardGameKind } from "../../server/src/boardgames";
 import { AVATAR_PRESETS, UserAvatar } from "./UserAvatar";
@@ -244,6 +245,7 @@ function authErrText(lang: Lang, code: string | null | undefined): string {
     case "recovery_link_expired": return t(lang, "recoveryLinkInvalid");
     case "account_banned": return t(lang, "authErrBanned");
     case "supabase_unreachable": return t(lang, "authErrUnreachable");
+    case "email_send_failed": return t(lang, "registerSendFailed");
     case "student_not_found": return t(lang, "authErrStudentNotFound");
     case "not_guardian": return t(lang, "authErrNotGuardian");
     default: return t(lang, "authErrGeneric");
@@ -3348,6 +3350,7 @@ export function App() {
   // the folder's sub-folders page → the hub's folders page → home.
   const [featureSubfolder, setFeatureSubfolder] = useState<string | null>(null);
   const [speedOpen, setSpeedOpen] = useState(false);
+  const [multRaceOpen, setMultRaceOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
   const [companionStudioOpen, setCompanionStudioOpen] = useState(false);
   const [shareCardOpen, setShareCardOpen] = useState(false);
@@ -3465,7 +3468,7 @@ export function App() {
   // Full-screen views replace the whole page; without this the browser
   // keeps the home scroll offset and the new screen opens mid-page
   // (its header off-screen). Reset to the top whenever one opens.
-  const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
+  const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
     || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
@@ -4198,6 +4201,26 @@ export function App() {
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         <SpeedScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
           onClose={() => setSpeedOpen(false)} />
+      </div>
+    );
+  }
+
+  // Multiplication tables race (سباق جداول الضرب): five graduated
+  // 60-second races on a drawn track — every correct answer drives
+  // the rocket toward the finish flag past the three star
+  // checkpoints; tables widen 2–5 → 4–7 → 6–9, then missing-factor
+  // questions over 7–12, then a legend level over 11–15 with
+  // two-digit sprints. Stars, best scores and unlocks persist on
+  // the device; finished races pay real points server-side through
+  // recordChallengeResult (kind "multirace"). Opened from the
+  // quick-challenges sub-folder. (Fifth of the seven newly chosen
+  // features, 2026-12-05.)
+  if (multRaceOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <MultiplicationRaceScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setMultRaceOpen(false)} />
       </div>
     );
   }
@@ -5556,9 +5579,10 @@ export function App() {
           {
             id: "comp-quick", icon: Timer,
             title: lang === "ar" ? "تحديات سريعة وألعاب ذهنية" : "Quick Challenges & Mind Games",
-            desc: lang === "ar" ? "تحديات سريعة بمؤقّت وغرفة الهروب والكلمات المتقاطعة وتخمين الدولة وبناء الكلمات وألغاز الشطرنج وألغاز المنطق والأنماط" : "Timed quick challenges, the escape room, crosswords, guess-the-country, word building, chess puzzles and logic & pattern puzzles",
+            desc: lang === "ar" ? "تحديات سريعة بمؤقّت وسباق جداول الضرب وغرفة الهروب والكلمات المتقاطعة وتخمين الدولة وبناء الكلمات وألغاز الشطرنج وألغاز المنطق والأنماط" : "Timed quick challenges, the multiplication tables race, the escape room, crosswords, guess-the-country, word building, chess puzzles and logic & pattern puzzles",
             cards: [
           { icon: Timer, title: lang === "ar" ? "تحديات سريعة" : "Quick Challenges", desc: lang === "ar" ? "حساب ذهني وإملاء عربي وإنجليزي بمؤقّت — السرعة والدقة بنقاط حقيقية" : "Timed mental math and Arabic/English dictation — speed and accuracy earn real points", open: () => setSpeedOpen(true) },
+          { icon: Rocket, title: lang === "ar" ? "سباق جداول الضرب" : "Multiplication Tables Race", desc: lang === "ar" ? "سباق ٦٠ ثانية على مضمار مرسوم: كل إجابة صحيحة بتقرّب صاروخك من خط النهاية وبتعدّي نجوم المضمار الثلاثة عند أعدادهم الحقيقية — ٥ مستويات متدرجة بتوسّع الجداول من ٢–٥ وبعدين ٤–٧ وبعدين ٦–٩، وبعدها أسئلة العامل المفقود (؟ × ٨ = ٥٦) على جداول ٧–١٢، ومستوى أسطورة أخير على جداول ١١–١٥ مع ضرب عدد من رقمين × رقم واحد. سلسلة الإجابات الصح المتتالية بتولّع شارة اللهب، والغلط بيوريك الناتج الصح قبل السؤال اللي بعده، وكل إجابة صح بنقطتين حقيقيتين على حسابك، والنجمة الأولى في أي مستوى بتفتح اللي بعده — ونجومك وأحسن نتائجك محفوظة على جهازك" : "A 60-second race on a drawn track: every correct answer drives your rocket toward the finish line past the track's three stars at their real counts — 5 graduated levels widening the tables from 2–5 to 4–7 to 6–9, then missing-factor questions (? × 8 = 56) over tables 7–12, and a final legend level over tables 11–15 with two-digit × one-digit sprints. A correct streak lights the flame badge, a miss shows the right product before the next question, every correct answer earns 2 real account points, and the first star in a level unlocks the next — with your stars and best scores saved on your device", open: () => setMultRaceOpen(true) },
           { icon: KeyRound, title: lang === "ar" ? "غرفة هروب تعليمية" : "Educational Escape Room", desc: lang === "ar" ? "اتحبس جوه مكتبة الأسرار أو معمل العلوم أو مقبرة الفرعون: ٥ أبواب مقفولة، وكل باب لغز أو سؤال من دروسك — الإجابة الصح تفتح الباب لحد ما تهرب، بمؤقّت ونقاط وتلميحات وشرح لكل باب" : "Get locked inside the Library of Secrets, the Science Lab or the Pharaoh's Tomb: 5 locked doors, each with a puzzle or question from your lessons — the correct answer opens the door until you escape, with a timer, points, hints and an explanation per door", open: () => setEscapeOpen(true) },
           { icon: LayoutGrid, title: lang === "ar" ? "كلمات متقاطعة تعليمية" : "Educational Crossword", desc: lang === "ar" ? "شبكات كلمات متقاطعة من مصطلحات دروسك: علوم ونحو ولغة إنجليزية — كل تلميح هو تعريف الكلمة من الدرس، وكل حرف صح بنقاط، وكل كلمة بتخلصها بتفتح معلومة جديدة عنها" : "Crossword grids built from your lesson terms — science, grammar and English: every clue is the term's definition from the lesson, every correct letter earns points, and every solved word unlocks a new fact about it", open: () => setCrosswordOpen(true) },
           { icon: Globe, title: lang === "ar" ? "لعبة تخمين الدولة" : "Guess the Country", desc: lang === "ar" ? "خمّن الدولة من علمها أو عاصمتها أو مكانها على خريطة العالم (قارتها وجيرانها وبحارها): ١٠ جولات، وكل جولة ٢٠ ثانية — السرعة والسلسلة الصح بيزوّدوا نقاطك، وبعد كل جولة معلومة حقيقية عن الدولة، في ٤ أوضاع: علم وعاصمة وموقع وتحدي شامل" : "Guess the country from its flag, its capital, or its place on the world map (continent, neighbours and seas): 10 rounds at 20 seconds each — speed and correct streaks raise your score, with a real fact after every round, in 4 modes: flag, capital, location and a mixed challenge", open: () => setCountryGuessOpen(true) },

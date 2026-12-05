@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config";
+import { SITE_URL, SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config";
 import { NUMERIC_FALLBACK, TOPIC_RULES } from "./topic-rules";
 
 export const PrivilegedContracts = definePrivilegedContracts({
@@ -1312,8 +1312,19 @@ export const PrivilegedHandlers = definePrivilegedHandlers(PrivilegedContracts, 
 
   supabaseSignUp: async (args) => {
     try {
-      const res = await sbFetch("/auth/v1/signup", {
+      const res = await sbFetch(`/auth/v1/signup?redirect_to=${encodeURIComponent(SITE_URL)}`, {
         method: "POST",
+        // The redirect_to query parameter (the mechanism the
+        // official client uses) aims the "Confirm your email" LINK
+        // this call triggers at the real public site (see SITE_URL
+        // in supabase-config.ts): the project's Site URL setting
+        // pointed at localhost, so the link in that email opened an
+        // error page — the owner's registration complaint
+        // (2026-12-05). Nothing in the platform depends on that
+        // link (the emailed code verifies the account), but it must
+        // never again land on a dead address. NOTE: GoTrue only
+        // honors redirect targets present in the project's Redirect
+        // URLs allow list (dashboard step in PUBLISHING.md, step 8).
         body: JSON.stringify({ email: args.email, password: args.password }),
       });
       const id = sbUserId(res.body);

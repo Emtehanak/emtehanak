@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 BadgeCheck, Bomb, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Compass,
 Crown, Flame, Gamepad2, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Layers, LayoutGrid, Lightbulb, ListOrdered,
-Medal, Moon, Play, Puzzle, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sparkles, Star, Sun, Swords, Target, Timer, Trophy, Type,
+Medal, Moon, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sparkles, Star, Sun, Swords, Target, Timer, Trophy, Type,
 Users, Volume2, VolumeX, X, Zap,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
@@ -151,6 +151,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Type, title: lang === "ar" ? "لعبة بناء الكلمات العربية" : "Arabic word builder", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "chesspuzzle":
       return { Icon: Crown, title: lang === "ar" ? "ألغاز شطرنج تعليمية" : "Educational chess puzzles", sub: r.localDate };
+    case "multirace":
+      return { Icon: Rocket, title: lang === "ar" ? "سباق جداول الضرب" : "Multiplication tables race", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":

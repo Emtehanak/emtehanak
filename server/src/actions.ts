@@ -762,7 +762,7 @@ function shiftLocalDate(d: string, delta: number): string {
 
 const gameResultSummarySchema = z.object({
   id: z.number(),
-  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle"]),
+  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace"]),
   subject: z.string(),
   grade: z.string(),
   points: z.number(),
@@ -2542,9 +2542,9 @@ async function insertPoolRow(
     ref: opts.ref ?? null,
   });
   // The Supabase mirror's game enum predates "studyroom", "speedread",
-  // "wordbuild" and "chesspuzzle" — those types stay local-only (the
-  // local row above is the source of truth).
-  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle") {
+  // "wordbuild", "chesspuzzle" and "multirace" — those types stay
+  // local-only (the local row above is the source of truth).
+  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace") {
     try {
       await ctx.executePrivileged(PrivilegedContracts.supabaseSyncGameResult, {
         supabaseUserId: user.supabaseId,
@@ -2824,6 +2824,7 @@ const PLAYED_ROUND_TYPES: readonly string[] = [
   "blocks",
   "wordbuild",
   "chesspuzzle",
+  "multirace",
 ];
 // Pool rows that are payouts, not play: they never count as "points
 // earned by playing" or as rounds played inside quest progress.
@@ -4350,7 +4351,7 @@ export const Actions = {
 
   register: defineAction({
     description:
-      "Creates a new account (student, parent or teacher) with a salted-hash password, then requires a one-time verification code before any session is issued (security step requested by the owner): the response has requiresVerification=true with the code channel — an 8-digit code emailed via Supabase for linked email accounts (plus a local 6-digit backup code), or the platform's own 6-digit code shown on screen for phone/unlinked accounts. The client finishes with verifyLoginCode, which issues the session and claims any pre-account guest progress. Weak passwords (under 8 chars, no letter/digit mix, a single repeated character like 00000000, or a well-known weak password) are rejected with error 'weak_password'. For email accounts it also creates the Supabase Auth user (best effort) and links its permanent UUID to the account.",
+      "Creates a new account (student, parent or teacher) with a salted-hash password, then requires a one-time verification code before any session is issued (security step requested by the owner): the response has requiresVerification=true with the code channel — an 8-digit code emailed via Supabase for linked email accounts (plus a local 6-digit backup code), or the platform's own 6-digit code shown on screen for phone/unlinked accounts. The client finishes with verifyLoginCode, which issues the session and claims any pre-account guest progress. Weak passwords (under 8 chars, no letter/digit mix, a single repeated character like 00000000, or a well-known weak password) are rejected with error 'weak_password'. For email accounts it also creates the Supabase Auth user (best effort) and links its permanent UUID to the account. That mirror signup passes the public site URL as its redirect target, so the 'Confirm your email' link email it triggers can never land on the old localhost/404 address (the owner's 2026-12-05 registration complaint); the account is verified by the emailed code, never by that link — and the GitHub Pages edition's registration does not call signup at all, so no confirmation-link email is sent there.",
     privileged: [PrivilegedContracts.supabaseSignUp, PrivilegedContracts.supabaseSyncProfile, PrivilegedContracts.supabaseSendOtp],
     request: z.object({
       name: z.string().trim().min(2).max(60),
@@ -13047,10 +13048,10 @@ export const Actions = {
 
   recordChallengeResult: defineAction({
     description:
-      "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, or a solved educational chess puzzle — and awards its points server-side into the shared pool: mental math, dictation, speed reading and word building pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
+      "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, a solved educational chess puzzle, or a finished multiplication-tables race — and awards its points server-side into the shared pool: mental math, dictation, speed reading, word building and the multiplication race pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
     request: z.object({
       token: tokenField,
-      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle"]),
+      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace"]),
       correct: z.number().int().min(0).max(200),
       total: z.number().int().min(1).max(200),
       durationSec: z.number().int().min(0).max(86400),

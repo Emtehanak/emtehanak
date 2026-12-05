@@ -1153,6 +1153,44 @@ function getPendingPassword(): string | null {
 
 // ---------- Supabase Auth flows ----------
 
+/** The public site's own URL — the ONLY address an emailed auth link
+ *  may ever point at. The project's Supabase Site URL still pointed at
+ *  http://localhost:3000 (and a confirmation link the owner actually
+ *  received resolved to the github.io ROOT, which serves nothing), so
+ *  every emailed LINK was a dead end: localhost on a phone, or a
+ *  GitHub Pages 404. Registration therefore never relies on a link at
+ *  all (see `register` below — it runs on the emailed CODE, exactly
+ *  like code sign-in); this constant is passed as the `redirect_to`
+ *  query parameter — the mechanism the official Supabase client
+ *  uses — on the one call that can still make Supabase compose a
+ *  link (the password-recovery send), so even that email lands on
+ *  the real site, whose recovery-link capture takes over from
+ *  there. */
+const SITE_URL = "https://emtehanak.github.io/emtehanak/";
+
+/** True when a profiles row already carries this email — i.e. the
+ *  address belongs to a fully-registered account (a row is written
+ *  only when a sign-in completes, so a brand-new address, and one
+ *  whose old link-based registration never finished, both read as
+ *  "not registered yet"). Read with the public anon key, exactly
+ *  like the pre-login status probe; ANY failure (offline, or the
+ *  project's policies tightened later) answers false, so a failed
+ *  check can never block a genuine new registration — it only ever
+ *  powers the friendly "already registered" answer. */
+async function profileExistsForEmail(email: string): Promise<boolean> {
+  try {
+    const res = await sbFetch(
+      `/rest/v1/profiles?select=id&email=eq.${encodeURIComponent(email)}&limit=1`,
+      { method: "GET" },
+      undefined,
+      8000,
+    );
+    return res.status >= 200 && res.status < 300 && Array.isArray(res.body) && res.body.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 interface AuthCallOpts {
   timeoutMs?: number;
   /** Strict budget + single attempt (the sign-in flow's policy). */
@@ -1194,8 +1232,14 @@ async function sendOtp(email: string, createUser: boolean, callOpts?: AuthCallOp
  */
 async function sendRecovery(email: string): Promise<{ ok: boolean; error: string | null }> {
   try {
-    const res = await sbFetch("/auth/v1/recover", {
+    const res = await sbFetch(`/auth/v1/recover?redirect_to=${encodeURIComponent(SITE_URL)}`, {
       method: "POST",
+      // The recovery email is the one remaining emailed LINK, so it
+      // is explicitly aimed at the real site (see SITE_URL above)
+      // via the redirect_to query parameter — the mechanism the
+      // official client uses: wherever the project's Site URL
+      // setting points, this link lands on the working Pages site,
+      // whose capture turns it into the set-a-new-password form.
       body: JSON.stringify({ email }),
     }, undefined, 60000);
     if (res.status >= 200 && res.status < 300) return { ok: true, error: null };
@@ -1233,6 +1277,31 @@ async function passwordGrant(email: string, password: string, callOpts?: AuthCal
   } catch {
     return { session: null, error: "supabase_unreachable" };
   }
+}
+
+/**
+ * Sets the password the student chose on the registration form onto
+ * the account a registration code just opened. In this edition a new
+ * account is created BY the emailed code itself (see `register`):
+ * the code send creates the Supabase user and the code verify opens
+ * its first session, so the chosen password is applied here, with
+ * that fresh session, the moment the verify lands. Best effort and
+ * strictly bounded (single attempt, 20s): if the set fails, the
+ * sign-in still completes — the account signs in with its email
+ * code, and the password can be set later from the reset flow.
+ * Only runs for a pending REGISTRATION (a pending record carrying
+ * the form's name + the tab-held password); a plain code sign-in
+ * never touches the account's password.
+ */
+async function completeRegistrationPassword(session: SbSession, pending: PendingVerification | null | undefined): Promise<void> {
+  const pw = getPendingPassword();
+  if (!pending?.name || !pw) return;
+  try {
+    await sbFetch("/auth/v1/user", {
+      method: "PUT",
+      body: JSON.stringify({ password: pw }),
+    }, session.accessToken, 20000, undefined, { strictBudget: true, maxAttempts: 1 });
+  } catch { /* best effort — see the note above */ }
 }
 
 /** After a session opens: make sure the profiles row exists, then build the user. */
@@ -1488,30 +1557,28 @@ const handlers: Record<string, Handler> = {
     if (passwordIsWeak(str(args.password))) return authFail("weak_password");
     const role = str(args.role);
     if (role === "student" && (!args.stage || !args.grade)) return authFail("missing_grade");
-    // Create the Supabase Auth user with the chosen password. When the
-    // email already has an account, GoTrue answers with an obfuscated
-    // user (empty identities) — surface the same "already registered"
-    // outcome the hosted edition shows.
-    let fresh = false;
-    let signUpError: string | null = null;
-    try {
-      const res = await sbFetch("/auth/v1/signup", {
-        method: "POST",
-        body: JSON.stringify({ email: ident.identifier, password: str(args.password) }),
-      }, undefined, 60000);
-      if (res.body && typeof res.body === "object") {
-        const identities = (res.body as Record<string, unknown>).identities;
-        fresh = Array.isArray(identities) && identities.length > 0;
-      }
-      if (!(res.status >= 200 && res.status < 300)) signUpError = sbErrorText(res.body, res.status);
-    } catch {
-      signUpError = "supabase_unreachable";
-    }
-    if (signUpError) return authFail(signUpError === "supabase_unreachable" ? "supabase_unreachable" : "server_error");
-    if (!fresh) return authFail("identifier_taken");
-    // Two-step sign-in, exactly like the hosted edition: registration
-    // alone opens no session — an emailed 8-digit code (Supabase →
-    // Brevo) must be entered first.
+    // An address that already belongs to a finished account gets the
+    // same "already registered" answer the hosted edition gives (the
+    // sign-in screen offers one-tap sign-in with the typed password).
+    if (await profileExistsForEmail(ident.identifier)) return authFail("identifier_taken");
+    // REGISTRATION RUNS ON THE EMAILED CODE ALONE (owner's fix,
+    // 2026-12-05). The old flow first called /auth/v1/signup, and
+    // THAT call is what made Supabase send its "Confirm your email
+    // address" message — a confirmation LINK composed from the
+    // project's Site URL, which pointed at localhost / the github.io
+    // root, so the link every new student received opened an error
+    // page (localhost on a phone, a GitHub 404 in the owner's own
+    // screenshots) and the account stayed unconfirmed forever, even
+    // though the code email that followed could have finished the
+    // job. Registration now never calls signup: the ONE send below
+    // is the sign-in code send with creation allowed, so the only
+    // email a new student receives is the "Magic link or OTP"
+    // message — the template this project already renders as the
+    // 8-digit code alone, the exact email code sign-in uses. The
+    // send creates the Supabase user; entering the code
+    // (verifyLoginCode) confirms the address, opens the first
+    // session, sets the password chosen on this form
+    // (completeRegistrationPassword) and creates the profile.
     const pending: PendingVerification = {
       email: ident.identifier,
       name: str(args.name),
@@ -1521,12 +1588,24 @@ const handlers: Record<string, Handler> = {
     };
     writeJson(PENDING_KEY, pending);
     setPendingPassword(str(args.password));
-    // Bounded send (single attempt, 20s): registration still verifies
-    // by emailed code — a brand-new account must prove it owns the
-    // email — but the wait for the send is capped well inside the
-    // screen's ceiling, and a slow send still lands on the code step,
-    // where the resend button (with its own bounded call) can retry.
-    const sent = await sendOtp(ident.identifier, false, { timeoutMs: 20000, strict: true });
+    // Bounded send (single attempt, 20s): the wait for the send is
+    // capped well inside the screen's ceiling, and a slow send still
+    // lands on the code step, where the resend button (with its own
+    // bounded call) can retry. A send refused only by Supabase's
+    // ~60s resend cooldown counts as "already sent" (retryAfter),
+    // exactly like the sign-in code flow treats it.
+    const sent = await sendOtp(ident.identifier, true, { timeoutMs: 20000, strict: true });
+    if (!sent.ok && sent.retryAfter === null) {
+      // The code email never left (Supabase's email/SMTP step failed
+      // or is unreachable): fail the registration honestly instead
+      // of opening a code step that can never succeed. Nothing was
+      // registered — no session, no profile — and the pending
+      // record is dropped so a later plain code sign-in is not
+      // mistaken for this registration.
+      lsDel(PENDING_KEY);
+      setPendingPassword(null);
+      return authFail(sent.error === "supabase_unreachable" ? "supabase_unreachable" : "email_send_failed");
+    }
     return {
       ok: true,
       error: null,
@@ -1647,11 +1726,16 @@ const handlers: Record<string, Handler> = {
     const verified = await verifyOtp(ident.identifier, code, "email", { timeoutMs: 20000, strict: true });
     if (!verified.session && verified.error === "supabase_unreachable") return authFail("supabase_unreachable");
     if (!verified.session) {
-      // Registration path: the account was created moments ago and the
-      // emailed code may be a *confirmation* code rather than a sign-in
-      // code. Confirm it, then sign in with the pending password.
+      // Legacy registration path (accounts created by the pre-fix
+      // signup flow): the emailed code may be a *confirmation* code
+      // rather than a sign-in code. Confirm it, then sign in with
+      // the pending password. (New registrations verify through the
+      // "email" type above — their code send created the account.)
       const conf = await verifyOtp(ident.identifier, code, "signup", { timeoutMs: 20000, strict: true });
-      if (conf.session) return finishSignIn(conf.session, pending ?? undefined);
+      if (conf.session) {
+        await completeRegistrationPassword(conf.session, pending);
+        return finishSignIn(conf.session, pending ?? undefined);
+      }
       const pw = getPendingPassword();
       if (pw) {
         const grant = await passwordGrant(ident.identifier, pw, { timeoutMs: 20000, strict: true });
@@ -1659,6 +1743,12 @@ const handlers: Record<string, Handler> = {
       }
       return authFail("invalid_code");
     }
+    // A completed REGISTRATION lands here too (the code send created
+    // the account): apply the password chosen on the register form
+    // before the session is finished, so password sign-in works from
+    // the very first minute. Plain code sign-ins skip this (their
+    // pending record carries no registration name/password).
+    await completeRegistrationPassword(verified.session, pending);
     return finishSignIn(verified.session, pending ?? undefined);
   },
 
@@ -4969,7 +5059,7 @@ const PLAYED_ROUND_TYPES_LOCAL: readonly string[] = [
   "speed", "truefalse", "order", "match", "classify", "memory",
   "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots",
   "breakthrough", "ultimate", "quoridor", "snakes",
-  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle",
+  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace",
 ];
 const PAYOUT_TYPES_LOCAL: readonly string[] = ["quest", "rewardbox", "friend", "admin", "season"];
 
