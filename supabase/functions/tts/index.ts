@@ -46,6 +46,20 @@
 // Voices: ar-EG-SalmaNeural (real Egyptian Arabic neural voice) and
 // en-US-AvaNeural — the same voices the client-side path used.
 //
+// ROUND 3 — THE CALLER GATE WAS REBUILT (2026-12-05): the round-2
+// function byte-compared the caller's `apikey` header against the
+// SUPABASE_ANON_KEY value Supabase injects into the function's
+// environment, and the deployed function answered 401
+// {"error":"unauthorized"} to the site's OWN key: the injected value
+// is not guaranteed to be the same string as the anon JWT the site
+// ships (Supabase has been migrating projects to a new key format,
+// and either representation can be re-issued independently of the
+// other). The gate below therefore validates the presented key
+// structurally — exact match with the injected key OR a well-formed
+// Supabase JWT whose claims check out for THIS project (iss
+// "supabase", role "anon", the project ref taken from the injected
+// SUPABASE_URL, exp in the future). See `presentedKeyAccepted`.
+//
 // REDEPLOY (owner, one paste): Supabase dashboard → project
 // Emtehanak → Edge Functions → `tts` → replace the code with this
 // file → Deploy. No secrets to configure: the function reads the
@@ -575,18 +589,67 @@ async function synthesize(text: string, lang: "ar" | "en"): Promise<Uint8Array<A
   throw new Error(failures.join(" | ").slice(0, 200));
 }
 
+// ---------- caller gate ----------
+// Callers must present this project's public anon key (the same key
+// the site ships for Supabase Auth/Data), so the function is not an
+// anonymous open proxy for arbitrary callers who never saw the site.
+// The anon key is public by design — it is printed in the site's own
+// bundle — so this gate is an abuse deterrent, not a credential
+// check; the real abuse limits are unchanged (POST only, ar/en
+// only, text capped at 500 chars, bounded synthesis time).
+//
+// A presented key is accepted when EITHER:
+//   1. it exactly matches the SUPABASE_ANON_KEY Supabase injected
+//      into this function's environment, or
+//   2. it is a well-formed Supabase JWT whose claims check out for
+//      THIS project: iss "supabase", role "anon", ref equal to the
+//      project ref taken from the injected SUPABASE_URL, and an exp
+//      still in the future.
+// Path 2 is what the site's key takes: the site ships the legacy
+// anon JWT (see client/src/supabasePublic.ts), while the injected
+// environment value may be a different representation of the same
+// key — byte equality between the two is exactly what broke the
+// deployed function with 401s (round 3 note at the top of this
+// file). The key may arrive in the `apikey` header (what the site
+// sends) or as an `Authorization: Bearer …` token.
+
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const parts = token.split(".");
+  const segment = parts.length === 3 ? parts[1] : undefined;
+  if (!segment) return null;
+  try {
+    let b64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4 !== 0) b64 += "=";
+    const parsed: unknown = JSON.parse(atob(b64));
+    if (typeof parsed !== "object" || parsed === null) return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function presentedKeyAccepted(presented: string): boolean {
+  if (!presented) return false;
+  const envKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  if (envKey && presented === envKey) return true;
+  const claims = decodeJwtPayload(presented);
+  if (!claims) return false;
+  if (claims.iss !== "supabase" || claims.role !== "anon") return false;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const ref = /^https:\/\/([a-z0-9-]+)\.supabase\.co/i.exec(supabaseUrl)?.[1] ?? "";
+  if (ref && claims.ref !== ref) return false;
+  if (typeof claims.exp === "number" && claims.exp * 1000 <= Date.now()) return false;
+  return true;
+}
+
 // ---------- HTTP surface ----------
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
-  // Basic gate: callers must present the project's public anon key
-  // (the same key the site already ships for Supabase Auth/Data), so
-  // the function is not an anonymous open proxy for arbitrary callers
-  // who never saw the site.
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-  const presented = req.headers.get("apikey") ?? "";
-  if (anonKey && presented !== anonKey) return json(401, { error: "unauthorized" });
+  const presented = req.headers.get("apikey") ??
+    (req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "");
+  if (!presentedKeyAccepted(presented)) return json(401, { error: "unauthorized" });
   let body: { text?: unknown; lang?: unknown };
   try {
     body = await req.json();
