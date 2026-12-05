@@ -68,6 +68,7 @@ import { CellJourneyScreen } from "./CellJourney";
 import { ComputerJourneyScreen } from "./ComputerJourney";
 import { HeartPulseScreen } from "./HeartPulse";
 import { EngineeringCityScreen } from "./EngineeringCity";
+import { RobotLabScreen } from "./RobotLab";
 import { TreasureMapScreen } from "./TreasureMap";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
@@ -3323,6 +3324,7 @@ export function App() {
   const [computerOpen, setComputerOpen] = useState(false);
   const [heartPulseOpen, setHeartPulseOpen] = useState(false);
   const [engineeringCityOpen, setEngineeringCityOpen] = useState(false);
+  const [robotLabOpen, setRobotLabOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [logicPuzzlesOpen, setLogicPuzzlesOpen] = useState(false);
@@ -3362,7 +3364,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4643,6 +4645,30 @@ export function App() {
     );
   }
 
+  // Robot lab (مختبر الروبوت المتحرك): the student programs a
+  // robot with simple command blocks (forward, turn left, turn
+  // right, and loop blocks that repeat a group of commands) and
+  // watches it execute the program step by step through drawn
+  // mazes — collecting stars, bumping into walls at the faulty
+  // step (debugging taught by doing), and earning up to 3 stars
+  // per level (arrive / collect every star / finish within the
+  // most efficient block count) across 6 graduated levels from a
+  // straight walk to a big serpentine maze, plus six programming
+  // concept cards (algorithm, sequence, turning, loops, walls,
+  // debugging) and a quick quiz. Opened from the lab folder's
+  // technology & computers sub-folder, beside the computer
+  // journey. (Fourth of the seven newly chosen features,
+  // 2026-12-05; the other three land one by one in later edits.)
+  if (robotLabOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <RobotLabScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setRobotLabOpen(false)} />
+      </div>
+    );
+  }
+
   // Treasure map & coordinates (خريطة الكنز والإحداثيات): the
   // student hunts a buried treasure on a drawn desert-island map
   // and learns real navigation by using it — a tappable compass
@@ -5205,9 +5231,10 @@ export function App() {
           {
             id: "lab-tech", icon: Cpu,
             title: lang === "ar" ? "التقنية والحواسيب" : "Technology & Computers",
-            desc: lang === "ar" ? "رحلة داخل الكمبيوتر نفسه: أجزاؤه ووظيفة كل جزء ورحلة البيانات من زرار التشغيل للشاشة" : "A journey inside the computer itself: its parts, what each part does, and the data's trip from the power button to the screen",
+            desc: lang === "ar" ? "رحلة داخل الكمبيوتر نفسه: أجزاؤه ووظيفة كل جزء ورحلة البيانات من زرار التشغيل للشاشة — ومختبر روبوت متحرك بتبرمجه بنفسك بأوامر وحلقات" : "A journey inside the computer itself: its parts, what each part does, and the data's trip from the power button to the screen — plus a robot lab you program yourself with commands and loops",
             cards: [
           { icon: Cpu, title: lang === "ar" ? "رحلة داخل الكمبيوتر" : "Journey Inside the Computer", desc: lang === "ar" ? "ادخل جوه صندوق الكمبيوتر نفسه: لوحة أم مرسومة قدامك وكل جزء عليها (المعالج والذاكرة العشوائية ووحدة التخزين وكرت الشاشة ومزوّد الطاقة والمروحة والمنافذ…) بتضغط عليه في مكانه فتتعرف على وظيفته ولقبه ومعلومة عنه و«ماذا لو غاب؟» — مع جولة موجّهة جزء جزء، و«رحلة بيانات» متحركة بتتبع صورة وهي مسافرة من زرار التشغيل لحد الشاشة (طاقة ← تخزين ← ذاكرة ← معالج ← كرت شاشة ← الشاشة)، وعدّاد اكتشاف لـ٨ أجزاء، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط الجزء الصح على الرسم، واختبار سريع من ٦ أسئلة" : "Step inside the computer case itself: a drawn motherboard in front of you, and every part on it (the processor, RAM, the storage drive, the graphics card, the power supply, the fan, the ports…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided part-by-part tour, an animated “data journey” following one photo from the power button to the screen (power → storage → memory → processor → graphics card → screen), a discovery counter for 8 parts, a label challenge that hides the names and asks you to tap the right part on the drawing, and a quick 6-question quiz", open: () => setComputerOpen(true) },
+          { icon: Bot, title: lang === "ar" ? "مختبر الروبوت المتحرك" : "Robot Lab", desc: lang === "ar" ? "انت المبرمج: روبوت مرسوم قدامك في متاهة، وانت بتكتب له برنامج حقيقي من أوامر بسيطة — للأمام، لف شمال، لف يمين — وحلقات تكرار (Loop) بتكرر مجموعة أوامر عشان تختصر برنامجك. اضغط «شغّل» وشاهد الروبوت بينفّذ برنامجك خطوة خطوة (كل لفة ٩٠ درجة)، بيجمع النجوم اللي في طريقه، ولو خبط في جدار بيقف عند الخطوة الغلط بالظبط عشان تراجعها وتصلّحها — ده «تصحيح الأخطاء» (Debugging) اللي المبرمجين الحقيقيين بيعملوه. ٦ مستويات متدرجة (مشية مستقيمة، أول لفة، الحائط الأفقي، نجمتان وعمود مسدود، ممر الحلقة، المتاهة الكبيرة المتعرجة) وكل مستوى ليه ٣ نجوم: نجمة للوصول للعلم، ونجمة لجمع كل نجومه، ونجمة للكفاءة لو وصلت بـ«الأكفأ» عدد أوامر أو أقل — زائد ٦ بطاقات تعلّم برمجة (الخوارزمية، التسلسل، الاتجاه والدوران، الحلقات، الجدران والحدود، تصحيح الأخطاء) بأمثلة محلولة، واختبار سريع من ٦ أسئلة" : "You are the programmer: a drawn robot in a maze in front of you, and you write it a real program from simple commands — forward, turn left, turn right — plus loop blocks that repeat a group of commands to shorten your program. Press “Run” and watch the robot execute your program step by step (every turn is 90°), collecting the stars on its way; if it bumps into a wall it stops at exactly the faulty step so you can review and fix it — that is “debugging”, what real programmers do. Six graduated levels (a straight walk, the first turn, the long wall, two stars and a blocked column, the loop corridor, and the big winding maze), each with 3 stars: one for reaching the flag, one for collecting all its stars, and one for efficiency if you arrive within the most efficient block count — plus 6 programming concept cards (algorithm, sequence, direction & turning, loops, walls & bounds, debugging) with worked examples, and a quick 6-question quiz", open: () => setRobotLabOpen(true) },
             ],
           },
           {
