@@ -15,6 +15,7 @@ Calculator, ChevronLeft, ChevronRight, Clock, Moon, PenLine,
 Play, Sun, Trophy, Volume2,
 } from "lucide-react";
 import { api } from "./api";
+import { speakTextOnce } from "./voice";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 
@@ -209,16 +210,9 @@ const WORDS_EN: DictWord[] = [
 ];
 
 function speakWord(word: string, dictLang: "ar" | "en") {
-  try {
-    const synth = window.speechSynthesis;
-    if (!synth) return false;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(word);
-    u.lang = dictLang === "ar" ? "ar-EG" : "en-US";
-    u.rate = 0.85;
-    synth.speak(u);
-    return true;
-  } catch { return false; }
+  // The natural neural voice, like everywhere else on the platform —
+  // never the device synthesizer.
+  return speakTextOnce(word, dictLang);
 }
 
 function Dictation({ lang, token }: { lang: Lang; token: string | null }) {

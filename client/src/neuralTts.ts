@@ -16,9 +16,10 @@
 //      Edge Read-Aloud synthesis SERVER-side, where the Edge UA can
 //      be sent, and returns the MP3 over plain HTTPS — a real
 //      Egyptian Arabic neural voice (ar-EG-SalmaNeural) that plays
-//      in any browser, Chrome included. One retry on transient
-//      failures; a 404 (function not deployed yet) is remembered for
-//      the page session so it costs one probe, not one per sentence.
+//      in any browser, Chrome included. Retries with backoff on
+//      transient failures; a 404 (function not deployed yet) is
+//      rechecked after a minute, never latched for the session, and
+//      no failure state is persisted anywhere (no localStorage).
 //   2. The direct Edge Read-Aloud WebSocket (edgeTts.ts) — the same
 //      neural voices; it answers for students who open the site in
 //      Microsoft Edge, whose UA passes the gate.
@@ -37,10 +38,13 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabasePublic";
 const FN_URL = `${SUPABASE_URL}/functions/v1/tts`;
 const FN_TIMEOUT_MS = 22_000;
 
-/** "missing" = the function is not deployed on the project (404/501);
- *  remembered for the whole page session. "down" = transient
- *  failures; retried after a short cooldown. */
-let fnMissing = false;
+/** "missing" = the function answered 404/501 (not deployed yet);
+ *  rechecked after a minute rather than latched for the session —
+ *  a function deployed mid-session (or one transient 404) must not
+ *  silence the natural voice until a page reload. "down" =
+ *  transient failures; retried after a short cooldown. No failure
+ *  state of any kind is persisted to localStorage. */
+let fnMissingUntil = 0;
 let fnDownUntil = 0;
 
 type FnResult = { kind: "ok"; url: string } | { kind: "missing" } | { kind: "fail" };
@@ -72,19 +76,28 @@ async function fnAttempt(text: string, lang: "ar" | "en"): Promise<FnResult> {
 }
 
 async function fnSynthesize(text: string, lang: "ar" | "en"): Promise<string | null> {
-  if (fnMissing || Date.now() < fnDownUntil) return null;
-  // Two attempts: the function's cold start / a dropped request
-  // should not cost the student the natural voice for this sentence.
-  for (let attempt = 0; attempt < 2; attempt++) {
+  if (Date.now() < fnMissingUntil || Date.now() < fnDownUntil) return null;
+  // Three attempts with growing backoff: the function's cold start,
+  // a dropped request or a brief upstream resource squeeze must not
+  // cost the student the natural voice for this sentence — a single
+  // transient failure used to black out the function for a whole
+  // minute (the old 60 s cooldown), which voiced entire answers
+  // with the fallback voice and read as "the voice never changes".
+  for (let attempt = 0; attempt < 3; attempt++) {
     const r = await fnAttempt(text, lang);
-    if (r.kind === "ok") return r.url;
+    if (r.kind === "ok") {
+      fnDownUntil = 0;
+      return r.url;
+    }
     if (r.kind === "missing") {
-      fnMissing = true;
+      fnMissingUntil = Date.now() + 60_000;
       return null;
     }
-    if (attempt === 0) await new Promise((res) => window.setTimeout(res, 500));
+    if (attempt < 2) await new Promise((res) => window.setTimeout(res, attempt === 0 ? 600 : 1500));
   }
-  fnDownUntil = Date.now() + 60_000;
+  // Short cooldown only, so the NEXT sentence retries the function
+  // within seconds instead of inheriting this sentence's bad luck.
+  fnDownUntil = Date.now() + 8_000;
   return null;
 }
 

@@ -214,7 +214,7 @@ export class AnswerSpeaker {
   }
 }
 
-// ---------- browser speech (the natural voice, device last resort) ------
+// ---------- browser speech (the natural neural voice ONLY) -----------
 //
 // Speech for content that has no platform-server audio (Pages-edition
 // answers and segments, and local/Gemini answers in the hosted
@@ -225,67 +225,45 @@ export class AnswerSpeaker {
 //      can play,
 //   2. the same neural service called directly from the browser
 //      (answers in Microsoft Edge; Chrome's User-Agent is refused
-//      by the service — see neuralTts.ts for the full diagnosis),
-// and ONLY when both neural tiers fail, after one fresh retry:
-//   3. the BROWSER's own speech synthesis with the best
-//      Arabic/English voice the device offers.
-// Google Translate's read-aloud voice is deliberately NOT a tier:
-// it is the robotic Google voice the owner rejected, and while it
-// sat in the middle of the chain it answered almost every sentence.
-// The hosted edition keeps using the platform voice above for
-// server answers.
+//      by the service — see neuralTts.ts for the full diagnosis).
+// The DEVICE synthesizer is NOT a tier any more — not even as a last
+// resort. The owner rejected that robotic Google/device sound
+// repeatedly, and every "fallback" to it read as "the voice is still
+// the same". When the neural chain cannot voice a sentence after its
+// retries, that sentence is skipped and the next one is tried; when
+// nothing at all can be voiced, the speaker reports failure so the
+// UI shows its text-only note instead of a robotic voice. The hosted
+// edition keeps using the platform voice above for server answers.
 
 import { neuralSynthesize } from "./neuralTts";
 
 export function browserSpeechSupported(): boolean {
-  return typeof window !== "undefined" && "speechSynthesis" in window;
+  // The speak buttons gate on this; the natural voice is a network
+  // channel (an MP3 over HTTPS), so it exists wherever the page runs
+  // — it no longer depends on the device having a speech synthesizer.
+  return typeof window !== "undefined";
 }
 
-function pickVoice(lang: "ar" | "en"): SpeechSynthesisVoice | null {
-  if (!browserSpeechSupported()) return null;
-  const voices = window.speechSynthesis.getVoices();
-  const want = lang === "ar" ? "ar" : "en";
-  const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(want));
-  if (matching.length === 0) return null;
-  // Prefer natural/neural-sounding voices and the Egyptian Arabic
-  // dialect when the device offers it.
-  const score = (v: SpeechSynthesisVoice): number => {
-    let s = 0;
-    const name = v.name.toLowerCase();
-    if (lang === "ar" && v.lang.toLowerCase().startsWith("ar-eg")) s += 40;
-    if (/natural|neural|premium|enhanced/.test(name)) s += 30;
-    if (name.includes("google")) s += 20;
-    if (name.includes("microsoft")) s += 15;
-    if (v.localService) s += 5;
-    return s;
-  };
-  return [...matching].sort((a, b) => score(b) - score(a))[0] ?? null;
-}
-
-/** True when the device has ANY voice for the language (else text-only). */
-export function browserVoiceAvailable(lang: "ar" | "en"): boolean {
-  if (!browserSpeechSupported()) return false;
-  // getVoices() can be empty until voiceschanged fires; an empty list
-  // means "unknown yet", so only a populated list with no match is a
-  // definite no.
-  const voices = window.speechSynthesis.getVoices();
-  if (voices.length === 0) return true;
-  return pickVoice(lang) !== null;
+/** True when the natural voice channel exists (else text-only). */
+export function browserVoiceAvailable(_lang: "ar" | "en"): boolean {
+  return typeof window !== "undefined";
 }
 
 /**
  * The shared playback engine behind BrowserSpeaker and
  * SegmentSpeaker: plays a queue of sentences, each one voiced by the
- * natural neural service when it answers (prefetching the next
- * sentence's audio while the current one plays) and by the device
- * voice when it does not. `stop()` interrupts whichever channel is
- * playing and settles every pending wait, so a stopped speaker never
- * leaves its owner believing speech is still running.
+ * natural neural service (prefetching the next sentences' audio
+ * while the current one plays). There is deliberately NO device
+ * voice behind it: a sentence the neural chain cannot voice after
+ * its retries is skipped, never re-voiced by the phone's robotic
+ * synthesizer. `stop()` interrupts playback and settles every
+ * pending wait, so a stopped speaker never leaves its owner
+ * believing speech is still running.
  */
 class NaturalPlayback {
   private session = 0;
   private audio: HTMLAudioElement | null = null;
-  private mode: "none" | "audio" | "device" = "none";
+  private mode: "none" | "audio" = "none";
   private stopWaiters: (() => void)[] = [];
 
   constructor(private onState: (speaking: boolean) => void) {}
@@ -297,9 +275,6 @@ class NaturalPlayback {
       this.audio.removeAttribute("src");
       this.audio = null;
     }
-    if (browserSpeechSupported()) {
-      try { window.speechSynthesis.cancel(); } catch { /* nothing playing */ }
-    }
     this.mode = "none";
     const waiters = this.stopWaiters.splice(0);
     for (const w of waiters) w();
@@ -309,16 +284,12 @@ class NaturalPlayback {
   pause(): void {
     if (this.mode === "audio" && this.audio) {
       try { this.audio.pause(); } catch { /* ignore */ }
-    } else if (this.mode === "device" && browserSpeechSupported()) {
-      window.speechSynthesis.pause();
     }
   }
 
   resume(): void {
     if (this.mode === "audio" && this.audio) {
       void this.audio.play().catch(() => undefined);
-    } else if (this.mode === "device" && browserSpeechSupported()) {
-      window.speechSynthesis.resume();
     }
   }
 
@@ -351,65 +322,21 @@ class NaturalPlayback {
     });
   }
 
-  private speakWithDevice(text: string, lang: "ar" | "en", session: number): Promise<void> {
-    return new Promise<void>((resolve) => {
-      if (!browserSpeechSupported() || session !== this.session) {
-        resolve();
-        return;
-      }
-      this.mode = "device";
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        resolve();
-      };
-      const start = () => {
-        if (session !== this.session) { finish(); return; }
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === "ar" ? "ar-EG" : "en-US";
-        const voice = pickVoice(lang);
-        if (voice) u.voice = voice;
-        u.rate = 0.98;
-        u.onend = finish;
-        u.onerror = finish;
-        try {
-          window.speechSynthesis.speak(u);
-        } catch {
-          finish();
-        }
-      };
-      // Voices may load asynchronously; a short defer lets pickVoice
-      // see them on first use without delaying feedback noticeably.
-      if (window.speechSynthesis.getVoices().length === 0) {
-        const onVoices = () => {
-          window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
-          start();
-        };
-        window.speechSynthesis.addEventListener("voiceschanged", onVoices);
-        window.setTimeout(() => {
-          window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
-          start();
-        }, 600);
-      } else {
-        start();
-      }
-      void this.whenStopped(session).then(finish);
-    });
-  }
-
   /**
    * Plays `items` in order. `onItem` fires when an item's first
-   * sentence starts. Returns false when neither the natural service
-   * nor the device can speak at all (no speechSynthesis) — the
-   * caller then shows its text-only fallback note.
+   * sentence starts. Returns false when NOT ONE sentence could be
+   * voiced by the natural neural chain — the caller then shows its
+   * text-only fallback note. A sentence that fails is retried once
+   * fresh (failures are never cached) and then SKIPPED: the device
+   * voice is never used, so the student never hears the robotic
+   * Google/device sound standing in for the natural voice.
    */
   async playQueue(
     items: { seg: number; text: string }[],
     lang: "ar" | "en",
     onItem: (seg: number) => void,
   ): Promise<boolean> {
-    if (!browserSpeechSupported() && !naturalVoiceAvailable()) return false;
+    if (typeof window === "undefined") return false;
     this.stop();
     const session = ++this.session;
     if (items.length === 0) return true;
@@ -418,6 +345,7 @@ class NaturalPlayback {
     void neuralSynthesize(items[0]!.text, lang);
     if (items[1]) void neuralSynthesize(items[1]!.text, lang);
     let lastSeg = -1;
+    let playedAny = false;
     for (let i = 0; i < items.length; i++) {
       if (session !== this.session) return true;
       const item = items[i]!;
@@ -430,47 +358,63 @@ class NaturalPlayback {
       let url = await neuralSynthesize(item.text, lang);
       if (session !== this.session) return true;
       if (url && (await this.playUrl(url, session))) {
+        playedAny = true;
         if (session !== this.session) return true;
         continue;
       }
       if (session !== this.session) return true;
       // The neural chain failed for this sentence (or its audio
-      // would not play): one FRESH neural retry before the device
-      // voice is even considered — failures are never cached, so
-      // this is a real second attempt through both neural tiers.
+      // would not play): one FRESH neural retry — failures are
+      // never cached, so this is a real second attempt through
+      // both neural tiers.
       url = await neuralSynthesize(item.text, lang);
       if (session !== this.session) return true;
       if (url && (await this.playUrl(url, session))) {
+        playedAny = true;
         if (session !== this.session) return true;
         continue;
       }
       if (session !== this.session) return true;
-      // Last resort only: the device voice.
-      await this.speakWithDevice(item.text, lang, session);
-      if (session !== this.session) return true;
+      // Skipped, on purpose: no device-voice substitution.
     }
     if (session === this.session) {
       this.mode = "none";
       this.onState(false);
     }
-    return true;
+    return playedAny;
   }
 }
 
-function naturalVoiceAvailable(): boolean {
-  return typeof WebSocket !== "undefined";
-}
-
 function splitSentences(clean: string): string[] {
-  const parts = clean.match(/[^.!؟?…]+[.!؟?…]*/g) ?? [clean];
-  return parts.map((s) => s.trim()).filter((s) => s.length > 0);
+  // Split on line breaks first: assistant answers are line-structured
+  // (a greeting line, step lines, a closing line) and a whole answer
+  // with little terminal punctuation used to collapse into ONE item
+  // that the synthesizer then truncated at its per-call cap — the
+  // rest of the answer was simply never spoken. Then split each line
+  // on sentence punctuation, and hard-chunk anything still long at a
+  // word boundary so every chunk fits one synthesis call whole.
+  const out: string[] = [];
+  for (const line of clean.split(/\n+/)) {
+    const parts = line.match(/[^.!؟?…]+[.!؟?…]*/g) ?? [line];
+    for (const part of parts) {
+      let rest = part.trim();
+      while (rest.length > 200) {
+        let cut = rest.lastIndexOf(" ", 200);
+        if (cut < 80) cut = 200;
+        const head = rest.slice(0, cut).trim();
+        if (head) out.push(head);
+        rest = rest.slice(cut).trim();
+      }
+      if (rest) out.push(rest);
+    }
+  }
+  return out.filter((s) => s.length > 0);
 }
 
 /**
  * Speaks arbitrary assistant text, sentence by sentence so a long
- * answer can be stopped cleanly: the natural neural voice first,
- * the device voice as fallback. One instance per chat surface,
- * mirroring AnswerSpeaker's contract.
+ * answer can be stopped cleanly, in the natural neural voice only.
+ * One instance per chat surface, mirroring AnswerSpeaker's contract.
  */
 export class BrowserSpeaker {
   private engine: NaturalPlayback;
@@ -484,7 +428,9 @@ export class BrowserSpeaker {
   }
 
   speak(text: string, lang: "ar" | "en"): void {
-    const clean = text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+    // Keep the line breaks: splitSentences splits on them first, so
+    // a line-structured answer is spoken line by line, whole.
+    const clean = text.replace(/\*\*/g, "").replace(/[ \t]+/g, " ").trim();
     if (!clean) return;
     const items = splitSentences(clean).map((text, seg) => ({ seg, text }));
     void this.engine.playQueue(items, lang, () => undefined);
@@ -497,9 +443,9 @@ export class BrowserSpeaker {
  * so the UI can highlight it and scroll it into view — the
  * Pages-edition counterpart of the platform voice's per-segment MP3
  * playback (AudioExplain, recitation, oral exam). Each segment is
- * voiced by the natural neural service first and the device voice on
- * fallback, and is split into sentences internally; `onSegment`
- * fires once when a segment's first sentence starts.
+ * voiced by the natural neural service only, and is split into
+ * sentences internally; `onSegment` fires once when a segment's
+ * first sentence starts.
  */
 export class SegmentSpeaker {
   private engine: NaturalPlayback;
@@ -532,7 +478,7 @@ export class SegmentSpeaker {
     const queue: { seg: number; text: string }[] = [];
     texts.forEach((raw, seg) => {
       if (seg < startAt) return;
-      const clean = raw.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+      const clean = raw.replace(/\*\*/g, "").replace(/[ \t]+/g, " ").trim();
       if (!clean) return;
       for (const s of splitSentences(clean)) queue.push({ seg, text: s });
     });
@@ -546,10 +492,10 @@ export class SegmentSpeaker {
 
 let onceSpeaker: SegmentSpeaker | null = null;
 
-/** Speaks ONE short text (natural voice first, device fallback);
- *  returns true when a speech channel exists. Used by the small
- *  one-shot voice buttons (pronunciation model, question reading)
- *  in the Pages edition. */
+/** Speaks ONE short text in the natural neural voice; returns true
+ *  when a speech channel exists. Used by the small one-shot voice
+ *  buttons (pronunciation model, question reading) in the Pages
+ *  edition. */
 export function speakTextOnce(text: string, lang: "ar" | "en"): boolean {
   if (!onceSpeaker) onceSpeaker = new SegmentSpeaker(() => undefined);
   return onceSpeaker.speakSegments([text], lang, 0, () => undefined);
@@ -559,7 +505,9 @@ export function speakTextOnce(text: string, lang: "ar" | "en"): boolean {
  *  one-shot helpers above, whose speaker instance is not retained). */
 export function stopBrowserSpeech(): void {
   if (onceSpeaker) onceSpeaker.stop();
-  if (browserSpeechSupported()) window.speechSynthesis.cancel();
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    try { window.speechSynthesis.cancel(); } catch { /* nothing playing */ }
+  }
 }
 
 /** Guesses the spoken language of a text from its script. */

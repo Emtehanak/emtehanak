@@ -25,25 +25,17 @@ HelpCircle, Lightbulb, Moon, RotateCcw, Sparkles, Star, Sun, Trophy,
 Volume2, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
+import { speakTextOnce, stopBrowserSpeech } from "./voice";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
 const num = (n: number, lang: Lang) =>
   new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-US").format(n);
 
 // ------------------------------------------------------------------
-// Speech — the browser's English voice, as in the dictation games.
+// Speech — the platform's natural neural voice, as everywhere else.
 // ------------------------------------------------------------------
 function speak(text: string): boolean {
-  try {
-    const synth = window.speechSynthesis;
-    if (!synth) return false;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US";
-    u.rate = 0.85;
-    synth.speak(u);
-    return true;
-  } catch { return false; }
+  return speakTextOnce(text, "en");
 }
 
 // ------------------------------------------------------------------
@@ -635,7 +627,7 @@ export function SentenceBuilderScreen({ lang, theme, onToggleTheme, onClose }: {
   }, [phase]);
 
   useEffect(() => () => {
-    try { window.speechSynthesis?.cancel(); } catch { /* no voice */ }
+    stopBrowserSpeech();
   }, []);
 
   const resetSentence = () => {
