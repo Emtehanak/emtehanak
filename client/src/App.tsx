@@ -12,7 +12,7 @@ import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
 Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
 CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home,
-Gauge, Hand, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
+Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, SpellCheck, Star, Sun, Timer,
 Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, X,
@@ -66,6 +66,7 @@ import { MarketSimScreen } from "./MarketSim";
 import { MeasureLabScreen } from "./MeasureLab";
 import { CellJourneyScreen } from "./CellJourney";
 import { ComputerJourneyScreen } from "./ComputerJourney";
+import { HeartPulseScreen } from "./HeartPulse";
 import { TreasureMapScreen } from "./TreasureMap";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
@@ -3319,6 +3320,7 @@ export function App() {
   const [measureOpen, setMeasureOpen] = useState(false);
   const [cellOpen, setCellOpen] = useState(false);
   const [computerOpen, setComputerOpen] = useState(false);
+  const [heartPulseOpen, setHeartPulseOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [logicPuzzlesOpen, setLogicPuzzlesOpen] = useState(false);
@@ -3358,7 +3360,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4595,6 +4597,26 @@ export function App() {
     );
   }
 
+  // Heart & pulse simulation (محاكاة القلب والنبض): a living heart
+  // that really beats at the chosen rate with a live ECG trace
+  // (true P-QRS-T waveform, speed follows the BPM), a full vitals
+  // board (rate, SpO2 oxygen, breathing, cardiac output, pressure)
+  // driven by six effort levels (sleep → maximum effort) plus a
+  // free effort slider, a tappable heart cross-section (8 parts),
+  // an animated blood journey through both circuits, and a quick
+  // quiz. Opened from the lab folder's nature & earth simulations
+  // sub-folder. (Second of the seven newly chosen features,
+  // 2026-12-05; the other five land one by one in later edits.)
+  if (heartPulseOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <HeartPulseScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setHeartPulseOpen(false)} />
+      </div>
+    );
+  }
+
   // Treasure map & coordinates (خريطة الكنز والإحداثيات): the
   // student hunts a buried treasure on a drawn desert-island map
   // and learns real navigation by using it — a tappable compass
@@ -5112,9 +5134,10 @@ export function App() {
           {
             id: "lab-nature", icon: Sprout,
             title: lang === "ar" ? "محاكاة الطبيعة والأرض" : "Nature & Earth Simulations",
-            desc: lang === "ar" ? "رحلة داخل الخلية الحية وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحطة الطقس" : "A journey inside the living cell, plant growing, volcanoes & earthquakes, the water cycle and the weather station",
+            desc: lang === "ar" ? "رحلة داخل الخلية الحية ومحاكاة القلب والنبض وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحطة الطقس" : "A journey inside the living cell, the heart & pulse simulation, plant growing, volcanoes & earthquakes, the water cycle and the weather station",
             cards: [
           { icon: Dna, title: lang === "ar" ? "رحلة داخل الخلية الحية" : "Journey Inside the Living Cell", desc: lang === "ar" ? "ادخل جوه الخلية الحية نفسها: خلية حيوانية ونباتية مرسومة قدامك، وكل عضية فيها (النواة والميتوكوندريا والريبوسومات وجهاز جولجي والبلاستيدات الخضراء…) بتضغط عليها في مكانها فتتعرف على وظيفتها ولقبها ومعلومة عنها و«ماذا لو غابت؟» — مع جولة موجّهة عضية عضية، وعدّاد اكتشاف لـ١١ عضية في الخليتين، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط العضية الصح على الرسم، واختبار سريع من ٦ أسئلة" : "Step inside the living cell itself: a drawn animal and plant cell in front of you, and every organelle in it (the nucleus, mitochondria, ribosomes, Golgi apparatus, chloroplasts…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided organelle-by-organelle tour, a discovery counter for 11 organelles across both cells, a label challenge that hides the names and asks you to tap the right organelle on the drawing, and a quick 6-question quiz", open: () => setCellOpen(true) },
+          { icon: Heart, title: lang === "ar" ? "محاكاة القلب والنبض" : "Heart & Pulse Simulation", desc: lang === "ar" ? "شغّل قلبًا حيًا بينبض قدامك بسرعته الحقيقية: قلب نابض ورسم تخطيط قلب (ECG) حي بموجات P وQRS وT بيتحرك بسرعة نبضك، ولوحة علامات حيوية كاملة (النبض وأكسجين الدم SpO₂ والتنفس وضخّ القلب والضغط) — غيّر مجهودك بين ٦ مستويات (نوم عميق ٥٢ نبضة، راحة ٧٢، مشي ٩٦، جري خفيف ١٢٨، جري سريع ١٥٨، مجهود أقصى ١٨٢) أو حرّك منزلق المجهود بنفسك وشاهد القلب والرسم والأكسجين والتنفس بيتغيروا مع بعض لحظيًا بفيزيولوجيا حقيقية، مع صوت نبض اختياري وعدّاد نبضات، ومقطع قلب تفاعلي من ٨ أجزاء (الأذينان والبطينان والأورطي والشريان الرئوي والصمامات ومنظّم النبض)، ورحلة دم متحركة في الدورتين الصغرى والكبرى، واختبار سريع من ٦ أسئلة" : "Run a living heart beating in front of you at its true rate: a beating heart and a live ECG trace with real P, QRS and T waves moving at your pulse speed, and a full vitals board (rate, blood oxygen SpO2, breathing, cardiac output and pressure) — switch your effort across 6 levels (deep sleep 52 bpm, rest 72, walking 96, jogging 128, fast running 158, maximum effort 182) or drag the effort slider yourself and watch the heart, the trace, oxygen and breathing all change together live with real physiology, with an optional heartbeat sound and a beat counter, a tappable 8-part heart cross-section (both atria, both ventricles, aorta, pulmonary artery, valves and the pacemaker node), an animated blood journey through both circuits, and a quick 6-question quiz", open: () => setHeartPulseOpen(true) },
           { icon: Sprout, title: lang === "ar" ? "محاكاة زراعة ونمو النبات" : "Plant Growing Simulation", desc: lang === "ar" ? "ازرع طماطم أو عبّاد شمس أو نعناع وربّيه يوم بيوم: اتحكم في ماء الري وساعات الشمس ونوع التربة (طميية أو رملية أو طينية) وشاهد النبات بيكبر من بذرة لزهرة لثمرة — أو بيذبل ويموت لو أهملته أو غرّقته، مع يوميات علمية تشرح كل يوم" : "Plant tomato, sunflower or mint and raise it day by day: control watering, sun hours and soil type (loam, sand or clay) and watch the plant grow from seed to flower to fruit — or wilt and die if neglected or drowned, with a daily science diary", open: () => setPlantOpen(true) },
           { icon: Mountain, title: lang === "ar" ? "محاكاة البراكين والزلازل" : "Volcano & Earthquake Simulation", desc: lang === "ar" ? "استكشف طبقات الأرض من القشرة لقلبها، وحرّك الصفائح التكتونية بنفسك (تقاربي وتباعدي وانزلاقي) عبر ملايين السنين وشاهد الجبال والخنادق والفوالق وهي بتتكوّن، وبعدين فجّر بركان بتركيبتك (سيليكا وغازات وضغط) وجرّب زلازل بريختر لحد ٩.٥ في مدينة أو بحر أو صحراء — بنتائجها الحقيقية وخطر التسونامي وخطوات الأمان واختبار سريع" : "Explore Earth's layers from crust to core, move the tectonic plates yourself (convergent, divergent and transform) across millions of years and watch mountains, trenches and faults form, then erupt a volcano with your own recipe (silica, gases and pressure) and trigger earthquakes up to Richter 9.5 in a city, at sea or in a desert — with their real effects, tsunami risk, safety steps and a quick quiz", open: () => setVolcanoOpen(true) },
           { icon: Droplets, title: lang === "ar" ? "محاكاة دورة الماء في الطبيعة" : "The Water Cycle Simulation", desc: lang === "ar" ? "شاهد دورة الماء وهي بتلف قدامك بشكل متحرك: الشمس تبخّر ماء البحر، والبخار يتكاثف سحابة، والرياح توديها فوق الجبل فتمطر — أو تتلج لو الجو بارد — والماء يتجمّع في النهر والمياه الجوفية وراجع للبحر. اتحكم في حرارة الشمس وسرعة الرياح وعدّ الدورات الكاملة واختبر نفسك" : "Watch the water cycle turn in front of you, fully animated: the sun evaporates the sea, the vapour condenses into a cloud, the wind carries it over the mountain to rain — or snow when the air is cold — and the water collects in the river and groundwater back to the sea. Control the sun's heat and the wind, count the full cycles and quiz yourself", open: () => setWaterCycleOpen(true) },
