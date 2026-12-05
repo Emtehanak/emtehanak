@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
 Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
-CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home,
+CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
 Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Plane, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, SpellCheck, Star, Sun, Timer,
@@ -70,6 +70,7 @@ import { HeartPulseScreen } from "./HeartPulse";
 import { EngineeringCityScreen } from "./EngineeringCity";
 import { RobotLabScreen } from "./RobotLab";
 import { FlightSimScreen } from "./FlightSim";
+import { KitchenChemistryScreen } from "./KitchenChemistry";
 import { TreasureMapScreen } from "./TreasureMap";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
@@ -3327,6 +3328,7 @@ export function App() {
   const [engineeringCityOpen, setEngineeringCityOpen] = useState(false);
   const [robotLabOpen, setRobotLabOpen] = useState(false);
   const [flightOpen, setFlightOpen] = useState(false);
+  const [kitchenChemOpen, setKitchenChemOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [logicPuzzlesOpen, setLogicPuzzlesOpen] = useState(false);
@@ -3366,7 +3368,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4696,6 +4698,33 @@ export function App() {
     );
   }
 
+  // Chemistry kitchen (مطبخ الكيمياء): safe food experiments —
+  // the student ferments dough with living yeast (water
+  // temperature, sugar and time drive an honest activity model:
+  // cold slows it, warmth around body temperature peaks it, too
+  // hot kills it), dissolves sugar in 100 ml of water against
+  // the real temperature-dependent solubility limit (stirring
+  // and crystal size change only the speed, never the limit —
+  // past it the solution is saturated), and makes a red-cabbage
+  // indicator that reads acidity by colour (pink in acids,
+  // purple neutral, blue/green in alkalis) with a pH scale and
+  // a mystery-liquid identification challenge — plus six
+  // food-science concept cards (fermentation, enzymes &
+  // temperature, dissolving, saturation, indicators, kitchen
+  // safety) and a quick quiz. Opened from the lab folder's
+  // hands-on labs & experiments sub-folder, beside the virtual
+  // chemistry lab. (Sixth of the seven newly chosen features,
+  // 2026-12-05; the last one lands in a later edit.)
+  if (kitchenChemOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <KitchenChemistryScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setKitchenChemOpen(false)} />
+      </div>
+    );
+  }
+
   // Treasure map & coordinates (خريطة الكنز والإحداثيات): the
   // student hunts a buried treasure on a drawn desert-island map
   // and learns real navigation by using it — a tappable compass
@@ -5200,11 +5229,12 @@ export function App() {
           {
             id: "lab-hands", icon: FlaskConical,
             title: lang === "ar" ? "معامل وتجارب عملية" : "Hands-on Labs & Experiments",
-            desc: lang === "ar" ? "المعمل العلمي ومعمل الكيمياء ومختبر خلط الألوان وبناء الدوائر الكهربية والرسم الهندسي التفاعلي ومختبر القياس والأدوات" : "The science lab, the chemistry lab, the colour mixing lab, electric-circuit building, interactive geometric drawing and the measurement & tools lab",
+            desc: lang === "ar" ? "المعمل العلمي ومعمل الكيمياء ومطبخ الكيمياء ومختبر خلط الألوان وبناء الدوائر الكهربية والرسم الهندسي التفاعلي ومختبر القياس والأدوات" : "The science lab, the chemistry lab, the chemistry kitchen, the colour mixing lab, electric-circuit building, interactive geometric drawing and the measurement & tools lab",
             cards: [
           { icon: FlaskConical, title: t(lang, "labTitle"), desc: t(lang, "labDesc"), open: () => setLabOpen(true) },
           { icon: Ruler, title: lang === "ar" ? "مختبر القياس والأدوات" : "Measurement & Tools Lab", desc: lang === "ar" ? "خمس أدوات قياس حقيقية بين إيديك: مسطرة تقيس بيها أشياء بمقاسها الحقيقي وتحوّل بين المليمتر والسنتيمتر والمتر، ومنقلة تصنع بيها الزوايا وتقرأ درجاتها وتصنّفها (حادة وقائمة ومنفرجة) مع تحدي الزاوية الذهبية، وميزان كفتين توازن بيه الأشياء بأثقال الجرام لحد ما تستوي العارضة، وترمومتر زئبقي من −١٠ لـ١١٠ درجة بعلامات المنهج (تجمّد الماء صفر وجسم الإنسان ٣٧ وغليانه ١٠٠) وتحويل فهرنهايت، وساعة عقارب تضبطها وتقرأ وقتها بالكلام (والربع والنصف وإلا الربع) — مع لوحة وحدات وتحويلات (طول وكتلة وسعة وزمن) واختبار سريع" : "Five real measuring tools in your hands: a ruler to measure true-size objects and convert between millimetres, centimetres and metres; a protractor to build angles, read their degrees and classify them (acute, right, obtuse) with a golden-angle challenge; a beam balance to level against gram weights; a mercury thermometer from −10° to 110° with the curriculum landmarks (water freezes at 0°, the body at 37°, boiling at 100°) and a Fahrenheit conversion; and an analogue clock to set and read in words (quarter past, half past, quarter to) — with a units & conversions board (length, mass, capacity, time) and a quick quiz", open: () => setMeasureOpen(true) },
           { icon: FlaskConical, title: lang === "ar" ? "معمل الكيمياء الافتراضي" : "Virtual Chemistry Lab", desc: lang === "ar" ? "اخلط أي مادتين بأمان وشاهد التفاعل الحقيقي: فوران غاز وتغيّر لون وراسب وحرارة تعادل — مع المعادلة والشرح وسجل اكتشافاتك" : "Mix any two substances safely and watch the real reaction: fizzing gas, colour changes, precipitates and neutralisation heat — with the equation, the explanation and your discovery journal", open: () => setChemLabOpen(true) },
+          { icon: ChefHat, title: lang === "ar" ? "مطبخ الكيمياء" : "Chemistry Kitchen", desc: lang === "ar" ? "المطبخ هو أول معمل كيمياء في حياتك — ٣ محطات تجارب أكل آمنة: (١) تخمير العجينة بخميرة حية: اتحكم في حرارة الماء (البارد بيبطّأها، والدافئ ٣٥–٤٠° بيصحّيها بأقصى سرعة، والسخن فوق ٥٢° بيموّتها) والسكر اللي هو أكلها ووقت الانتظار، وشاهد العجينة وهي بترتفع بفقاعات ثاني أكسيد الكربون لحد ما تحقق ارتفاع ٦٥٪؛ (٢) إذابة السكر في ١٠٠ مل ماء ضد حدّ الذوبان الحقيقي اللي بيزيد مع الحرارة (حوالي ٢٠٠ جم عند ٢٠° و٣٦٠ جم عند ٨٠°) — والتقليب وتكسير البلّورات بيغيّروا السرعة بس مش الحدّ، والزيادة عن الحدّ بتفضل بلّورات في القاع (محلول مشبّع)، والتحدي تذوّب ٢٤٠ جم بالكامل؛ (٣) كاشف الكرنب الأحمر: صبغة الأنثوسيانين بتقرأ الحمضية باللون (وردي في الحمض وبنفسجي في المتعادل وأزرق وأخضر في القلوي) — اختبر الليمون والخلّ والماء ومحلول البيكربونات وماء الصابون على مقياس pH، وبعدين اعرف السائل الغامض من لونه لوحده. مع ٦ بطاقات علم (التخمير، الحرارة والإنزيمات، الإذابة، التشبّع، الكواشف، أمان المطبخ) وتنبيه أمان تحت كل تجربة واختبار سريع من ٦ أسئلة" : "The kitchen is the first chemistry lab of your life — 3 safe food-experiment stations: (1) dough fermentation with living yeast: control the water temperature (cold slows it, warm 35–40° wakes it at full speed, hotter than 52° kills it), the sugar that is its food and the waiting time, and watch the dough rise on carbon-dioxide bubbles until you reach a 65% rise; (2) dissolving sugar in 100 ml of water against the real solubility limit that grows with heat (about 200 g at 20° and 360 g at 80°) — stirring and crushing crystals change only the speed, never the limit, and anything past the limit stays as crystals at the bottom (a saturated solution), with the challenge of dissolving a full 240 g; (3) the red-cabbage indicator: the anthocyanin pigment reads acidity by colour (pink in acids, purple when neutral, blue and green in alkalis) — test lemon, vinegar, water, baking-soda solution and soapy water on the pH scale, then identify the mystery liquid from its colour alone. With 6 science cards (fermentation, temperature & enzymes, dissolving, saturation, indicators, kitchen safety), a safety note under every experiment and a quick 6-question quiz", open: () => setKitchenChemOpen(true) },
           { icon: Palette, title: lang === "ar" ? "مختبر خلط الألوان" : "Colour Mixing Lab", desc: lang === "ar" ? "اخلط الألوان الأساسية الثلاثة (الأحمر والأصفر والأزرق) نقطة نقطة واكتشف الألوان الجديدة اللي بتتولد منها: البرتقالي والأخضر والبنفسجي والبني، مع سجل اكتشافات لكل لون جديد توصله أول مرة — واتعلم تصنع درجات كل لون: سلّم من سبع درجات من الغامق بالأسود للنقي للفاتح بالأبيض، ومنزلقات تفتيح وتغميق حرة، وبعدين شوف الفرق بنفسك بين خلط الدهان وخلط الضوء (كشافات أحمر وأخضر وأزرق بتجمع لحد الأبيض)، وتحدي لون هدف بتصنعه بوصفتك ويتفحص بمسافة اللون الحقيقية، واختبار سريع" : "Mix the three paint primaries (red, yellow and blue) drop by drop and discover the new colours born from them — orange, green, purple and brown — with a discovery journal for every colour you reach first, then learn to make every shade of a colour: a seven-step ladder from black-darkened shades through the pure colour to white-lightened tints, free lightening and darkening sliders, the difference between mixing paint and mixing light with your own eyes (red, green and blue lamps adding up to white), a target-colour challenge you reproduce with your own recipe and that is checked by real colour distance, and a quick quiz", open: () => setColorMixOpen(true) },
           { icon: CircuitBoard, title: lang === "ar" ? "بناء الدوائر الكهربية" : "Build Electric Circuits", desc: lang === "ar" ? "وصّل البطارية والأسلاك والمصباح والمقاومات والمفتاح بنفسك على لوحة توصيل — وشاهد التيار يجري والمصباح ينوّر فوراً بفيزياء حقيقية وقانون أوم" : "Wire up the battery, wires, lamp, resistors and switch yourself on a connection board — and watch the current flow and the lamp light up instantly, with real physics and Ohm's law", open: () => setCircuitOpen(true) },
           { icon: DraftingCompass, title: lang === "ar" ? "رسم هندسي تفاعلي" : "Interactive Geometric Drawing", desc: lang === "ar" ? "إنشاءات هندسية بالمسطرة والفرجار خطوة بخطوة: المنصّف العمودي ومنصّف الزاوية والمثلث متساوي الأضلاع والعمود من نقطة — وكل خطوة بتتصحح فوراً" : "Ruler-and-compass constructions step by step: the perpendicular bisector, the angle bisector, the equilateral triangle and a perpendicular from a point — every step checked instantly", open: () => setGeometryOpen(true) },
