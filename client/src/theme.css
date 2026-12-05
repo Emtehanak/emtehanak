@@ -366,43 +366,48 @@ body {
 }
 
 /* -- groove (رقصة الإيقاع): both arms swing on the beat in opposite
-   phases, forearms bending, feet stepping in turn, body bouncing -- */
-.dance-groove .dance-arm--r { --j1: -16deg; --j2: 18deg; animation: jt-beat 1.16s ease-in-out infinite; }
-.dance-groove .dance-arm--l { --j1: 16deg; --j2: -18deg; animation: jt-beat 1.16s ease-in-out -0.58s infinite; }
-.dance-groove .dance-fore--r { --j0: 0deg; --j1: -14deg; animation: jt-fore 1.16s ease-in-out infinite; }
-.dance-groove .dance-fore--l { --j0: 0deg; --j1: 12deg; animation: jt-fore 1.16s ease-in-out -0.58s infinite; }
-.dance-groove .dance-layer--leg-r { --j1: -5.5deg; --jy: -2.4%; animation: jt-leg-a 1.16s ease-in-out infinite; }
-.dance-groove .dance-layer--leg-l { --j1: 5.5deg; --jy: -2.4%; animation: jt-leg-b 1.16s ease-in-out infinite; }
-.dance-groove .dance-layer--base { --by: -2.2%; animation: jt-body 0.58s ease-in-out infinite; }
+   phases, forearms bending, feet stepping in turn, body bouncing.
+   Amplitudes were roughly doubled on 2026-12-05: at the floating
+   robot's 96px height the original ±16° arm swing moved the hand by
+   only a few pixels and the owner reported the dances as «not
+   working» even though the animation was running — the motion has
+   to read clearly at 45px wide, not just in the big preview. -- */
+.dance-groove .dance-arm--r { --j1: -30deg; --j2: 32deg; animation: jt-beat 1.16s ease-in-out infinite; }
+.dance-groove .dance-arm--l { --j1: 30deg; --j2: -32deg; animation: jt-beat 1.16s ease-in-out -0.58s infinite; }
+.dance-groove .dance-fore--r { --j0: 0deg; --j1: -26deg; animation: jt-fore 1.16s ease-in-out infinite; }
+.dance-groove .dance-fore--l { --j0: 0deg; --j1: 24deg; animation: jt-fore 1.16s ease-in-out -0.58s infinite; }
+.dance-groove .dance-layer--leg-r { --j1: -11deg; --jy: -4.5%; animation: jt-leg-a 1.16s ease-in-out infinite; }
+.dance-groove .dance-layer--leg-l { --j1: 11deg; --jy: -4.5%; animation: jt-leg-b 1.16s ease-in-out infinite; }
+.dance-groove .dance-layer--base { --by: -2.8%; animation: jt-body 0.58s ease-in-out infinite; }
 
 /* -- moonwalk (مشية القمر): feet glide back in turn, arms swing like
    walking in opposite phase, body leans and drifts back -- */
-.dance-moonwalk .dance-arm--r { --j1: 8deg; --j2: -12deg; animation: jt-beat 1.5s ease-in-out infinite; }
-.dance-moonwalk .dance-arm--l { --j1: -12deg; --j2: 10deg; animation: jt-beat 1.5s ease-in-out -0.75s infinite; }
-.dance-moonwalk .dance-fore--r { --j0: 0deg; --j1: -8deg; animation: jt-fore 1.5s ease-in-out infinite; }
-.dance-moonwalk .dance-fore--l { --j0: 0deg; --j1: 8deg; animation: jt-fore 1.5s ease-in-out -0.75s infinite; }
-.dance-moonwalk .dance-layer--leg-r { --j0: 0deg; --j1: -3deg; --j2: 0deg; --jx: -6.5%; animation: jt-cycle 1.5s ease-in-out infinite; }
-.dance-moonwalk .dance-layer--leg-l { --j0: 0deg; --j1: -3deg; --j2: 0deg; --jx: -6.5%; animation: jt-cycle 1.5s ease-in-out -0.75s infinite; }
-.dance-moonwalk .dance-layer--base { --bx: -2.4%; --br: -2deg; animation: jt-body 1.5s ease-in-out infinite; }
+.dance-moonwalk .dance-arm--r { --j1: 17deg; --j2: -24deg; animation: jt-beat 1.5s ease-in-out infinite; }
+.dance-moonwalk .dance-arm--l { --j1: -24deg; --j2: 19deg; animation: jt-beat 1.5s ease-in-out -0.75s infinite; }
+.dance-moonwalk .dance-fore--r { --j0: 0deg; --j1: -17deg; animation: jt-fore 1.5s ease-in-out infinite; }
+.dance-moonwalk .dance-fore--l { --j0: 0deg; --j1: 17deg; animation: jt-fore 1.5s ease-in-out -0.75s infinite; }
+.dance-moonwalk .dance-layer--leg-r { --j0: 0deg; --j1: -6deg; --j2: 0deg; --jx: -12%; animation: jt-cycle 1.5s ease-in-out infinite; }
+.dance-moonwalk .dance-layer--leg-l { --j0: 0deg; --j1: -6deg; --j2: 0deg; --jx: -12%; animation: jt-cycle 1.5s ease-in-out -0.75s infinite; }
+.dance-moonwalk .dance-layer--base { --bx: -4.2%; --br: -3.5deg; animation: jt-body 1.5s ease-in-out infinite; }
 
 /* -- twist (رقصة الالتواء): both hands sweep to the same side
    together, feet pivot heel-toe against the body's twist -- */
-.dance-twist .dance-arm--r { --j1: -18deg; --j2: 18deg; animation: jt-beat 0.72s ease-in-out infinite; }
-.dance-twist .dance-arm--l { --j1: 20deg; --j2: -20deg; animation: jt-beat 0.72s ease-in-out infinite; }
-.dance-twist .dance-fore--r { --j0: 0deg; --j1: -10deg; animation: jt-fore 0.72s ease-in-out infinite; }
-.dance-twist .dance-fore--l { --j0: 0deg; --j1: 10deg; animation: jt-fore 0.72s ease-in-out infinite; }
-.dance-twist .dance-layer--leg-r { --j1: -6.5deg; animation: jt-leg-a 0.72s ease-in-out infinite; }
-.dance-twist .dance-layer--leg-l { --j1: 6.5deg; animation: jt-leg-b 0.72s ease-in-out infinite; }
-.dance-twist .dance-layer--base { --j1: -3.4deg; --j2: 3.4deg; animation: jt-sway 0.72s ease-in-out infinite; }
+.dance-twist .dance-arm--r { --j1: -32deg; --j2: 32deg; animation: jt-beat 0.72s ease-in-out infinite; }
+.dance-twist .dance-arm--l { --j1: 34deg; --j2: -34deg; animation: jt-beat 0.72s ease-in-out infinite; }
+.dance-twist .dance-fore--r { --j0: 0deg; --j1: -20deg; animation: jt-fore 0.72s ease-in-out infinite; }
+.dance-twist .dance-fore--l { --j0: 0deg; --j1: 20deg; animation: jt-fore 0.72s ease-in-out infinite; }
+.dance-twist .dance-layer--leg-r { --j1: -12deg; animation: jt-leg-a 0.72s ease-in-out infinite; }
+.dance-twist .dance-layer--leg-l { --j1: 12deg; animation: jt-leg-b 0.72s ease-in-out infinite; }
+.dance-twist .dance-layer--base { --j1: -6deg; --j2: 6deg; animation: jt-sway 0.72s ease-in-out infinite; }
 
 /* -- breakdance (بريك دانس): big alternating arm pumps with bent
    elbows, feet split and hop, body bouncing twice per cycle -- */
-.dance-breakdance .dance-arm--r { --j1: -16deg; --j2: 22deg; animation: jt-beat 0.95s ease-in-out infinite; }
-.dance-breakdance .dance-arm--l { --j1: 28deg; --j2: -24deg; animation: jt-beat 0.95s ease-in-out -0.475s infinite; }
-.dance-breakdance .dance-fore--r { --j0: 0deg; --j1: -20deg; animation: jt-fore 0.95s ease-in-out infinite; }
-.dance-breakdance .dance-fore--l { --j0: 0deg; --j1: 20deg; animation: jt-fore 0.95s ease-in-out -0.475s infinite; }
-.dance-breakdance .dance-layer--leg-r { --j1: -9deg; --jy: -3.8%; animation: jt-leg-a 0.95s ease-in-out infinite; }
-.dance-breakdance .dance-layer--leg-l { --j1: 9deg; --jy: -3.8%; animation: jt-leg-b 0.95s ease-in-out infinite; }
+.dance-breakdance .dance-arm--r { --j1: -30deg; --j2: 40deg; animation: jt-beat 0.95s ease-in-out infinite; }
+.dance-breakdance .dance-arm--l { --j1: 38deg; --j2: -34deg; animation: jt-beat 0.95s ease-in-out -0.475s infinite; }
+.dance-breakdance .dance-fore--r { --j0: 0deg; --j1: -34deg; animation: jt-fore 0.95s ease-in-out infinite; }
+.dance-breakdance .dance-fore--l { --j0: 0deg; --j1: 34deg; animation: jt-fore 0.95s ease-in-out -0.475s infinite; }
+.dance-breakdance .dance-layer--leg-r { --j1: -16deg; --jy: -6.5%; animation: jt-leg-a 0.95s ease-in-out infinite; }
+.dance-breakdance .dance-layer--leg-l { --j1: 16deg; --jy: -6.5%; animation: jt-leg-b 0.95s ease-in-out infinite; }
 .dance-breakdance .dance-layer--base { --by: -5.5%; animation: jt-body 0.475s ease-in-out infinite; }
 
 /* ---- robot customization wave 3 (تخصيصات الروبوت — الموجة الثالثة) ----
