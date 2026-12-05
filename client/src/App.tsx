@@ -14,7 +14,7 @@ Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, BookMarked, BookOpen
 CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
 Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Plane, Sigma, Sprout,
-Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, SpellCheck, Star, Sun, Timer,
+Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, Speech, SpellCheck, Star, Sun, Timer,
 Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, Waves, X,
 } from "lucide-react";
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
@@ -75,6 +75,7 @@ import { SpaceAdventureScreen } from "./SpaceAdventure";
 import { TreasureMapScreen } from "./TreasureMap";
 import { NileJourneyScreen } from "./NileJourney";
 import { PharaohsMuseumScreen } from "./PharaohsMuseum";
+import { EnglishChatScreen } from "./EnglishChat";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
@@ -3439,6 +3440,7 @@ export function App() {
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [voiceSearchOpen, setVoiceSearchOpen] = useState(false);
   const [oralExamOpen, setOralExamOpen] = useState(false);
+  const [enChatOpen, setEnChatOpen] = useState(false);
   const [smartNotesOpen, setSmartNotesOpen] = useState(false);
   const [recitationOpen, setRecitationOpen] = useState(false);
   const [dialogueOpen, setDialogueOpen] = useState(false);
@@ -3464,7 +3466,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -5183,6 +5185,26 @@ export function App() {
     );
   }
 
+  // English voice conversation with the robot (محادثة إنجليزية
+  // صوتية مع الروبوت): the student holds a spoken English
+  // conversation with the robot in an everyday scene (restaurant,
+  // clothes shop, a new school friend, airport, doctor, asking for
+  // directions) — the robot speaks its lines in the natural voice,
+  // the student answers by voice or typing, and every answer is
+  // scored on the scene's key words + a model reply, with a
+  // pronunciation coach note. (Third of the seven newly chosen
+  // features, 2026-12-05; the other four land one by one in later
+  // edits.)
+  if (enChatOpen && user && token) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <EnglishChatScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setEnChatOpen(false)} />
+      </div>
+    );
+  }
+
   // Oral exam with the robot (امتحان شفوي مع الروبوت): the robot asks
   // bank questions aloud in the platform voice, the student answers
   // with their voice, and the platform grades and corrects each answer.
@@ -5342,10 +5364,11 @@ export function App() {
           {
             id: "study-assistant", icon: Bot,
             title: lang === "ar" ? "المساعد والشرح" : "Assistant & Explanations",
-            desc: lang === "ar" ? "اسأل الروبوت واتشرح لك، وامتحان شفوي وحوار صوتي للدرس وبحث بالصوت" : "Ask the robot for explanations, an oral exam, a lesson audio dialogue and voice search",
+            desc: lang === "ar" ? "اسأل الروبوت واتشرح لك، وامتحان شفوي ومحادثة إنجليزية صوتية وحوار صوتي للدرس وبحث بالصوت" : "Ask the robot for explanations, an oral exam, an English voice conversation, a lesson audio dialogue and voice search",
             cards: [
               { icon: Bot, title: t(lang, "assistantTitle"), desc: t(lang, "assistantDesc"), open: () => { setAssistantSeed(null); setAssistantOpen(true); } },
               { icon: MessagesSquare, title: lang === "ar" ? "امتحان شفوي مع الروبوت" : "Oral Exam with the Robot", desc: lang === "ar" ? "الروبوت يسألك أسئلة المادة بصوته، وانت تجاوب بصوتك بكلماتك — وهو يقيّم إجابتك ويصححها لك فوراً" : "The robot asks you the subject's questions out loud, you answer with your voice in your own words — and it grades and corrects you on the spot", open: () => (user ? setOralExamOpen(true) : setAuthOpen(true)) },
+              { icon: Speech, title: lang === "ar" ? "محادثة إنجليزية صوتية مع الروبوت" : "English Voice Chat with the Robot", desc: lang === "ar" ? "اتكلم إنجليزي بصوتك في ٦ مواقف من الحياة اليومية (في المطعم، في محل الملابس، صديق جديد في المدرسة، في المطار، عند الطبيب، وسؤال عن الطريق): الروبوت بيلعب الشخص اللي قدامك وبيتكلم بصوته الطبيعي، وانت ترد بصوتك أو بالكتابة — وكل رد بيتصحح: الكلمات المهمة اللي استخدمتها واللي ناقصاك، ومقارنة كلمة كلمة بإجابة نموذجية تقدر تسمعها، وملحوظة تصحيح نطق من الروبوت، ورد فعل صوتي منه على كل إجابة — مع نجوم ونتيجة لكل موقف بتتحفظ على جهازك" : "Speak English with your voice in 6 everyday scenes (at the restaurant, at the clothes shop, a new friend at school, at the airport, at the doctor, and asking for directions): the robot plays the person facing you and speaks in its natural voice, you answer with your voice or by typing — and every reply is corrected: the key words you used and the ones you missed, a word-by-word comparison with a model reply you can listen to, a pronunciation coaching note from the robot, and a spoken reaction to every answer — with stars and a score per scene saved on your device", open: () => (user ? setEnChatOpen(true) : setAuthOpen(true)) },
               { icon: AudioLines, title: lang === "ar" ? "الدرس في حوار صوتي" : "The Lesson as an Audio Dialogue", desc: lang === "ar" ? "أي درس يتحول لحوار ممتع بين «نور» المعلّمة و«عمر» الطالب الفضولي بيشرحوا أفكاره بصوت المنصة — اسمع واقرأ معاهم، والحوار بيتحفظ عندك" : "Any lesson becomes a fun dialogue between “Nour” the teacher and “Omar” the curious student explaining its ideas in the platform voice — listen and read along, and the dialogue is saved for you", open: () => (user ? setDialogueOpen(true) : setAuthOpen(true)) },
               { icon: Mic, title: t(lang, "vsTitle"), desc: t(lang, "vsDesc"), open: () => (user ? setVoiceSearchOpen(true) : setAuthOpen(true)) },
             ],
