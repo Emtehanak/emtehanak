@@ -2347,7 +2347,7 @@ const ROBOT_ITEMS: { id: string; slot: string; freeLevel: number | null }[] = [
   { id: "robot_fx_sparks", slot: "effect", freeLevel: 11 },
 ];
 
-function storeState(userId: string, today: string, remoteEarned = 0) {
+function storeState(userId: string, today: string, remoteEarned = 0, isAdmin = false) {
   const games = loadGameResults(userId);
   const purchases = loadPurchases(userId);
   const extras = loadExtras(userId);
@@ -2361,6 +2361,14 @@ function storeState(userId: string, today: string, remoteEarned = 0) {
   const ownedRobot = owned("robot_");
   const countUnused = (itemId: string, todayOnly: boolean) =>
     purchases.filter((p) => p.itemId === itemId && !p.used && (!todayOnly || p.localDate === today)).length;
+  // Admin unlock (owner's rule, same as the hosted edition): an
+  // admin-role account has EVERY permanent store item open — profile
+  // styles, companion items and robot items all count as owned —
+  // without buying anything and without touching the account's
+  // points: balance, totalEarned, totalSpent and the level derived
+  // from them stay exactly as they are, and no purchase rows are
+  // written. Consumables are NOT unlocks (they are spent boosts), so
+  // they keep the normal purchase flow.
   return {
     balance: totalEarned - totalSpent,
     totalEarned,
@@ -2369,9 +2377,9 @@ function storeState(userId: string, today: string, remoteEarned = 0) {
       id: item.id,
       cost: item.cost,
       kind: item.kind,
-      owned: item.kind === "style" ? ownedStyles.has(item.id)
-        : item.kind === "companion" ? ownedCompanion.has(item.id)
-        : item.kind === "robot" ? ownedRobot.has(item.id) : false,
+      owned: item.kind === "style" ? isAdmin || ownedStyles.has(item.id)
+        : item.kind === "companion" ? isAdmin || ownedCompanion.has(item.id)
+        : item.kind === "robot" ? isAdmin || ownedRobot.has(item.id) : false,
       extrasToday: item.id === "daily_extra" ? countUnused("daily_extra", true)
         : item.id === "points_boost" ? countUnused("points_boost", true)
         : item.id === "streak_shield" ? countUnused("streak_shield", false) : 0,
@@ -3363,7 +3371,8 @@ Object.assign(handlers, {
   getStore: async (args: Args) => {
     const session = await requireSession();
     const remote = await fetchRemoteTotals(session);
-    return storeState(session.userId, str(args.today), remote.gamePoints);
+    const profile = await fetchProfile(session);
+    return storeState(session.userId, str(args.today), remote.gamePoints, profile?.role === "admin");
   },
   buyStoreItem: async (args: Args) => {
     const session = await currentSession();
@@ -3373,7 +3382,8 @@ Object.assign(handlers, {
     const item = STORE_ITEMS.find((i) => i.id === str(args.itemId));
     if (!item) return { ok: false, error: "unknown_item", balance: 0, profileStyle: extras.profileStyle };
     const remote = await fetchRemoteTotals(session);
-    const state = storeState(userId, str(args.today), remote.gamePoints);
+    const profile = await fetchProfile(session);
+    const state = storeState(userId, str(args.today), remote.gamePoints, profile?.role === "admin");
     if ((item.kind === "style" || item.kind === "companion" || item.kind === "robot") && state.items.find((i) => i.id === item.id)?.owned) {
       return { ok: false, error: "already_owned", balance: state.balance, profileStyle: state.profileStyle };
     }
@@ -3409,7 +3419,9 @@ Object.assign(handlers, {
     const style = (args.style as string | null) ?? null;
     if (style !== null) {
       const owned = loadPurchases(session.userId).some((p) => p.itemId === `style_${style}`);
-      if (!owned) return { ok: false, error: "not_owned", profileStyle: extras.profileStyle };
+      // Admin unlock: an admin-role account equips any style.
+      const profile = await fetchProfile(session);
+      if (!owned && profile?.role !== "admin") return { ok: false, error: "not_owned", profileStyle: extras.profileStyle };
     }
     extras.profileStyle = style;
     await stampAndPushAvatar(session, extras);
@@ -3425,7 +3437,9 @@ Object.assign(handlers, {
       if (!def || def.slot !== str(args.slot)) return { ok: false, error: "unknown_item" };
       const level = effectiveLevelOf(overridesFor(session.userId).level, loadGameResults(session.userId).reduce((s, r) => s + r.points, 0));
       const owned = loadPurchases(session.userId).some((p) => p.itemId === itemId);
-      if (!owned && !(def.freeLevel !== null && level >= def.freeLevel)) return { ok: false, error: "not_owned" };
+      // Admin unlock: an admin-role account equips any companion item.
+      const profile = await fetchProfile(session);
+      if (!owned && profile?.role !== "admin" && !(def.freeLevel !== null && level >= def.freeLevel)) return { ok: false, error: "not_owned" };
     }
     if (str(args.slot) === "hat") extras.companionHat = itemId;
     else if (str(args.slot) === "outfit") extras.companionOutfit = itemId;
@@ -3443,7 +3457,9 @@ Object.assign(handlers, {
       const def = ROBOT_ITEMS.find((i) => i.id === itemId);
       const level = effectiveLevelOf(overridesFor(session.userId).level, loadGameResults(session.userId).reduce((s, r) => s + r.points, 0));
       const free = def && def.freeLevel !== null && level >= def.freeLevel;
-      if (!owned && !free) return { ok: false, error: "not_owned" };
+      // Admin unlock: an admin-role account equips any robot item.
+      const profile = await fetchProfile(session);
+      if (!owned && !free && profile?.role !== "admin") return { ok: false, error: "not_owned" };
     }
     const slot = str(args.slot);
     if (slot === "outfit") extras.robotOutfit = itemId;

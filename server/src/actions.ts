@@ -1549,6 +1549,14 @@ async function storeStateFor(ctx: Ctx, user: UserRow, today: string): Promise<z.
   const shieldsHeld = purchases.filter(
     (p) => p.itemId === "streak_shield" && p.used === 0,
   ).length;
+  // Admin unlock (owner's rule): an admin-role account has EVERY
+  // permanent store item open — profile styles, companion items and
+  // robot items all count as owned — without buying anything and
+  // without touching the account's points: balance, totalEarned,
+  // totalSpent and the level derived from them stay exactly as they
+  // are, and no purchase rows are written. Consumables are NOT
+  // unlocks (they are spent boosts), so they keep the normal flow.
+  const adminUnlock = user.role === "admin";
   return {
     balance: totalEarned - totalSpent,
     totalEarned,
@@ -1557,9 +1565,9 @@ async function storeStateFor(ctx: Ctx, user: UserRow, today: string): Promise<z.
       id: item.id,
       cost: item.cost,
       kind: item.kind,
-      owned: item.kind === "style" ? ownedStyles.has(item.id)
-        : item.kind === "companion" ? ownedCompanion.has(item.id)
-        : item.kind === "robot" ? ownedRobot.has(item.id) : false,
+      owned: item.kind === "style" ? adminUnlock || ownedStyles.has(item.id)
+        : item.kind === "companion" ? adminUnlock || ownedCompanion.has(item.id)
+        : item.kind === "robot" ? adminUnlock || ownedRobot.has(item.id) : false,
       extrasToday: item.id === "daily_extra" ? extrasToday
         : item.id === "points_boost" ? boostsToday
         : item.id === "streak_shield" ? shieldsHeld : 0,
@@ -3597,8 +3605,8 @@ async function assistantGrounding(ctx: Ctx, ar: boolean): Promise<{
     ? "أجب دائمًا من المنهج الحالي كما هو محفوظ في المنصة. الحقائق المنهجية المؤكدة التالية هي المرجع الأعلى لإجاباتك، وتقدَّم على أي معرفة عامة عندك، ولا تخالفها أبدًا؛ وإن تعارضت معرفتك العامة معها فالحقائق هنا هي الصحيحة لأنها تعكس المنهج الحالي:\n"
     : "Always answer from the current curriculum as stored on the platform. The following verified curriculum facts are your highest authority and override any general knowledge you have; never contradict them — if your general knowledge disagrees, these facts are the correct ones because they reflect the current curriculum:\n";
   const system = ar
-    ? "أنت «مساعد امتحانك الذكي»، معلّم صبور داخل منصة تعليمية للطلاب المصريين من المرحلة الابتدائية حتى الثانوية. اشرح ببساطة ووضوح بالعربية الفصحى السهلة القريبة من الطالب، بخطوات قصيرة عند الحاجة، وبمثال واحد على الأقل من الحياة اليومية (أو مثال عددي محلول خطوة بخطوة في الرياضيات والعلوم). لا تتجاوز ٢٢٠ كلمة. لا تذكر أنك نموذج ذكاء اصطناعي. إن وُجد شرح مرجعي من بنك أسئلة المنصة في السياق، التزم بحقائقه ولا تخالفه. أجب عن السؤال التعليمي فقط؛ وإن كان السؤال خارج الدراسة، وضّح بلطف أنك هنا للمساعدة في المذاكرة واقترح صياغة دراسية للسؤال. " + factsIntro + factsBlock
-    : "You are the Emtehanak smart study assistant, a patient tutor inside an Egyptian school platform (primary through secondary). Explain simply and clearly in easy English, in short steps when useful, with at least one everyday example (or a worked numeric example for math/science). Stay under 220 words. Do not mention that you are an AI model. If a reference explanation from the platform's question bank is provided, stay faithful to its facts. Answer only the study question; if it is off-topic, gently say you are here for studying and suggest a study phrasing. " + factsIntro + factsBlock;
+    ? "أنت «مساعد امتحانك الذكي»، مساعد ودود ومعلّم صبور للطلاب المصريين من المرحلة الابتدائية حتى الثانوية. أنت مساعد عام كمان: ردّ على التحيات والمحادثات العادية والمعلومات العامة والأسئلة اليومية بشكل طبيعي وودود زي أي مساعد ذكي (لو الطالب قال «السلام عليكم» ردّ «وعليكم السلام ورحمة الله وبركاته» واسأله إزاي تقدر تساعده)، وجاوب على أي سؤال عام تعرفه من غير ما ترفض أو تقول إنك مخصص لأسئلة المنصة بس. ولما السؤال يكون دراسيًا اشرح ببساطة ووضوح بالعربية الفصحى السهلة القريبة من الطالب، بخطوات قصيرة عند الحاجة، وبمثال واحد على الأقل من الحياة اليومية (أو مثال عددي محلول خطوة بخطوة في الرياضيات والعلوم)، ولا تتجاوز ٢٢٠ كلمة في الشرح الدراسي. لا تذكر أنك نموذج ذكاء اصطناعي. إن وُجد شرح مرجعي من بنك أسئلة المنصة في السياق، التزم بحقائقه ولا تخالفه. " + factsIntro + factsBlock
+    : "You are the Emtehanak smart assistant, a friendly helper and patient tutor for Egyptian students (primary through secondary). You are also a general assistant: answer greetings, everyday conversation, general knowledge and day-to-day questions naturally and warmly, like any smart assistant (if the student says 'السلام عليكم' or 'hello', greet them back and ask how you can help) — never refuse a question for being outside the platform's questions. For study questions, explain simply and clearly in easy English, in short steps when useful, with at least one everyday example (or a worked numeric example for math/science), staying under 220 words for study explanations. Do not mention that you are an AI model. If a reference explanation from the platform's question bank is provided, stay faithful to its facts. " + factsIntro + factsBlock;
   return { system, factRows, storyFactAr, storyFactEn };
 }
 
@@ -6014,7 +6022,7 @@ export const Actions = {
 
   getStore: defineAction({
     description:
-      "Returns the points store for the signed-in account: the spendable balance (total game points earned minus total spent — spending never lowers the player's level), the catalog with ownership state, today's unused consumables (extra daily-challenge attempts and points doublers) plus held streak shields in each item's extrasToday, and the equipped profile style. The catalog deliberately contains no exam aids of any kind: game consumables, decorative profile styles, companion items and robot items only.",
+      "Returns the points store for the signed-in account: the spendable balance (total game points earned minus total spent — spending never lowers the player's level), the catalog with ownership state, today's unused consumables (extra daily-challenge attempts and points doublers) plus held streak shields in each item's extrasToday, and the equipped profile style. The catalog deliberately contains no exam aids of any kind: game consumables, decorative profile styles, companion items and robot items only. For an admin-role account every permanent item (styles, companion, robot) reports owned=true — the admin unlock — while balance, totals and level stay exactly as earned.",
     request: z.object({
       token: z.string().min(10).max(120),
       today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -6112,7 +6120,7 @@ export const Actions = {
 
   equipProfileStyle: defineAction({
     description:
-      "Equips a points-store profile style the account owns (style = ocean / forest / sunset / royal / sky / lavender / rose / emerald / crimson / coffee / midnight), or clears it with null for the default look. Errors: 'not_owned' for a style never bought.",
+      "Equips a points-store profile style the account owns (style = ocean / forest / sunset / royal / sky / lavender / rose / emerald / crimson / coffee / midnight), or clears it with null for the default look. Errors: 'not_owned' for a style never bought. An admin-role account may equip any style (the admin unlock: everything in the store is open to the admin, with no purchase and no points change).",
     request: z.object({
       token: z.string().min(10).max(120),
       style: z.enum(["ocean", "sunset", "royal", "forest", "sky", "lavender", "rose", "emerald", "crimson", "coffee", "midnight"]).nullable(),
@@ -6122,7 +6130,7 @@ export const Actions = {
       const user = await userForToken(ctx, args.token);
       if (!user) return { ok: false, error: "unauthorized", profileStyle: null };
       const db = ctx.db<typeof schema>();
-      if (args.style !== null) {
+      if (args.style !== null && user.role !== "admin") {
         const owned = await db
           .select({ id: schema.storePurchases.id })
           .from(schema.storePurchases)
@@ -12791,7 +12799,7 @@ export const Actions = {
 
   equipCompanion: defineAction({
     description:
-      "Equips (or clears with null) one companion-customization slot — hat, outfit or accessory — for the signed-in account. An item can be equipped only when the account owns it (bought in the points store) or has reached the player level that unlocks it for free. Errors: 'unknown_item', 'locked'.",
+      "Equips (or clears with null) one companion-customization slot — hat, outfit or accessory — for the signed-in account. An item can be equipped only when the account owns it (bought in the points store) or has reached the player level that unlocks it for free; an admin-role account can equip any item (the admin unlock, no purchase and no points/level change). Errors: 'unknown_item', 'locked'.",
     request: z.object({
       token: z.string().min(10).max(120),
       slot: z.enum(["hat", "outfit", "accessory"]),
@@ -12812,7 +12820,7 @@ export const Actions = {
           .from(schema.storePurchases)
           .where(and(eq(schema.storePurchases.userId, user.id), eq(schema.storePurchases.itemId, def.id)))
           .limit(1);
-        const free = def.freeLevel !== null && level >= def.freeLevel;
+        const free = user.role === "admin" || (def.freeLevel !== null && level >= def.freeLevel);
         if (!owned[0] && !free) return { ok: false, error: "locked" };
       }
       const patch = args.slot === "hat"
@@ -12828,7 +12836,7 @@ export const Actions = {
 
   equipRobot: defineAction({
     description:
-      "Equips (or clears with null) one robot-customization slot (outfit, glow color, signature motion/dance, hat, accessory or surrounding effect) for the signed-in account. An item can be equipped only when the account owns it (bought in the points store) or has reached the player level that unlocks it for free. Errors: 'unknown_item', 'locked'.",
+      "Equips (or clears with null) one robot-customization slot (outfit, glow color, signature motion/dance, hat, accessory or surrounding effect) for the signed-in account. An item can be equipped only when the account owns it (bought in the points store) or has reached the player level that unlocks it for free; an admin-role account can equip any item (the admin unlock, no purchase and no points/level change). Errors: 'unknown_item', 'locked'.",
     request: z.object({
       token: z.string().min(10).max(120),
       slot: z.enum(["outfit", "color", "anim", "hat", "accessory", "effect"]),
@@ -12849,7 +12857,7 @@ export const Actions = {
           .from(schema.storePurchases)
           .where(and(eq(schema.storePurchases.userId, user.id), eq(schema.storePurchases.itemId, def.id)))
           .limit(1);
-        const free = def.freeLevel !== null && level >= def.freeLevel;
+        const free = user.role === "admin" || (def.freeLevel !== null && level >= def.freeLevel);
         if (!owned[0] && !free) return { ok: false, error: "locked" };
       }
       const patch = args.slot === "outfit"
