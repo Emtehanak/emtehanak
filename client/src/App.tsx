@@ -71,6 +71,7 @@ import { EngineeringCityScreen } from "./EngineeringCity";
 import { RobotLabScreen } from "./RobotLab";
 import { FlightSimScreen } from "./FlightSim";
 import { KitchenChemistryScreen } from "./KitchenChemistry";
+import { SpaceAdventureScreen } from "./SpaceAdventure";
 import { TreasureMapScreen } from "./TreasureMap";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
@@ -3329,6 +3330,7 @@ export function App() {
   const [robotLabOpen, setRobotLabOpen] = useState(false);
   const [flightOpen, setFlightOpen] = useState(false);
   const [kitchenChemOpen, setKitchenChemOpen] = useState(false);
+  const [spaceOpen, setSpaceOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [logicPuzzlesOpen, setLogicPuzzlesOpen] = useState(false);
@@ -3368,7 +3370,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4725,6 +4727,37 @@ export function App() {
     );
   }
 
+  // Deep space adventure (مغامرة الفضاء العميق): a mission
+  // aboard a space station in four stations — a gravity & weight
+  // lab (mass constant, weight = m×g on the Moon, Mars, Earth and
+  // Jupiter, felt weight zero aboard the falling station, and a
+  // jump whose height grows as gravity shrinks, with a 2.5 m
+  // off-Earth jump challenge), orbit tuning with the real
+  // circular-orbit formulas (v = √(GM/r), T = 2πr/v: the 400 km
+  // station orbit really is ~93 minutes at 7.67 km/s and the
+  // 35,786 km geostationary orbit a full day — the challenge),
+  // a 30-day oxygen & life-support balance (0.84 kg per astronaut
+  // per day against the electrolysis generator the student sizes,
+  // a 120 kg tank that must never empty), and a rescue-craft
+  // docking flown by the student's own thrust (distance closes by
+  // the relative speed, fuel is finite, contact above 1 m/s is a
+  // collision) — plus six space-science concept cards (mass vs
+  // weight, orbits as endless falling, weightlessness, breathing
+  // in space, docking, the ISS in numbers) and a quick quiz.
+  // Opened from the lab folder's seasons, moon, flight & market
+  // simulations sub-folder, whose title now names space too.
+  // (Seventh of the seven newly chosen features, 2026-12-05 —
+  // the set is complete with this one.)
+  if (spaceOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <SpaceAdventureScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setSpaceOpen(false)} />
+      </div>
+    );
+  }
+
   // Treasure map & coordinates (خريطة الكنز والإحداثيات): the
   // student hunts a buried treasure on a drawn desert-island map
   // and learns real navigation by using it — a tappable compass
@@ -5265,12 +5298,13 @@ export function App() {
           },
           {
             id: "lab-sims", icon: Sun,
-            title: lang === "ar" ? "محاكاة الفصول والقمر والطيران والسوق" : "Seasons, Moon, Flight & Market Simulations",
-            desc: lang === "ar" ? "الفصول والظلال وأطوار القمر ومحاكاة الطيران ومحاكاة السوق والعرض والطلب" : "Seasons & shadows, moon phases, the flight simulation and the supply & demand market simulation",
+            title: lang === "ar" ? "محاكاة الفصول والقمر والطيران والفضاء والسوق" : "Seasons, Moon, Flight, Space & Market Simulations",
+            desc: lang === "ar" ? "الفصول والظلال وأطوار القمر ومحاكاة الطيران ومغامرة الفضاء العميق ومحاكاة السوق والعرض والطلب" : "Seasons & shadows, moon phases, the flight simulation, the deep space adventure and the supply & demand market simulation",
             cards: [
           { icon: Sun, title: lang === "ar" ? "محاكاة الفصول والظلال" : "Seasons & Shadows Simulation", desc: lang === "ar" ? "شاهد الأرض وهي بتلف حول الشمس ومحورها مائل ٢٣٫٥° في اتجاه ثابت نحو النجم القطبي: حرّك شهر السنة وشوف الفصل في مصر وعكسه في نصف الكرة الجنوبي وطول النهار وارتفاع الشمس ظهرًا وبُعد الأرض الحقيقي عن الشمس (الأصغر في يناير!) — وبعدين انزل لمختبر الظلال: عصا طولها متر وظلها بيتحسب بمعادلات الشمس الحقيقية على خط عرض القاهرة، جرّب الفصول والساعات وقارن، مع بطاقات الفصول الأربعة واختبار سريع" : "Watch the Earth orbit the sun with its axis tilted a fixed 23.5° toward the pole star: drive the month of the year and see Egypt's season and its southern-hemisphere opposite, the day length, the noon sun altitude and the real Earth–sun distance (smallest in January!) — then go down to the shadow lab, where a one-metre stick's shadow is computed with the real solar formulas for Cairo's latitude across seasons and hours, with the four season cards and a quick quiz", open: () => setSeasonsOpen(true) },
           { icon: Moon, title: lang === "ar" ? "محاكاة أطوار القمر" : "Moon Phases Simulation", desc: lang === "ar" ? "ليه القمر بيبان هلال وبعدين بدر وبعدين يرجع هلال؟ شاهد القمر وهو بيلف حول الأرض من فوق في شهر قمري كامل (٢٩٫٥ يوم): نصفه المواجه للشمس مضيء دائمًا، واللي بيتغير هو زاوية نظرنا له — مع القمر زي ما بيبان من الأرض بالضبط بهندسة حقيقية ونسبة إضاءة حية، والأطوار الثمانية بمواعيد ظهورها في السما، والفرق بين الأطوار وخسوف القمر، وعلاقة القمر بالتقويم الهجري، واختبار سريع" : "Why does the moon look like a crescent, then a full disc, then a crescent again? Watch the moon orbit the Earth from above over one full lunar month (29.5 days): its sunward half is always lit, and what changes is our viewing angle — with the moon drawn exactly as it appears from Earth, real terminator geometry and a live illuminated fraction, the eight phases with when to watch each in the sky, the difference between phases and a lunar eclipse, the moon's link to the Hijri calendar, and a quick quiz", open: () => setMoonPhasesOpen(true) },
           { icon: Plane, title: lang === "ar" ? "محاكاة الطيران" : "Flight Simulation", desc: lang === "ar" ? "انت الطيّار: طيارة مرسومة ومدرج قدامك، وانت بتتحكم في قوة المحرك وميل المقدمة والقلابات (٣ أوضاع) وعجلات الهبوط وبتطير بفيزياء حقيقية مبسطة — الرفع بيزيد مع مربع السرعة (ضعف السرعة = ٤ أضعاف الرفع)، والصعود بيهدّي سرعتك والنزول بيزوّدها، ولو بطّأت قوي في الجو الجناح «بينهار» والرفع بيقع والطيارة بتنزل بسرعة لحد ما تخفض المقدمة وتزوّد القوة. أقلع لما توصل لسرعة الإقلاع المناسبة لقلاباتك (١٢٨ من غير قلابات، ١١٤ بإقلاع، ١٠٠ بهبوط) وارفع المقدمة +٥ درجات، واصعد ونفّذ ٤ مهام حية (الإقلاع الأول، الصعود لـ٥٠٠ متر، طيران سريع ٢٠٠ كم/س فوق ٨٠٠ متر، وهبوط آمن) — والهبوط نفسه امتحان: عجلات منزّلة وسرعة أقل من ١٩٥ ونزول ناعم أبطأ من ٧ م/ث، وإلا هبوط على البطن أو هبوط عنيف أو تجاوز للمدرج وكل واحد بسبب حقيقي مكتوب. مع عدادات حية (سرعة وارتفاع وسرعة صعود وشريط رفع مقابل الوزن ومسافة مقطوعة) وحالة طيران بتعلّق على كل مرحلة، وقسم «ليه الطيارة بتطير؟» فيه رسم جناح بالهواء اللي بيجري فوقه أسرع فيقلّ ضغطه، ومنزلق تجربة سرعة→رفع، و٦ بطاقات (الرفع، شكل الجناح وبرنولي، الدفع، الوزن والمقاومة، القلابات والعجلات، زاوية الهجوم والانهيار) بأمثلة محلولة، واختبار سريع من ٦ أسئلة" : "You are the pilot: a drawn plane and a runway in front of you, and you control the engine power, the nose angle, the flaps (3 settings) and the landing gear, flying with honest simplified physics — lift grows with the square of the speed (double the speed = four times the lift), climbing bleeds your speed and diving gains it, and if you slow down too much in the air the wing “stalls”, lift collapses and the plane drops fast until you lower the nose and add power. Take off when you reach the rotate speed for your flaps (128 with no flaps, 114 at takeoff, 100 at landing) and lift the nose +5°, climb and fly 4 live missions (first takeoff, climb to 500 m, fast cruise at 200 km/h above 800 m, and a safe landing) — and the landing itself is a test: gear down, speed below 195 and a gentle descent slower than 7 m/s, or else a belly landing, a hard slam or a runway overshoot, each with its real reason written out. With live instruments (speed, altitude, climb rate, a lift-vs-weight bar and distance flown) and a flight status commenting on every phase, a “Why planes fly” section with a wing drawing whose air runs faster over the curve so its pressure drops, a speed→lift try-it slider, 6 concept cards (lift, the wing's shape & Bernoulli, thrust, weight & drag, flaps & gear, angle of attack & the stall) with worked examples, and a quick 6-question quiz", open: () => setFlightOpen(true) },
+          { icon: Rocket, title: lang === "ar" ? "مغامرة الفضاء العميق" : "Deep Space Adventure", desc: lang === "ar" ? "مهمة كاملة على متن محطة فضائية في ٤ محطات: (١) مختبر الجاذبية والوزن — كتلتك ثابتة في كل مكان ووزنك = كتلتك × جاذبية العالم (القمر ١٫٦ والمريخ ٣٫٧ والأرض ٩٫٨ والمشتري ٢٤٫٨)، وفي المحطة وزنك المحسوس صفر لأنك بتقع معاها حوالين الأرض، وقفزتك بنفس قوة رجليك بتطول كل ما الجاذبية ضعفت (من ٠٫٤٥ م على الأرض لـ٢٫٧ م على القمر) — والتحدي قفزة ٢٫٥ م بعيدًا عن الأرض؛ (٢) ضبط المدار بقوانين المدار الحقيقية: السرعة = √(ثابت الجذب ÷ نصف القطر) والفترة من السرعة — مدار المحطة على ٤٠٠ كم فعلًا ٩٣ دقيقة بسرعة ٧٫٧ كم/ث، وكل ما تعلى تبطأ وتطول فترتك لحد المدار الثابت على ٣٥٬٧٨٦ كم بفترة يوم كامل (وهو التحدي)؛ (٣) الأكسجين ودعم الحياة: كل رائد بيستهلك ٠٫٨٤ كجم أكسجين في اليوم والمحطة بتصنّعه بالتحليل الكهربي للماء — اختر طاقمك (٢–٦) ومولّدك (١٫٨ أو ٣٫٦ أو ٦ كجم/يوم) وخلّي خزان الـ١٢٠ كجم يعيش ٣٠ يوم من غير ما يفضى؛ (٤) مركبة الإنقاذ والالتحام: قود مركبة من ١٢٠ م بدفعك انت (تسريع وفرملة وانجراف) ووقود محدود، والمس المحطة بسرعة نسبية ١ م/ث أو أقل — أسرع من كده اصطدام، وبوقود خلصان وانت واقف بعيد يعني مركبة عالقة. مع ٦ بطاقات علم (الكتلة والوزن، المدار سقوط لا ينتهي، انعدام الوزن، التنفس في الفضاء، الالتحام، المحطة الدولية بالأرقام) واختبار سريع من ٦ أسئلة" : "A full mission aboard a space station in 4 stations: (1) the gravity & weight lab — your mass is the same everywhere and your weight = mass × the world's gravity (Moon 1.6, Mars 3.7, Earth 9.8, Jupiter 24.8), aboard the station your felt weight is zero because you fall with it around the Earth, and your jump with the same leg power grows as gravity weakens (from 0.45 m on Earth to 2.7 m on the Moon) — the challenge is a 2.5 m jump away from Earth; (2) orbit tuning with the real orbital laws: speed = √(the gravitational parameter ÷ the radius) and the period from the speed — the station's 400 km orbit really is 93 minutes at 7.7 km/s, and the higher you go the slower and longer your lap until the geostationary orbit at 35,786 km with a full-day period (the challenge); (3) oxygen & life support: every astronaut uses 0.84 kg of oxygen a day and the station makes it by electrolysing water — pick your crew (2–6) and generator (1.8, 3.6 or 6 kg/day) and keep the 120 kg tank alive for 30 days without emptying; (4) rescue craft docking: fly a craft in from 120 m with your own thrust (accelerate, brake, drift) and finite fuel, and touch the station at a relative speed of 1 m/s or less — faster is a collision, and running dry while stopped short leaves the craft stranded. With 6 science cards (mass vs weight, orbits as endless falling, weightlessness, breathing in space, docking, the ISS in numbers) and a quick 6-question quiz", open: () => setSpaceOpen(true) },
           { icon: BarChart3, title: lang === "ar" ? "محاكاة السوق والعرض والطلب" : "Market: Supply & Demand Simulation", desc: lang === "ar" ? "شغّل محل ليوم واحد: اختر منتجك (تفاح أو عيش بلدي أو آيس كريم أو تيشرتات)، وحدّد سعره والكمية اللي هتنتجها — وشاهد منحنى الطلب والعرض ونقطة التوازن قدامك، والبيع والفاقد والنقص والإيراد والتكلفة والربح بيتحسبوا لحظيًا بقوانين السوق الحقيقية، مع أحداث اليوم اللي بتحرّك الطلب (إجازة أو منافس خفّض سعره) وأوضاع الكتاب الجاهزة وتحدي السوق الذهبي واختبار سريع" : "Run a shop for one day: pick your product (apples, baladi bread, ice cream or T-shirts), set its price and how much to stock — and watch the demand and supply curves and the equilibrium point in front of you, with sales, waste, shortage, revenue, cost and profit computed live by the real laws of the market, plus day events that shift demand (a holiday, or a competitor cutting prices), ready textbook positions, a golden-market challenge and a quick quiz", open: () => setMarketOpen(true) },
             ],
           },

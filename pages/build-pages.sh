@@ -86,6 +86,20 @@ grep -q "__EMTEHANAK_STATIC__" site/index.html || {
   exit 1
 }
 
+# Home-screen icon = the platform logo. Without a web app manifest
+# and icon files, Android Chrome invents a grey letter tile for
+# "Add to Home screen" (the owner saw a grey "G" on his phone).
+# Ship the logo-derived PNGs (pages/icon-*.png, restored from their
+# .b64 twins in step 0 like every binary in this repo) plus the
+# manifest, and link them from the built shell before the 404 copy
+# is made, so both pages carry them.
+cp pages/icon-192.png pages/icon-512.png pages/apple-touch-icon.png pages/manifest.webmanifest site/
+grep -q 'rel="manifest"' site/index.html || sed -i 's|</head>|<link rel="manifest" href="./manifest.webmanifest" /><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" /><link rel="apple-touch-icon" href="./apple-touch-icon.png" /><meta name="theme-color" content="#0e6b5c" /></head>|' site/index.html
+grep -q 'rel="manifest"' site/index.html || {
+  echo "pages-build: home-screen icon link injection failed" >&2
+  exit 1
+}
+
 # SPA fallback + no Jekyll processing.
 cp site/index.html site/404.html
 touch site/.nojekyll
