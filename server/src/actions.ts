@@ -762,7 +762,7 @@ function shiftLocalDate(d: string, delta: number): string {
 
 const gameResultSummarySchema = z.object({
   id: z.number(),
-  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace"]),
+  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber"]),
   subject: z.string(),
   grade: z.string(),
   points: z.number(),
@@ -2542,9 +2542,9 @@ async function insertPoolRow(
     ref: opts.ref ?? null,
   });
   // The Supabase mirror's game enum predates "studyroom", "speedread",
-  // "wordbuild", "chesspuzzle" and "multirace" — those types stay
-  // local-only (the local row above is the source of truth).
-  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace") {
+  // "wordbuild", "chesspuzzle", "multirace" and "cyber" — those types
+  // stay local-only (the local row above is the source of truth).
+  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace" && opts.gameType !== "cyber") {
     try {
       await ctx.executePrivileged(PrivilegedContracts.supabaseSyncGameResult, {
         supabaseUserId: user.supabaseId,
@@ -2825,6 +2825,7 @@ const PLAYED_ROUND_TYPES: readonly string[] = [
   "wordbuild",
   "chesspuzzle",
   "multirace",
+  "cyber",
 ];
 // Pool rows that are payouts, not play: they never count as "points
 // earned by playing" or as rounds played inside quest progress.
@@ -13048,10 +13049,10 @@ export const Actions = {
 
   recordChallengeResult: defineAction({
     description:
-      "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, a solved educational chess puzzle, or a finished multiplication-tables race — and awards its points server-side into the shared pool: mental math, dictation, speed reading, word building and the multiplication race pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
+      "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, a solved educational chess puzzle, a finished multiplication-tables race, or the cyber-safety final quiz — and awards its points server-side into the shared pool: mental math, dictation, speed reading, word building, the multiplication race and the cyber-safety quiz pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
     request: z.object({
       token: tokenField,
-      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace"]),
+      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber"]),
       correct: z.number().int().min(0).max(200),
       total: z.number().int().min(1).max(200),
       durationSec: z.number().int().min(0).max(86400),

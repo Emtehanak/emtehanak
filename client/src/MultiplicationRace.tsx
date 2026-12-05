@@ -18,8 +18,8 @@
 // challenges, capped by the server). Stars, best scores and level
 // unlocks (the next level opens at one star) persist on the
 // device, like the other labs. (Fifth of the seven newly chosen
-// features, 2026-12-05; cyber safety and the rhetoric workshop
-// remain queued behind it.)
+// features, 2026-12-05; cyber safety has since landed, and the
+// rhetoric workshop remains queued behind it.)
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

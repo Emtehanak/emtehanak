@@ -78,6 +78,7 @@ import { NileJourneyScreen } from "./NileJourney";
 import { PharaohsMuseumScreen } from "./PharaohsMuseum";
 import { EnglishChatScreen } from "./EnglishChat";
 import { BuoyancyLabScreen } from "./BuoyancyLab";
+import { CyberSafetyScreen } from "./CyberSafety";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
@@ -3414,6 +3415,7 @@ export function App() {
   const [volcanoOpen, setVolcanoOpen] = useState(false);
   const [waterCycleOpen, setWaterCycleOpen] = useState(false);
   const [buoyancyOpen, setBuoyancyOpen] = useState(false);
+  const [cyberOpen, setCyberOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
   const [funcGraphOpen, setFuncGraphOpen] = useState(false);
@@ -3471,7 +3473,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || cyberOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4585,6 +4587,29 @@ export function App() {
     );
   }
 
+  // Cyber safety for kids (الأمن السيبراني للأطفال): six short
+  // safety lessons (strong passwords, suspicious links, personal
+  // information, strangers online, privacy & app permissions,
+  // cyberbullying & asking for help), a password lab whose practice
+  // password is judged on the device only, an eight-card link-hunter
+  // game (safe vs phishing, with the red flags explained), six
+  // "what would you do?" situations, and a six-question final quiz
+  // paying real points through recordChallengeResult (kind
+  // "cyber"). Progress persists on the device; finishing every
+  // station earns the Internet Guardian badge. Opened from the
+  // lab folder's technology & computers sub-folder. (Sixth of the
+  // seven newly chosen features, 2026-12-05; the Arabic rhetoric
+  // workshop remains queued behind it.)
+  if (cyberOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <CyberSafetyScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setCyberOpen(false)} />
+      </div>
+    );
+  }
+
   // Sound & waves lab (مختبر الصوت والموجات): the student builds a
   // real tone — frequency, amplitude and waveform — watches it draw
   // itself on an oscilloscope and hears it through the device at the
@@ -5543,10 +5568,11 @@ export function App() {
           {
             id: "lab-tech", icon: Cpu,
             title: lang === "ar" ? "التقنية والحواسيب" : "Technology & Computers",
-            desc: lang === "ar" ? "رحلة داخل الكمبيوتر نفسه: أجزاؤه ووظيفة كل جزء ورحلة البيانات من زرار التشغيل للشاشة — ومختبر روبوت متحرك بتبرمجه بنفسك بأوامر وحلقات" : "A journey inside the computer itself: its parts, what each part does, and the data's trip from the power button to the screen — plus a robot lab you program yourself with commands and loops",
+            desc: lang === "ar" ? "رحلة داخل الكمبيوتر نفسه: أجزاؤه ووظيفة كل جزء ورحلة البيانات من زرار التشغيل للشاشة — ومختبر روبوت متحرك بتبرمجه بنفسك بأوامر وحلقات — ودورة الأمن السيبراني للأطفال: كلمات مرور وروابط مشبوهة وخصوصية وأمان على الإنترنت" : "A journey inside the computer itself: its parts, what each part does, and the data's trip from the power button to the screen — plus a robot lab you program yourself with commands and loops — and the cyber safety course for kids: passwords, suspicious links, privacy and staying safe online",
             cards: [
           { icon: Cpu, title: lang === "ar" ? "رحلة داخل الكمبيوتر" : "Journey Inside the Computer", desc: lang === "ar" ? "ادخل جوه صندوق الكمبيوتر نفسه: لوحة أم مرسومة قدامك وكل جزء عليها (المعالج والذاكرة العشوائية ووحدة التخزين وكرت الشاشة ومزوّد الطاقة والمروحة والمنافذ…) بتضغط عليه في مكانه فتتعرف على وظيفته ولقبه ومعلومة عنه و«ماذا لو غاب؟» — مع جولة موجّهة جزء جزء، و«رحلة بيانات» متحركة بتتبع صورة وهي مسافرة من زرار التشغيل لحد الشاشة (طاقة ← تخزين ← ذاكرة ← معالج ← كرت شاشة ← الشاشة)، وعدّاد اكتشاف لـ٨ أجزاء، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط الجزء الصح على الرسم، واختبار سريع من ٦ أسئلة" : "Step inside the computer case itself: a drawn motherboard in front of you, and every part on it (the processor, RAM, the storage drive, the graphics card, the power supply, the fan, the ports…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided part-by-part tour, an animated “data journey” following one photo from the power button to the screen (power → storage → memory → processor → graphics card → screen), a discovery counter for 8 parts, a label challenge that hides the names and asks you to tap the right part on the drawing, and a quick 6-question quiz", open: () => setComputerOpen(true) },
           { icon: Bot, title: lang === "ar" ? "مختبر الروبوت المتحرك" : "Robot Lab", desc: lang === "ar" ? "انت المبرمج: روبوت مرسوم قدامك في متاهة، وانت بتكتب له برنامج حقيقي من أوامر بسيطة — للأمام، لف شمال، لف يمين — وحلقات تكرار (Loop) بتكرر مجموعة أوامر عشان تختصر برنامجك. اضغط «شغّل» وشاهد الروبوت بينفّذ برنامجك خطوة خطوة (كل لفة ٩٠ درجة)، بيجمع النجوم اللي في طريقه، ولو خبط في جدار بيقف عند الخطوة الغلط بالظبط عشان تراجعها وتصلّحها — ده «تصحيح الأخطاء» (Debugging) اللي المبرمجين الحقيقيين بيعملوه. ٦ مستويات متدرجة (مشية مستقيمة، أول لفة، الحائط الأفقي، نجمتان وعمود مسدود، ممر الحلقة، المتاهة الكبيرة المتعرجة) وكل مستوى ليه ٣ نجوم: نجمة للوصول للعلم، ونجمة لجمع كل نجومه، ونجمة للكفاءة لو وصلت بـ«الأكفأ» عدد أوامر أو أقل — زائد ٦ بطاقات تعلّم برمجة (الخوارزمية، التسلسل، الاتجاه والدوران، الحلقات، الجدران والحدود، تصحيح الأخطاء) بأمثلة محلولة، واختبار سريع من ٦ أسئلة" : "You are the programmer: a drawn robot in a maze in front of you, and you write it a real program from simple commands — forward, turn left, turn right — plus loop blocks that repeat a group of commands to shorten your program. Press “Run” and watch the robot execute your program step by step (every turn is 90°), collecting the stars on its way; if it bumps into a wall it stops at exactly the faulty step so you can review and fix it — that is “debugging”, what real programmers do. Six graduated levels (a straight walk, the first turn, the long wall, two stars and a blocked column, the loop corridor, and the big winding maze), each with 3 stars: one for reaching the flag, one for collecting all its stars, and one for efficiency if you arrive within the most efficient block count — plus 6 programming concept cards (algorithm, sequence, direction & turning, loops, walls & bounds, debugging) with worked examples, and a quick 6-question quiz", open: () => setRobotLabOpen(true) },
+          { icon: ShieldCheck, title: lang === "ar" ? "الأمن السيبراني للأطفال" : "Cyber Safety for Kids", desc: lang === "ar" ? "دورة أمان كاملة على الإنترنت في خمس محطات: ٦ دروس قصيرة (كلمة المرور القوية، والروابط المشبوهة، ومعلوماتك الشخصية سرّك، والغرباء على الإنترنت، والخصوصية وأذونات التطبيقات، والتنمر الإلكتروني وطلب المساعدة) وكل درس بمثال وقاعدة ذهبية — ومختبر كلمة مرور بتجرّب فيه كلمة تدريبية بتتقيم على جهازك بس (طول وتنوع وكلمات مشهورة وتسلسلات ووقت كسر حقيقي محسوب) مع صانع عبارات قوية من ٣ كلمات ورقم ورمز — ولعبة صيّاد الروابط: ٨ رسائل نصها آمن ونصها احتيالي، احكم على كل واحدة واتعلم العلامات اللي فضحتها (أسماء شبيهة بحروف مبدّلة وخدعة النطاق الفرعي وhttp والجوائز الوهمية والاستعجال) — و٦ مواقف «هتعمل إيه؟» من الحياة اليومية بإجابات مفسَّرة — واختبار ختامي من ٦ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص المحطات الخمس واكسب شارة «حارس الإنترنت»" : "A complete online-safety course in five stations: 6 short lessons (strong passwords, suspicious links, your personal information is private, strangers online, privacy & app permissions, and cyberbullying & asking for help), each with an example and a golden rule — a password lab where a practice password is judged on your device only (length, variety, famous passwords, sequences and a computed real crack time) with a strong-phrase builder of 3 words, a number and a symbol — the Link Hunter game: 8 messages, half safe and half phishing, judge each one and learn the signs that gave it away (look-alike names with swapped letters, the subdomain trick, http, fake prizes and rushing) — 6 everyday “what would you do?” situations with explained answers — and a 6-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Internet Guardian” badge for finishing all five stations", open: () => setCyberOpen(true) },
             ],
           },
           {
