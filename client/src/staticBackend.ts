@@ -573,17 +573,17 @@ function effectiveLevelOf(override: number | null, points: number): number {
 // rows plus any earned elsewhere, and a just-earned local row whose
 // mirror is still in flight keeps the local (higher) number.
 
-interface RemoteTotals { gamePoints: number; examCorrect: number; gamesCount: number; attemptsCount: number }
+interface RemoteTotals { gamePoints: number; examCorrect: number; examAnswered: number; gamesCount: number; attemptsCount: number }
 const remoteTotalsCache = new Map<string, { at: number; totals: RemoteTotals }>();
 
 async function fetchRemoteTotals(session: SbSession): Promise<RemoteTotals> {
   const cached = remoteTotalsCache.get(session.userId);
   if (cached && Date.now() - cached.at < 20_000) return cached.totals;
-  const totals: RemoteTotals = { gamePoints: 0, examCorrect: 0, gamesCount: 0, attemptsCount: 0 };
+  const totals: RemoteTotals = { gamePoints: 0, examCorrect: 0, examAnswered: 0, gamesCount: 0, attemptsCount: 0 };
   try {
     const [gamesRes, attemptsRes] = await Promise.all([
       sbFetch(`/rest/v1/game_results?select=points&user_id=eq.${session.userId}&limit=5000`, { method: "GET" }, session.accessToken),
-      sbFetch(`/rest/v1/attempts?select=score&user_id=eq.${session.userId}&limit=5000`, { method: "GET" }, session.accessToken),
+      sbFetch(`/rest/v1/attempts?select=score,total&user_id=eq.${session.userId}&limit=5000`, { method: "GET" }, session.accessToken),
     ]);
     if (Array.isArray(gamesRes.body)) {
       totals.gamesCount = gamesRes.body.length;
@@ -594,6 +594,8 @@ async function fetchRemoteTotals(session: SbSession): Promise<RemoteTotals> {
       totals.attemptsCount = attemptsRes.body.length;
       totals.examCorrect = attemptsRes.body.reduce(
         (s: number, r) => s + (typeof (r as { score?: unknown }).score === "number" ? (r as { score: number }).score : 0), 0);
+      totals.examAnswered = attemptsRes.body.reduce(
+        (s: number, r) => s + (typeof (r as { total?: unknown }).total === "number" ? (r as { total: number }).total : 0), 0);
     }
   } catch { /* offline: local totals stand */ }
   remoteTotalsCache.set(session.userId, { at: Date.now(), totals });
@@ -1264,6 +1266,12 @@ async function finishSignIn(session: SbSession, pending?: PendingVerification, e
   // built, so the very first screen after sign-in already shows the
   // picture the student set on their other device.
   await syncRemoteAvatar(session, true);
+  // Reconcile this device's progress with the account's shared
+  // Supabase totals (points, games, exams, usage) so this device and
+  // every other device converge on the same numbers. Fire-and-forget:
+  // sign-in never waits on it, and the displays max-merge with the
+  // shared totals in the meantime.
+  void reconcileAccountData(session, true);
   const pub = toPublicUser(session, profile);
   recordRegistryEntry({ userId: session.userId, email: session.email, name: profile.name, linkCode: pub.linkCode });
   return authSuccess(session, profile);
@@ -1300,12 +1308,17 @@ function attemptSummary(a: LocalAttempt) {
   };
 }
 
-function computeGameStats(rows: LocalGameResult[], today: string, opts?: { remotePoints?: number; levelOverride?: number | null }) {
+function computeGameStats(rows: LocalGameResult[], today: string, opts?: { remotePoints?: number; remoteGames?: number; levelOverride?: number | null }) {
   const sorted = [...rows].sort((a, b) => b.id - a.id);
   // Cross-device parity: points mirrored to Supabase (earned in the
   // hosted edition or on another device) count toward the total —
   // and with it the level — exactly like the server's single pool.
+  // The games PLAYED count merges the same way: before the sync fix
+  // it was this device's local row count only, so a phone with five
+  // local rows kept showing "5 games" while the tablet showed its
+  // own 50 for the same account.
   const totalPoints = Math.max(rows.reduce((s, r) => s + r.points, 0), opts?.remotePoints ?? 0);
+  const gamesPlayed = Math.max(rows.length, opts?.remoteGames ?? 0);
   const dates = new Set(rows.map((r) => r.localDate));
   let longestStreak = 0;
   for (const d of dates) {
@@ -1341,7 +1354,7 @@ function computeGameStats(rows: LocalGameResult[], today: string, opts?: { remot
   if (dailyCount >= 3) badges.push("daily3");
   return {
     totalPoints,
-    gamesPlayed: rows.length,
+    gamesPlayed,
     streakDays,
     longestStreak,
     playedToday: dates.has(today),
@@ -1673,6 +1686,11 @@ const handlers: Record<string, Handler> = {
       // picture changed on another device since this device last
       // checked lands in the local extras before the user is built.
       await syncRemoteAvatar(session);
+      // Same throttle for the progress reconcile: a session restore
+      // is the moment a device that was offline (or whose mirrors
+      // failed before the outbox existed) catches the shared record
+      // up with its local one — and pulls the other devices' days in.
+      void reconcileAccountData(session);
       return { user: toPublicUser(session, profile), rank: await rankInfoFor(session) };
     })();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -2370,25 +2388,345 @@ function addGameRow(userId: string, row: Omit<LocalGameResult, "id" | "createdAt
   return full;
 }
 
-/** Mirror one game result to Supabase (best effort, same shape as the server mirror). */
-async function mirrorGameResult(session: SbSession, game: string, points: number): Promise<void> {
+// ---------- verified progress sync: outbox + reconciliation ----------
+//
+// THE BUG THIS FIXES (owner's report, 2026-12-05): the SAME account
+// showed different numbers on two devices — 22 game points / 5 games
+// / 4 usage minutes on the phone, 76 points / 50 games / 1.3 hours on
+// the tablet. Diagnosis against the live project:
+//
+//   1. The old mirror helpers fired a POST and never looked at the
+//      answer: sbFetch only throws on network failure, so an HTTP
+//      refusal (400/401/403) was indistinguishable from success, and
+//      a network failure dropped the row on the floor — no retry, no
+//      queue. Whatever failed to mirror stayed on that one device
+//      forever, and because every display max-merges local vs remote,
+//      each device kept showing its OWN local numbers.
+//   2. Usage never mirrored AT ALL: the live `usage_minutes` table
+//      names its date column `day`, but the mirror posted
+//      `local_date` — PostgREST answered 400 PGRST204 ("Could not
+//      find the 'local_date' column") to every single write, the
+//      status was never checked, and the table stayed empty while
+//      each device counted only its own minutes.
+//
+// THE FIX, in three parts:
+//
+//   • VERIFIED WRITES + DURABLE OUTBOX. Every mirror write checks
+//     the HTTP status. A failed write is queued in a per-account
+//     outbox in device storage and retried (FIFO, stop at the first
+//     failure) on the next flush — flushes run at sign-in, on
+//     session restore, after new records, and on the usage ping.
+//   • USAGE BY THE REAL COLUMN. Usage days are written against the
+//     `day` column with read-then-write (read the day's rows; insert
+//     when none, patch the first row up to the target when behind),
+//     so no upsert constraint is assumed, and a day's shared total
+//     only ever RISES to the highest device total for that day.
+//   • RECONCILIATION (max-merge, never lowers anyone). At sign-in
+//     (forced) and throttled afterwards, the device compares its
+//     local totals with the account's Supabase totals and pushes
+//     ONLY the positive difference, as aggregate rows labelled
+//     "sync": game points/games count, exam correct/answered/exams
+//     count, and per-day usage. The push is recomputed from a fresh
+//     remote read every time, so a half-finished reconcile is safe
+//     to redo, and a device whose local data is BEHIND the server
+//     pushes nothing — the server (fed by the device that earned
+//     more) is the one source every device then reads. Backlog rows
+//     pushed this way carry created_at = now, so a one-time backlog
+//     lands in the current week's league once; totals — the numbers
+//     the owner compared — are exact.
+//
+// Orphan rows already in Supabase (game_results/attempts written
+// under user ids whose accounts were later deleted — the deleted
+// test accounts and pre-recreation ids) belong to no profile, so no
+// board ever counts them; supabase/sync-repair.sql carries the
+// report queries and a guarded template for reassigning an orphan
+// the owner confirms is really his. Nothing is deleted anywhere.
+
+interface OutboxEntry {
+  kind: "game" | "attempt";
+  game: string;
+  points: number;
+  subject: string;
+  score: number;
+  total: number;
+}
+
+function loadOutbox(userId: string): OutboxEntry[] {
+  return readJson<OutboxEntry[]>(`${DATA_PREFIX}outbox.${userId}`, []);
+}
+function saveOutbox(userId: string, entries: OutboxEntry[]): void {
+  writeJson(`${DATA_PREFIX}outbox.${userId}`, entries.slice(-1000));
+}
+
+function sbOk(res: SbResult): boolean {
+  return res.status >= 200 && res.status < 300;
+}
+
+/** One game-result insert, VERIFIED: true only on an HTTP 2xx. */
+async function postGameRow(session: SbSession, game: string, points: number): Promise<boolean> {
   try {
-    await sbFetch("/rest/v1/game_results", {
+    const res = await sbFetch("/rest/v1/game_results", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ user_id: session.userId, game, points }),
     }, session.accessToken);
-  } catch { /* best effort */ }
+    return sbOk(res);
+  } catch {
+    return false;
+  }
 }
 
-async function mirrorAttempt(session: SbSession, subject: string, score: number, total: number): Promise<void> {
+/** One attempt-summary insert, VERIFIED: true only on an HTTP 2xx. */
+async function postAttemptRow(session: SbSession, subject: string, score: number, total: number): Promise<boolean> {
   try {
-    await sbFetch("/rest/v1/attempts", {
+    const res = await sbFetch("/rest/v1/attempts", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ user_id: session.userId, subject, score, total }),
     }, session.accessToken);
-  } catch { /* best effort */ }
+    return sbOk(res);
+  } catch {
+    return false;
+  }
+}
+
+/** Bulk insert for reconciliation rows (chunked, status-checked;
+ *  stops at the first refused chunk — the next reconcile recomputes
+ *  the remaining difference from a fresh read, so nothing doubles). */
+async function postRowsBulk(session: SbSession, table: "game_results" | "attempts", rows: Record<string, unknown>[]): Promise<void> {
+  for (let i = 0; i < rows.length; i += 200) {
+    try {
+      const res = await sbFetch(`/rest/v1/${table}`, {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(rows.slice(i, i + 200)),
+      }, session.accessToken);
+      if (!sbOk(res)) return;
+    } catch {
+      return;
+    }
+  }
+}
+
+function enqueueOutbox(session: SbSession, entry: OutboxEntry): void {
+  const entries = loadOutbox(session.userId);
+  entries.push(entry);
+  saveOutbox(session.userId, entries);
+}
+
+const outboxFlushRunning = new Set<string>();
+
+/** Drains the account's outbox in order; stops at the first write
+ *  that still fails so order (and the daily-bonus semantics of the
+ *  rows) is preserved for the next flush. */
+async function flushOutbox(session: SbSession): Promise<void> {
+  if (outboxFlushRunning.has(session.userId)) return;
+  outboxFlushRunning.add(session.userId);
+  try {
+    for (;;) {
+      const entries = loadOutbox(session.userId);
+      const head = entries[0];
+      if (!head) return;
+      const ok = head.kind === "game"
+        ? await postGameRow(session, head.game, head.points)
+        : await postAttemptRow(session, head.subject, head.score, head.total);
+      if (!ok) return;
+      entries.shift();
+      saveOutbox(session.userId, entries);
+    }
+  } finally {
+    outboxFlushRunning.delete(session.userId);
+  }
+}
+
+/** Mirror one game result to Supabase — verified, with the durable
+ *  outbox as the safety net (see the section note above). */
+async function mirrorGameResult(session: SbSession, game: string, points: number): Promise<void> {
+  if (await postGameRow(session, game, points)) return;
+  enqueueOutbox(session, { kind: "game", game, points, subject: "", score: 0, total: 0 });
+  void flushOutbox(session);
+}
+
+/** Mirror one attempt summary to Supabase — verified, outbox-backed. */
+async function mirrorAttempt(session: SbSession, subject: string, score: number, total: number): Promise<void> {
+  if (await postAttemptRow(session, subject, score, total)) return;
+  enqueueOutbox(session, { kind: "attempt", game: "", points: 0, subject, score, total });
+  void flushOutbox(session);
+}
+
+// ---------- usage days against the live `day` column ----------
+
+/** The account's usage rows for one day, or null when the read
+ *  itself failed (offline / refused) — callers treat null as "try
+ *  again later", never as zero. */
+async function fetchUsageDayRows(session: SbSession, date: string): Promise<{ id: string; minutes: number }[] | null> {
+  try {
+    const res = await sbFetch(
+      `/rest/v1/usage_minutes?select=id,minutes&user_id=eq.${session.userId}&day=eq.${date}`,
+      { method: "GET" },
+      session.accessToken,
+    );
+    if (!sbOk(res) || !Array.isArray(res.body)) return null;
+    return (res.body as Record<string, unknown>[])
+      .map((r) => ({ id: String(r.id ?? ""), minutes: num(r.minutes) }))
+      .filter((r) => r.id.length > 0);
+  } catch {
+    return null;
+  }
+}
+
+/** Usage pushes for one account are SERIALIZED through this chain:
+ *  two pushes racing each other (a usage ping's direct push vs the
+ *  reconcile's per-day loop, both in flight in the same tab) would
+ *  otherwise both read "no row yet" and both insert, doubling the
+ *  day. On the chain, the second push re-reads after the first has
+ *  landed and finds the day already covered. */
+const usagePushChains = new Map<string, Promise<unknown>>();
+
+function pushUsageDay(session: SbSession, date: string, target: number): Promise<boolean> {
+  const prev = usagePushChains.get(session.userId) ?? Promise.resolve();
+  const run: Promise<boolean> = prev.then(() => pushUsageDayNow(session, date, target)).catch(() => false);
+  usagePushChains.set(session.userId, run);
+  return run;
+}
+
+/** Raises the account's shared total for one day to `target`
+ *  minutes (never lowers it): inserts the day's row when none
+ *  exists, otherwise patches the first row up by the shortfall.
+ *  Verified — false means the write did not land and the next
+ *  reconcile retries it. */
+async function pushUsageDayNow(session: SbSession, date: string, target: number): Promise<boolean> {
+  const rows = await fetchUsageDayRows(session, date);
+  if (!rows) return false;
+  const have = rows.reduce((s, r) => s + r.minutes, 0);
+  if (have >= target) return true;
+  try {
+    if (rows.length === 0) {
+      const res = await sbFetch("/rest/v1/usage_minutes", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ user_id: session.userId, day: date, minutes: target }),
+      }, session.accessToken);
+      return sbOk(res);
+    }
+    const first = rows[0]!;
+    const res = await sbFetch(`/rest/v1/usage_minutes?id=eq.${first.id}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ minutes: first.minutes + (target - have) }),
+    }, session.accessToken);
+    return sbOk(res);
+  } catch {
+    return false;
+  }
+}
+
+// ---------- reconciliation: one server source per account ----------
+
+const reconcileAt = new Map<string, number>();
+const reconcileRunning = new Set<string>();
+
+/** Merges this device's local progress with the account's Supabase
+ *  totals so every device converges on the same numbers (see the
+ *  section note above). Fire-and-forget by design: it never throws,
+ *  never blocks sign-in, and any failure simply retries on the next
+ *  run. Runs forced at sign-in, throttled to once a minute per
+ *  account afterwards. */
+async function reconcileAccountData(session: SbSession, force = false): Promise<void> {
+  if (reconcileRunning.has(session.userId)) return;
+  const last = reconcileAt.get(session.userId) ?? 0;
+  if (!force && Date.now() - last < 60_000) return;
+  reconcileRunning.add(session.userId);
+  reconcileAt.set(session.userId, Date.now());
+  try {
+    await flushOutbox(session);
+    const [gamesRes, attemptsRes, usageRes] = await Promise.all([
+      sbFetch(`/rest/v1/game_results?select=points&user_id=eq.${session.userId}&limit=5000`, { method: "GET" }, session.accessToken),
+      sbFetch(`/rest/v1/attempts?select=score,total&user_id=eq.${session.userId}&limit=5000`, { method: "GET" }, session.accessToken),
+      sbFetch(`/rest/v1/usage_minutes?select=day,minutes&user_id=eq.${session.userId}&limit=5000`, { method: "GET" }, session.accessToken),
+    ]);
+    if (!sbOk(gamesRes) || !Array.isArray(gamesRes.body)
+      || !sbOk(attemptsRes) || !Array.isArray(attemptsRes.body)
+      || !sbOk(usageRes) || !Array.isArray(usageRes.body)) {
+      return; // the shared record is unreadable right now — local stands, retry later
+    }
+    const gameRows = gamesRes.body as Record<string, unknown>[];
+    const attemptRows = attemptsRes.body as Record<string, unknown>[];
+    const usageRows = usageRes.body as Record<string, unknown>[];
+    const remoteGamePoints = gameRows.reduce((s, r) => s + num(r.points), 0);
+    const remoteGamesCount = gameRows.length;
+    const remoteCorrect = attemptRows.reduce((s, r) => s + num(r.score), 0);
+    const remoteAnswered = attemptRows.reduce((s, r) => s + num(r.total), 0);
+    const remoteExams = attemptRows.length;
+    const remoteUsageByDay = new Map<string, number>();
+    for (const r of usageRows) {
+      const day = typeof r.day === "string" ? r.day : "";
+      if (day) remoteUsageByDay.set(day, (remoteUsageByDay.get(day) ?? 0) + num(r.minutes));
+    }
+
+    // Usage pull-merge: a day another device pushed further than
+    // this device's own count is adopted locally (max per day), so
+    // this device's per-day record — and everything computed from
+    // it — matches the shared record.
+    const usage = loadUsage(session.userId);
+    let usageChanged = false;
+    for (const [day, mins] of remoteUsageByDay) {
+      if ((usage[day] ?? 0) < mins) {
+        usage[day] = Math.min(1440, mins);
+        usageChanged = true;
+      }
+    }
+    if (usageChanged) saveUsage(session.userId, usage);
+
+    // Games push: only the positive difference, as "sync" rows —
+    // the first carries the points difference, the rest are
+    // zero-point rows that lift the shared games count.
+    const localGames = loadGameResults(session.userId);
+    const diffGames = localGames.length - remoteGamesCount;
+    const diffPoints = localGames.reduce((s, r) => s + r.points, 0) - remoteGamePoints;
+    if (diffGames > 0 || diffPoints > 0) {
+      const n = Math.max(diffGames, 1);
+      const rows: Record<string, unknown>[] = [];
+      for (let i = 0; i < n; i++) {
+        rows.push({ user_id: session.userId, game: "sync", points: i === 0 ? diffPoints : 0 });
+      }
+      await postRowsBulk(session, "game_results", rows);
+    }
+
+    // Attempts push: same shape — the first "sync" row carries the
+    // correct/answered differences, the rest lift the exams count.
+    const localAttempts = loadAttempts(session.userId);
+    const diffExams = localAttempts.length - remoteExams;
+    const diffCorrect = localAttempts.reduce((s, r) => s + r.correct, 0) - remoteCorrect;
+    const diffAnswered = localAttempts.reduce((s, r) => s + r.total, 0) - remoteAnswered;
+    if (diffExams > 0 || diffCorrect > 0 || diffAnswered > 0) {
+      const n = Math.max(diffExams, 1);
+      const rows: Record<string, unknown>[] = [];
+      for (let i = 0; i < n; i++) {
+        rows.push({
+          user_id: session.userId,
+          subject: "sync",
+          score: i === 0 ? diffCorrect : 0,
+          total: i === 0 ? diffAnswered : 0,
+        });
+      }
+      await postRowsBulk(session, "attempts", rows);
+    }
+
+    // Usage push: every local day the shared record is behind on.
+    for (const [date, mins] of Object.entries(usage)) {
+      if (mins > (remoteUsageByDay.get(date) ?? 0)) {
+        await pushUsageDay(session, date, mins);
+      }
+    }
+
+    // Fresh totals for the very next rank/stats read.
+    remoteTotalsCache.delete(session.userId);
+  } catch {
+    /* offline or refused — the next reconcile retries */
+  } finally {
+    reconcileRunning.delete(session.userId);
+  }
 }
 
 Object.assign(handlers, {
@@ -2425,7 +2763,27 @@ Object.assign(handlers, {
     if (!session) return { attempts: [], stats: statsOf([]) };
     const all = [...loadAttempts(session.userId)].sort((a, b) => b.id - a.id);
     const limit = typeof args.limit === "number" ? args.limit : 30;
-    return { attempts: all.slice(0, limit).map(attemptSummary), stats: statsOf(all) };
+    // The attempt HISTORY (with per-question detail) exists only on
+    // the device that sat the exam, but the headline stats merge
+    // with the account's shared totals (max per field) so the
+    // progress numbers match on every device. When the shared record
+    // is ahead, the average becomes the merged weighted average —
+    // the per-exam percentages behind it live on the other device.
+    const local = statsOf(all);
+    const remote = await fetchRemoteTotals(session);
+    const exams = Math.max(local.exams, remote.attemptsCount);
+    const questionsAnswered = Math.max(local.questionsAnswered, remote.examAnswered);
+    const correctTotal = Math.max(local.correctTotal, remote.examCorrect);
+    const stats = {
+      exams,
+      questionsAnswered,
+      correctTotal,
+      avgPct: questionsAnswered > local.questionsAnswered && questionsAnswered > 0
+        ? Math.round((correctTotal / questionsAnswered) * 1000) / 10
+        : local.avgPct,
+      bestPct: local.bestPct,
+    };
+    return { attempts: all.slice(0, limit).map(attemptSummary), stats };
   },
   getAttempt: async (args: Args) => {
     const session = await requireSession();
@@ -2443,6 +2801,9 @@ Object.assign(handlers, {
     saveAttempts(session.userId, []);
     saveGameResults(session.userId, []);
     saveUsage(session.userId, {});
+    // Queued mirror writes for the cleared rows go too — otherwise
+    // the next outbox flush would resurrect them in the shared record.
+    saveOutbox(session.userId, []);
     return { ok: true as const };
   },
   claimProgress: async () => ({ claimed: 0 }),
@@ -2562,6 +2923,7 @@ Object.assign(handlers, {
     const remote = await fetchRemoteTotals(session);
     return computeGameStats(loadGameResults(session.userId), str(args.today), {
       remotePoints: remote.gamePoints,
+      remoteGames: remote.gamesCount,
       levelOverride: overridesFor(session.userId).level,
     });
   },
@@ -2665,6 +3027,8 @@ Object.assign(handlers, {
     const usage = loadUsage(userId);
     usage[localDate] = Math.min(1440, (usage[localDate] ?? 0) + 25);
     saveUsage(userId, usage);
+    // The focus minutes join the day's shared usage total too.
+    void pushUsageDay(session, localDate, usage[localDate] ?? 0);
     return {
       pointsAwarded,
       sessionsToday: todays.length + 1,
@@ -2681,17 +3045,14 @@ Object.assign(handlers, {
     const date = str(args.localDate);
     usage[date] = Math.min(1440, (usage[date] ?? 0) + num(args.minutes));
     saveUsage(session.userId, usage);
-    // Mirror the day total to Supabase usage_minutes when that table
-    // exists (best effort — the local record is authoritative here).
-    void (async () => {
-      try {
-        await sbFetch("/rest/v1/usage_minutes", {
-          method: "POST",
-          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-          body: JSON.stringify({ user_id: session.userId, local_date: date, minutes: usage[date] }),
-        }, session.accessToken);
-      } catch { /* table may not exist — local record stands */ }
-    })();
+    // Mirror the day total to the shared usage_minutes record —
+    // against its real `day` column, verified (see the sync section
+    // above: the old `local_date` upsert was refused by PostgREST on
+    // every call and usage never left the device). A failed push is
+    // retried by the reconcile this ping also triggers (throttled),
+    // which additionally pulls in days other devices pushed.
+    void pushUsageDay(session, date, usage[date] ?? 0);
+    void reconcileAccountData(session);
     return {
       minutesToday: usage[date] ?? 0,
       totalMinutes: Object.values(usage).reduce((s, m) => s + m, 0),
@@ -3660,6 +4021,20 @@ Object.assign(handlers, {
     const session = await currentSession();
     if (!session) return { entries: [], me: null };
     const [profiles, totals] = await Promise.all([fetchAllProfiles(session), fetchAccountTotals(session)]);
+    // My own row merges this device's local totals (max per field),
+    // exactly like getLeaderboards — otherwise the board would show
+    // me behind my own real numbers until the next reconcile lands.
+    const myLocalGames = loadGameResults(session.userId);
+    const myLocalAttempts = loadAttempts(session.userId);
+    const mine = totals.get(session.userId) ?? {
+      exams: 0, questionsAnswered: 0, correctAnswers: 0, gamePoints: 0, gamesPlayed: 0, usageMinutes: 0,
+    };
+    mine.gamePoints = Math.max(mine.gamePoints, myLocalGames.reduce((s, r) => s + r.points, 0));
+    mine.gamesPlayed = Math.max(mine.gamesPlayed, myLocalGames.length);
+    mine.correctAnswers = Math.max(mine.correctAnswers, myLocalAttempts.reduce((s, r) => s + r.correct, 0));
+    mine.questionsAnswered = Math.max(mine.questionsAnswered, myLocalAttempts.reduce((s, r) => s + r.total, 0));
+    mine.exams = Math.max(mine.exams, myLocalAttempts.length);
+    totals.set(session.userId, mine);
     const nameOf = new Map(profiles.map((p) => [p.id, p.full_name]));
     const ranked = [...totals.entries()]
       .map(([userId, v]) => ({ userId, name: nameOf.get(userId) ?? "", points: v.gamePoints, games: v.gamesPlayed, correct: v.correctAnswers }))
@@ -4151,11 +4526,11 @@ Object.assign(handlers, {
         .map(([date, minutes]) => ({ date, minutes }))
         .sort((a, b) => b.date.localeCompare(a.date));
     } else {
-      const usageRows = await fetchAllRows(admin.session, "usage_minutes", "user_id,local_date,minutes");
+      const usageRows = await fetchAllRows(admin.session, "usage_minutes", "user_id,day,minutes");
       const byDay = new Map<string, number>();
       for (const r of usageRows) {
         if (r.user_id !== target.id) continue;
-        const day = typeof r.local_date === "string" ? r.local_date : "";
+        const day = typeof r.day === "string" ? r.day : "";
         if (day) byDay.set(day, (byDay.get(day) ?? 0) + num(r.minutes));
       }
       usageDays = [...byDay.entries()].map(([date, minutes]) => ({ date, minutes })).sort((a, b) => b.date.localeCompare(a.date));
