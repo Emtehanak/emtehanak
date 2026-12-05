@@ -15,6 +15,7 @@ import { gradeName, subjectName, t, type Lang } from "./i18n";
 import { SubjectPicker } from "./SubjectPicker";
 import { UserAvatar } from "./UserAvatar";
 import { RankBadge } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
 
 type MeUser = NonNullable<ApiResponse<typeof api, "getMe">["user"]>;
 type ContestState = NonNullable<ApiResponse<typeof api, "getContest">["contest"]>;
@@ -209,6 +210,7 @@ function ContestRoom({ lang, token, contestId, onExit }: {
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 truncate font-bold">
               <span className="truncate">{p.name}</span>
+              {p.isAdmin && <AdminBadge lang={lang} />}
               <RankBadge tier={p.rankTier} lang={lang} withLabel={false} />
               {p.isMe && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">{t(lang, "contestYouBadge")}</span>}
               {p.isHost && <span className="shrink-0 rounded-full bg-goldsoft px-2 py-0.5 text-[11px] font-bold" style={{ color: "var(--gold)" }}>{t(lang, "contestHostBadge")}</span>}

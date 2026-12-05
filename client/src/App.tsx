@@ -95,6 +95,7 @@ import { AnnouncementCard, AnnouncementsScreen } from "./Announcements";
 import { CommunityScreen } from "./Community";
 import { AnalyticsSection } from "./Analytics";
 import { RankBadge, type RankTier } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
 import { AudioExplainButton } from "./AudioExplain";
 import { InteractiveExamScreen, type IxResult } from "./InteractiveExam";
 import { ReadQuestionButton } from "./ReadQuestion";
@@ -5797,6 +5798,7 @@ export function App() {
                 style={profileStyleOf(user.profileStyle) ? { background: profileStyleOf(user.profileStyle)!.gradient, borderColor: "transparent" } : undefined}>
                 <UserAvatar source={user} size={32} />
                 <span className="max-w-24 truncate text-sm font-bold" style={profileStyleOf(user.profileStyle) ? { color: "#fff" } : undefined}>{user.name}</span>
+                {user.role === "admin" && <AdminBadge lang={lang} />}
                 {myRank && <RankBadge tier={myRank.tier} lang={lang} withLabel={false} />}
               </button>
             ) : (
@@ -6521,6 +6523,7 @@ export function App() {
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <p className="truncate font-display text-base font-bold">{user.name}</p>
+                      {user.role === "admin" && <AdminBadge lang={lang} />}
                       <button type="button" onClick={openProfileEdit}
                         aria-label={t(lang, "editProfile")}
                         title={t(lang, "editProfile")}

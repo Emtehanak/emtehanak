@@ -358,6 +358,19 @@ export function AssistantWidget({ lang, token, user }: {
   // for the waving pose: they apply whenever the shown picture IS
   // that pose (an equipped outfit in every mood, or the wave mood).
   const wavePose = Boolean(outfitImg) || shownMood === "wave";
+  // The equipped DANCE, though, is the robot's IDLE performance
+  // only: the mood states (thinking sway, tap laugh, the bounce of
+  // celebration and of speaking) always take the stage, with or
+  // without an outfit. Passing the dance in every mood broke
+  // exactly those states whenever an outfit was equipped — an
+  // outfit makes wavePose true in EVERY mood, so the dance layers
+  // replaced the portrait around the clock and the mood animation
+  // class never reached the figure (owner's report, 2026-12-05:
+  // «الرقصات تقف: رقصة الضحك عند الضغط على الروبوت والتفكير
+  // والاحتفال بعد الإجابة»). While a state is showing, the outfit
+  // artwork itself carries it via bigRobotAnim, exactly like the
+  // classic robot pauses its dance for a mood.
+  const dancing = shownMood === "wave" && !speaking;
 
   // Open layout (the student's drawing): a row locked to physical
   // left/right with dir="ltr" on the wrapper — the tall chat window on
@@ -661,7 +674,7 @@ export function AssistantWidget({ lang, token, user }: {
             src={bigRobotSrc}
             filter={colorFilter || undefined} filterAnim={filterAnim}
             animClass={bigRobotAnim}
-            dance={wavePose ? dance : null}
+            dance={dancing ? dance : null}
             hat={wavePose ? hatArt : null}
             accessory={wavePose ? accArt : null}
             effect={fxArt}

@@ -800,6 +800,9 @@ const boardEntrySchema = z.object({
   // The student's platform rank tier (bronze/silver/gold/diamond) from
   // their all-time rank points — shown as a badge beside the name.
   rankTier: z.enum(["bronze", "silver", "gold", "diamond", "super", "legendary", "global"]),
+  // Admin accounts carry a visible «إدارة» badge beside their name on
+  // every board, for every viewer (owner's request, 2026-12-05).
+  isAdmin: z.boolean(),
   points: z.number(),
   gamesPlayed: z.number(),
   successPct: z.number().nullable(),
@@ -1093,6 +1096,8 @@ const leagueEntrySchema = z.object({
   profileStyle: z.string().nullable(),
   // All-time platform rank tier (bronze/silver/gold/diamond) badge.
   rankTier: z.enum(["bronze", "silver", "gold", "diamond", "super", "legendary", "global"]),
+  // Admin badge beside the name, visible to every viewer.
+  isAdmin: z.boolean(),
   points: z.number(),
   gamePoints: z.number(),
   examPoints: z.number(),
@@ -1204,6 +1209,7 @@ const communityQuestionSchema = z.object({
   grade: z.string(),
   subject: z.string(),
   authorName: z.string(),
+  authorIsAdmin: z.boolean(),
   authorAvatarPreset: z.string().nullable(),
   authorRankTier: z.enum(["bronze", "silver", "gold", "diamond", "super", "legendary", "global"]),
   mine: z.boolean(),
@@ -1216,6 +1222,7 @@ const communityAnswerSchema = z.object({
   id: z.number(),
   body: z.string(),
   authorName: z.string(),
+  authorIsAdmin: z.boolean(),
   authorAvatarPreset: z.string().nullable(),
   authorRankTier: z.enum(["bronze", "silver", "gold", "diamond", "super", "legendary", "global"]),
   isBest: z.boolean(),
@@ -2756,6 +2763,8 @@ const personEntrySchema = z.object({
   rankTier: z.enum(["bronze", "silver", "gold", "diamond", "super", "legendary", "global"]),
   level: z.number(),
   points: z.number(),
+  // Admin badge beside the name, visible to every viewer.
+  isAdmin: z.boolean(),
 });
 type PersonEntry = z.infer<typeof personEntrySchema>;
 
@@ -2771,6 +2780,7 @@ async function personEntry(ctx: Ctx, row: UserRow, tiers: Map<number, RankTier>)
     rankTier: tiers.get(row.id) ?? "bronze",
     level: effectiveLevel(row.levelOverride, points),
     points,
+    isAdmin: row.role === "admin",
   };
 }
 
@@ -3477,7 +3487,7 @@ const teamBattleStateSchema = z.object({
     totalScore: z.number(),
     members: z.array(z.object({
       userId: z.number(), name: z.string(), avatarPreset: z.string().nullable(), avatarUrl: z.string().nullable(),
-      played: z.boolean(), score: z.number(), correct: z.number(), isMe: z.boolean(),
+      played: z.boolean(), score: z.number(), correct: z.number(), isMe: z.boolean(), isAdmin: z.boolean(),
     })),
   }),
   teamB: z.object({
@@ -3486,7 +3496,7 @@ const teamBattleStateSchema = z.object({
     totalScore: z.number(),
     members: z.array(z.object({
       userId: z.number(), name: z.string(), avatarPreset: z.string().nullable(), avatarUrl: z.string().nullable(),
-      played: z.boolean(), score: z.number(), correct: z.number(), isMe: z.boolean(),
+      played: z.boolean(), score: z.number(), correct: z.number(), isMe: z.boolean(), isAdmin: z.boolean(),
     })),
   }).nullable(),
   myTeamId: z.number().nullable(),
@@ -3527,6 +3537,7 @@ async function teamBattleStateFor(ctx: Ctx, battleIn: TeamBattleRow, user: UserR
         score: play && play.teamId === teamId ? play.score : 0,
         correct: play && play.teamId === teamId ? play.correct : 0,
         isMe: row.id === user.id,
+        isAdmin: row.role === "admin",
       });
     }
     return { id: teamId, name: teamRows[0]?.name ?? "", totalScore, members };
@@ -4082,6 +4093,7 @@ async function finishExamChallengeIfDone(ctx: Ctx, challenge: ExamChallengeRow):
 const examChallengePlayerSchema = z.object({
   userId: z.number(),
   name: z.string(),
+  isAdmin: z.boolean(),
   avatarPreset: z.string().nullable(),
   correct: z.number(),
   answered: z.number(),
@@ -4143,6 +4155,7 @@ async function toExamChallengeState(ctx: Ctx, challengeIn: ExamChallengeRow, me:
   ): z.infer<typeof examChallengePlayerSchema> => ({
     userId,
     name: row?.name ?? "",
+    isAdmin: row?.role === "admin",
     avatarPreset: row?.avatarPreset ?? null,
     correct,
     answered,
@@ -5660,6 +5673,7 @@ export const Actions = {
           gamesPlayed: z.number(),
           isMe: z.boolean(),
           rankTier: z.enum(["bronze", "silver", "gold", "diamond", "super", "legendary", "global"]),
+          isAdmin: z.boolean(),
         }),
       ),
       me: z.object({ rank: z.number(), points: z.number() }).nullable(),
@@ -5679,8 +5693,9 @@ export const Actions = {
         cur.games += 1;
         totals.set(r.userId, cur);
       }
-      const userRows = await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users);
+      const userRows = await db.select({ id: schema.users.id, name: schema.users.name, role: schema.users.role }).from(schema.users);
       const nameOf = new Map(userRows.map((u) => [u.id, u.name]));
+      const roleOf = new Map(userRows.map((u) => [u.id, u.role]));
       const ranked = [...totals.entries()]
         .map(([userId, v]) => ({ userId, name: nameOf.get(userId) ?? "", points: v.points, games: v.games }))
         .filter((e) => e.name.length > 0)
@@ -5694,6 +5709,7 @@ export const Actions = {
           gamesPlayed: e.games,
           isMe: me !== null && e.userId === me.id,
           rankTier: rankTiers.get(e.userId) ?? "bronze",
+          isAdmin: roleOf.get(e.userId) === "admin",
         })),
         me: me && myIndex >= 0 ? { rank: myIndex + 1, points: ranked[myIndex]!.points } : null,
       };
@@ -5766,7 +5782,7 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const me = await userForToken(ctx, args.token);
       const userRows = await db
-        .select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset, avatarBlobKey: schema.users.avatarBlobKey, profileStyle: schema.users.profileStyle, rankOverride: schema.users.rankOverride })
+        .select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset, avatarBlobKey: schema.users.avatarBlobKey, profileStyle: schema.users.profileStyle, rankOverride: schema.users.rankOverride, role: schema.users.role })
         .from(schema.users);
       const nameOf = new Map(userRows.map((u) => [u.id, u.name]));
       const avatarOf = new Map(userRows.map((u) => [u.id, u]));
@@ -5830,6 +5846,7 @@ export const Actions = {
         avatarUrl: urlOf.get(e.userId) ?? null,
         profileStyle: avatarOf.get(e.userId)?.profileStyle ?? null,
         rankTier: effectiveRankTier(avatarOf.get(e.userId)?.rankOverride, e.points + e.correct * LEAGUE_EXAM_POINT_PER_CORRECT),
+        isAdmin: avatarOf.get(e.userId)?.role === "admin",
         points: e.points,
         gamesPlayed: e.games,
         successPct: successOf(e),
@@ -5893,7 +5910,7 @@ export const Actions = {
       const current = await leagueStandings(ctx, weekStart, weekEnd);
       const previous = await leagueStandings(ctx, prevWeekStart, prevWeekEnd);
       const userRows = await db
-        .select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset, avatarBlobKey: schema.users.avatarBlobKey, profileStyle: schema.users.profileStyle, rankOverride: schema.users.rankOverride })
+        .select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset, avatarBlobKey: schema.users.avatarBlobKey, profileStyle: schema.users.profileStyle, rankOverride: schema.users.rankOverride, role: schema.users.role })
         .from(schema.users);
       const userOf = new Map(userRows.map((u) => [u.id, u]));
       // Custom-photo URLs only for accounts actually displayed.
@@ -5917,6 +5934,7 @@ export const Actions = {
         avatarUrl: urlOf.get(e.userId) ?? null,
         profileStyle: userOf.get(e.userId)?.profileStyle ?? null,
         rankTier: effectiveRankTier(userOf.get(e.userId)?.rankOverride, rankPointsMap.get(e.userId) ?? 0),
+        isAdmin: userOf.get(e.userId)?.role === "admin",
         points: e.points,
         gamePoints: e.gamePoints,
         examPoints: e.examPoints,
@@ -10891,7 +10909,7 @@ export const Actions = {
       const filtered = args.bankId ? rows.filter((r) => r.bankId === args.bankId) : rows;
       const shown = filtered.slice(0, 60);
       const userRows = await db
-        .select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset })
+        .select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset, role: schema.users.role })
         .from(schema.users);
       const userOf = new Map(userRows.map((u) => [u.id, u]));
       const rankTiers = await allTimeRankTiers(ctx);
@@ -10915,6 +10933,7 @@ export const Actions = {
           grade: q.grade,
           subject: q.subject,
           authorName: userOf.get(q.userId)?.name ?? "",
+          authorIsAdmin: userOf.get(q.userId)?.role === "admin",
           authorAvatarPreset: userOf.get(q.userId)?.avatarPreset ?? null,
           authorRankTier: rankTiers.get(q.userId) ?? "bronze",
           mine: q.userId === user.id,
@@ -10949,7 +10968,7 @@ export const Actions = {
       const q = qRows[0];
       if (!q) throw new Error("question_not_found");
       const userRows = await db
-        .select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset })
+        .select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset, role: schema.users.role })
         .from(schema.users);
       const userOf = new Map(userRows.map((u) => [u.id, u]));
       const rankTiers = await allTimeRankTiers(ctx);
@@ -10970,6 +10989,7 @@ export const Actions = {
           grade: q.grade,
           subject: q.subject,
           authorName: userOf.get(q.userId)?.name ?? "",
+          authorIsAdmin: userOf.get(q.userId)?.role === "admin",
           authorAvatarPreset: userOf.get(q.userId)?.avatarPreset ?? null,
           authorRankTier: rankTiers.get(q.userId) ?? "bronze",
           mine: q.userId === user.id,
@@ -10982,6 +11002,7 @@ export const Actions = {
           id: a.id,
           body: a.body,
           authorName: userOf.get(a.userId)?.name ?? "",
+          authorIsAdmin: userOf.get(a.userId)?.role === "admin",
           authorAvatarPreset: userOf.get(a.userId)?.avatarPreset ?? null,
           authorRankTier: rankTiers.get(a.userId) ?? "bronze",
           isBest: a.isBest === 1,
@@ -13866,6 +13887,7 @@ export const Actions = {
           isChallenger: z.boolean(),
           friendId: z.number(),
           friendName: z.string(),
+          friendIsAdmin: z.boolean(),
           friendAvatarPreset: z.string().nullable(),
           myCorrect: z.number(),
           myAnswered: z.number(),
@@ -13885,7 +13907,7 @@ export const Actions = {
       const mine = rows.filter((c) => c.challengerUserId === user.id || c.opponentUserId === user.id);
       const settled: ExamChallengeRow[] = [];
       for (const c of mine.slice(0, 30)) settled.push(await finishExamChallengeIfDone(ctx, c));
-      const userRows = await db.select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset }).from(schema.users);
+      const userRows = await db.select({ id: schema.users.id, name: schema.users.name, avatarPreset: schema.users.avatarPreset, role: schema.users.role }).from(schema.users);
       const userOf = new Map(userRows.map((u) => [u.id, u]));
       return {
         ok: true,
@@ -13903,6 +13925,7 @@ export const Actions = {
             isChallenger,
             friendId,
             friendName: friend?.name ?? "",
+            friendIsAdmin: friend?.role === "admin",
             friendAvatarPreset: friend?.avatarPreset ?? null,
             myCorrect: isChallenger ? c.challengerCorrect : c.opponentCorrect,
             myAnswered: isChallenger ? c.challengerAnswered : c.opponentAnswered,

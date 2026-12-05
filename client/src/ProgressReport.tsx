@@ -23,6 +23,7 @@ import { api, type ApiResponse } from "./api";
 import { gradeName, stageName, subjectName, t, type Lang } from "./i18n";
 import { levelOf, localToday } from "./Games";
 import { RankBadge, type RankTier } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
 import { UserAvatar } from "./UserAvatar";
 import { certKindTitleKey } from "./CertQr";
 
@@ -186,6 +187,7 @@ export function ProgressReportScreen({ lang, theme, onToggleTheme, token, user, 
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-lg font-black">
                 <span className="min-w-0">{user.name}</span>
+                {user.role === "admin" && <AdminBadge lang={lang} />}
                 {rank && <RankBadge tier={rank.tier as RankTier} lang={lang} />}
               </p>
               <p className="mt-0.5 text-sm font-bold" style={{ color: "#5d7169" }}>

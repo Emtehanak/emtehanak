@@ -20,6 +20,7 @@ import { api, type ApiResponse } from "./api";
 import { gradeName, stageName, t, type Lang } from "./i18n";
 import { levelOf, localToday } from "./Games";
 import { RankBadge, type RankTier } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
 import { UserAvatar } from "./UserAvatar";
 import { CertificateVerifyBox, QrCodeImage, certKindTitleKey, certQrText } from "./CertQr";
 import { ShareCardModal } from "./ShareCard";
@@ -119,6 +120,7 @@ export function AchievementProfileScreen({ lang, theme, onToggleTheme, token, us
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-xl font-black text-ink">
               <span className="min-w-0 truncate">{user.name}</span>
+              {user.role === "admin" && <AdminBadge lang={lang} />}
               {rank && <RankBadge tier={rank.tier as RankTier} lang={lang} />}
             </p>
             <p className="mt-0.5 text-sm font-bold text-dim">

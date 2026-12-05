@@ -16,6 +16,7 @@ import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { SubjectPicker } from "./SubjectPicker";
 import { RankBadge } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
 import { UserAvatar } from "./UserAvatar";
 import { localToday } from "./Games";
 import {
@@ -208,6 +209,7 @@ export function CommunityScreen({ lang, theme, onToggleTheme, token, user, onClo
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink">
                       {q.authorName}
+                      {q.authorIsAdmin && <AdminBadge lang={lang} />}
                       <RankBadge tier={q.authorRankTier} lang={lang} />
                       {q.mine && (
                         <span className="rounded-full bg-accentsoft px-2 py-0.5 text-[11px] font-black text-accent">{t(lang, "commMine")}</span>
@@ -254,6 +256,7 @@ export function CommunityScreen({ lang, theme, onToggleTheme, token, user, onClo
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink">
                       {detail.question.authorName}
+                      {detail.question.authorIsAdmin && <AdminBadge lang={lang} />}
                       <RankBadge tier={detail.question.authorRankTier} lang={lang} />
                     </p>
                     <p className="text-xs text-dim">
@@ -287,6 +290,7 @@ export function CommunityScreen({ lang, theme, onToggleTheme, token, user, onClo
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink">
                           {a.authorName}
+                          {a.authorIsAdmin && <AdminBadge lang={lang} />}
                           <RankBadge tier={a.authorRankTier} lang={lang} />
                           {a.isBest && (
                             <span className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black" style={{ background: "var(--good-soft)", color: "var(--good)" }}>

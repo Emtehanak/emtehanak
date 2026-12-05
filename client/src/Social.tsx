@@ -29,6 +29,7 @@ import type { Actions } from "../../server/src/actions";
 import { localToday } from "./Games";
 import { UserAvatar } from "./UserAvatar";
 import { RankBadge } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
 import { ARCADE_META, ARCADE_ORDER } from "./Arcade";
 import type { BoardGameKind } from "../../server/src/boardgames";
 import {
@@ -57,6 +58,7 @@ function PersonRow({ lang, person, children }: {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 truncate font-bold text-ink">
           <span className="truncate">{person.name}</span>
+          {person.isAdmin && <AdminBadge lang={lang} />}
           <RankBadge tier={person.rankTier} lang={lang} withLabel={false} />
         </p>
         <p className="text-xs text-dim">

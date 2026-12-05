@@ -12,6 +12,7 @@ import { api, type ApiResponse } from "./api";
 import { gradeName, subjectName, t, type Lang } from "./i18n";
 import { SubjectPicker } from "./SubjectPicker";
 import { UserAvatar } from "./UserAvatar";
+import { AdminBadge } from "./AdminBadge";
 
 type BattleState = NonNullable<ApiResponse<typeof api, "getTeamBattle">["battle"]>;
 
@@ -220,6 +221,7 @@ function BattleRoom({ lang, token, battleId, onBack }: {
           <div key={m.userId} className="flex items-center gap-2.5">
             <UserAvatar source={m} size={32} />
             <span className="min-w-0 flex-1 truncate font-bold">{m.name}{m.isMe ? ` · ${t(lang, "contestYouBadge")}` : ""}</span>
+            {m.isAdmin && <AdminBadge lang={lang} />}
             {m.played ? (
               <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: "var(--good-soft)", color: "var(--good)" }}>
                 {t(lang, "teamBattleMemberPlayed")} · {nf.format(m.score)}

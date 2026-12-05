@@ -20,6 +20,7 @@ Loader2, Moon, Play, Plus, Sun, Swords, Timer, Trophy, X,
 import { api, type ApiResponse } from "./api";
 import { SubjectPicker } from "./SubjectPicker";
 import { UserAvatar } from "./UserAvatar";
+import { AdminBadge } from "./AdminBadge";
 import { gradeName, subjectName, t, type Lang } from "./i18n";
 
 type MeUser = NonNullable<ApiResponse<typeof api, "getMe">["user"]>;
@@ -145,8 +146,11 @@ function ChallengeHome({ lang, token, onCreate, onOpen }: {
         className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-start shadow-sm transition active:scale-[0.99]">
         <UserAvatar source={{ name: c.friendName, avatarPreset: c.friendAvatarPreset, avatarUrl: null }} size={38} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-bold text-ink">
-            {c.isChallenger ? t(lang, "ecToFriend", { name: c.friendName }) : t(lang, "ecFromFriend", { name: c.friendName })}
+          <span className="flex items-center gap-1.5 truncate text-sm font-bold text-ink">
+            <span className="truncate">
+              {c.isChallenger ? t(lang, "ecToFriend", { name: c.friendName }) : t(lang, "ecFromFriend", { name: c.friendName })}
+            </span>
+            {c.friendIsAdmin && <AdminBadge lang={lang} />}
           </span>
           <span className="block truncate text-xs text-dim">
             {subjectName(c.subject, lang)} · {gradeName(c.grade, lang)} · {c.topic ?? t(lang, "scopeComprehensive")}
@@ -590,7 +594,10 @@ function Comparison({ lang, challenge, onExit, onNewChallenge }: {
           </span>
         )}
       </div>
-      <p className="mt-2 truncate text-sm font-bold text-dim">{label} · {player.name}</p>
+      <p className="mt-2 flex items-center justify-center gap-1.5 truncate text-sm font-bold text-dim">
+        <span className="truncate">{label} · {player.name}</span>
+        {player.isAdmin && <AdminBadge lang={lang} />}
+      </p>
       <p className="font-display text-3xl font-black">{nf.format(player.correct)}<span className="text-base text-dim">/{nf.format(total)}</span></p>
       <p className="text-xs font-bold text-dim">
         {t(lang, "ecScorePct")}: {nf.format(pctOf(player.correct))}%

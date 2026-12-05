@@ -1179,6 +1179,8 @@ const dict = {
   rankSuper: { ar: "خارق", en: "Super" },
   rankLegendary: { ar: "أسطوري", en: "Legendary" },
   rankGlobal: { ar: "عالمي", en: "Global" },
+  // ---- admin badge (شارة الإدارة) ----
+  adminBadge: { ar: "إدارة", en: "Admin" },
   rankTitle: { ar: "رتبتي", en: "My rank" },
   rankPointsLabel: { ar: "نقطة رتبة", en: "rank points" },
   rankNext: { ar: "باقي {n} نقطة للرتبة التالية", en: "{n} points to the next rank" },

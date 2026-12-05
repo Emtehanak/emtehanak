@@ -3090,7 +3090,7 @@ Object.assign(handlers, {
       userId: string; name: string; gamePoints: number; gamesPlayed: number;
       answered: number; correct: number; exams: number; usageMinutes: number;
       avatarPreset: string | null; avatarPhoto: string | null;
-      profileStyle: string | null; avatarKnown: boolean;
+      profileStyle: string | null; avatarKnown: boolean; role: string;
     }
     const rowsByUser = new Map<string, BoardRow>();
     for (const p of profiles) {
@@ -3108,12 +3108,14 @@ Object.assign(handlers, {
         avatarPhoto: p.avatarPhoto,
         profileStyle: p.profileStyle,
         avatarKnown: p.avatarKnown,
+        role: p.role,
       });
     }
     const mine = rowsByUser.get(session.userId) ?? {
       userId: session.userId, name: "", gamePoints: 0, gamesPlayed: 0,
       answered: 0, correct: 0, exams: 0, usageMinutes: 0,
       avatarPreset: null, avatarPhoto: null, profileStyle: null, avatarKnown: false,
+      role: "",
     };
     mine.gamePoints = Math.max(mine.gamePoints, myGames.reduce((s, r) => s + r.points, 0));
     mine.gamesPlayed = Math.max(mine.gamesPlayed, myGames.length);
@@ -3141,6 +3143,7 @@ Object.assign(handlers, {
         avatarUrl: avatarPreset === "custom" ? avatarPhoto : null,
         profileStyle: useShared ? r.profileStyle : extras.profileStyle,
         rankTier: isMe ? rankInfoFromTotals(r.userId, r.gamePoints, r.correct).tier : rankTierOf(rankPts),
+        isAdmin: r.role === "admin",
         points,
         gamesPlayed: r.gamesPlayed,
         successPct: r.answered > 0 ? Math.round((r.correct / r.answered) * 1000) / 10 : null,
@@ -3244,6 +3247,7 @@ Object.assign(handlers, {
           avatarPhoto: p.avatarPhoto,
           profileStyle: p.profileStyle,
           avatarKnown: p.avatarKnown,
+          role: p.role,
         };
       }).filter((e) => e.points > 0 && e.name.length > 0)
         .sort((a, b) => b.points - a.points);
@@ -3267,6 +3271,7 @@ Object.assign(handlers, {
         rankTier: isMe
           ? rankInfoFromTotals(e.userId, totals.get(e.userId)?.gamePoints ?? 0, totals.get(e.userId)?.correctAnswers ?? 0).tier
           : rankTierOf(e.allTimePts),
+        isAdmin: e.role === "admin",
         points: e.points,
         gamePoints: e.gamePoints,
         examPoints: e.examPoints,
@@ -4052,6 +4057,7 @@ Object.assign(handlers, {
     mine.exams = Math.max(mine.exams, myLocalAttempts.length);
     totals.set(session.userId, mine);
     const nameOf = new Map(profiles.map((p) => [p.id, p.full_name]));
+    const roleOf = new Map(profiles.map((p) => [p.id, p.role]));
     const ranked = [...totals.entries()]
       .map(([userId, v]) => ({ userId, name: nameOf.get(userId) ?? "", points: v.gamePoints, games: v.gamesPlayed, correct: v.correctAnswers }))
       .filter((e) => e.name.length > 0)
@@ -4065,6 +4071,7 @@ Object.assign(handlers, {
         gamesPlayed: e.games,
         isMe: e.userId === session.userId,
         rankTier: rankInfoFromTotals(e.userId, e.points, e.correct).tier,
+        isAdmin: roleOf.get(e.userId) === "admin",
       })),
       me: myIndex >= 0 ? { rank: myIndex + 1, points: ranked[myIndex]!.points } : null,
     };
@@ -5526,6 +5533,7 @@ async function sbDeleteRows(session: SbSession, table: string, query: string): P
 interface PersonEntry {
   userId: number; name: string; avatarPreset: string | null; avatarUrl: string | null;
   profileStyle: string | null; rankTier: RankTier; level: number; points: number;
+  isAdmin: boolean;
 }
 
 function personEntryFrom(
@@ -5564,6 +5572,7 @@ function personEntryFrom(
     rankTier: rank.tier,
     level: effectiveLevelOf(rank.levelOverride, gamePoints),
     points: gamePoints,
+    isAdmin: p.role === "admin",
   };
 }
 

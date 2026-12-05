@@ -29,6 +29,7 @@ import { FocusScreen } from "./Focus";
 import { StoreScreen, WeeklyLeagueSection } from "./Store";
 import { profileStyleOf } from "./profileStyles";
 import { RankBadge } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
 import type { BoardGameKind } from "../../server/src/boardgames";
 import { UserAvatar } from "./UserAvatar";
 import {
@@ -1427,6 +1428,7 @@ function BoardRow({ e, board, lang, nf }: { e: BoardEntry; board: BoardKind; lan
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-ink">
           <span className="truncate">{e.name}</span>
+          {e.isAdmin && <AdminBadge lang={lang} />}
           <RankBadge tier={e.rankTier} lang={lang} />
           {profileStyleOf(e.profileStyle) && (
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: profileStyleOf(e.profileStyle)!.gradient }} aria-hidden="true" />

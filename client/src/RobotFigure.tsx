@@ -541,9 +541,16 @@ export function RobotFigure({ src, filter, filterAnim, animClass, dance, hat, ac
   className?: string;
 }) {
   const tint = filterAnim ? undefined : filter;
+  // A whole-body motion (animClass) rides on the dance STAGE when a
+  // dance is equipped, so the two compose — the stage floats/sways
+  // while the robot's own arms and legs dance — instead of the
+  // motion being silently dropped the moment any dance is on (the
+  // root of the «الأزياء توقّف الرقصات والحالات» report: with an
+  // outfit equipped the widget showed the dance in every mood and
+  // the laugh/think/celebration classes never reached the figure).
   const body = dance ? (
     <DancingRobot src={src} dance={dance} filter={tint}
-      className={`${filterAnim ?? ""} ${imgClassName ?? "h-full w-auto max-w-full"}`} />
+      className={`${filterAnim ?? ""} ${animClass ?? ""} ${imgClassName ?? "h-full w-auto max-w-full"}`} />
   ) : (
     <img src={src} alt="" draggable={false}
       className={`${filterAnim ?? ""} ${animClass ?? ""} ${imgClassName ?? "h-full w-auto max-w-full"} block select-none object-contain`}

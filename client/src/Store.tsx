@@ -27,6 +27,7 @@ import { localToday } from "./Games";
 import { UserAvatar } from "./UserAvatar";
 import { profileStyleOf } from "./profileStyles";
 import { RankBadge } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
 import { t, type DictKey, type Lang } from "./i18n";
 
 const STYLE_NAME_KEYS: Record<string, DictKey> = {
@@ -290,6 +291,7 @@ function LeagueRow({ e, lang, nf, champion }: { e: LeagueEntry; lang: Lang; nf: 
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-bold text-ink">{e.name}</span>
+          {e.isAdmin && <AdminBadge lang={lang} />}
           <RankBadge tier={e.rankTier} lang={lang} />
           {champion && (
             <span className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: "var(--gold)" }}>
