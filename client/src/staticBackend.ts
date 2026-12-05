@@ -82,7 +82,18 @@ import { PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
 // ---------- storage keys ----------
 
 const SESSION_KEY = "emtehanak.sb.session.v1";
-const PROFILE_KEY = "emtehanak.sb.profile.v1";
+/** Legacy DEVICE-WIDE profile cache slot (pre-fix). It was shared by
+ *  every account that ever signed in on the browser, which is how a
+ *  fresh test account could open wearing the platform owner's name
+ *  and admin badge over its own email (see fetchProfile). It is never
+ *  read any more and is purged on sight; the live cache is keyed by
+ *  account id (profileKeyFor below). */
+const LEGACY_PROFILE_KEY = "emtehanak.sb.profile.v1";
+const PROFILE_KEY_PREFIX = "emtehanak.sb.profile.v1.";
+
+function profileKeyFor(userId: string): string {
+  return `${PROFILE_KEY_PREFIX}${userId}`;
+}
 const PENDING_KEY = "emtehanak.sb.pending.v1";
 const RECOVERY_KEY = "emtehanak.sb.recovery.v1";
 const SETTINGS_KEY = "emtehanak.sb.settings.v1";
@@ -603,6 +614,21 @@ async function fetchRemoteTotals(session: SbSession): Promise<RemoteTotals> {
 }
 
 async function fetchProfile(session: SbSession, externalSignal?: AbortSignal): Promise<SbProfile | null> {
+  // IDENTITY SAFETY (owner's report, 2026-12-05): this fetch used to
+  // fall back to ONE device-wide cached profile whenever the query
+  // returned no row — so a brand-new account (whose profiles row does
+  // not exist until finishSignIn creates it) inherited the PREVIOUS
+  // account's cached name and role: a disposable test account opened
+  // showing the platform owner's name and admin badge above its own
+  // email, and finishSignIn then kept that borrowed identity because
+  // the profile "already existed". The rules now:
+  //   • the offline cache is keyed by THIS account's id, and the old
+  //     shared slot is purged on sight, never read;
+  //   • a successful query with NO row for this id is definitive —
+  //     return null so finishSignIn creates the account's OWN
+  //     profile from its registration data;
+  //   • a row whose id is not this session's id is never adopted.
+  lsDel(LEGACY_PROFILE_KEY);
   try {
     const res = await sbFetch(
       `/rest/v1/profiles?select=id,email,full_name,role,stage,grade,created_at&id=eq.${session.userId}`,
@@ -611,8 +637,10 @@ async function fetchProfile(session: SbSession, externalSignal?: AbortSignal): P
       12000,
       externalSignal,
     );
-    if (res.status >= 200 && res.status < 300 && Array.isArray(res.body) && res.body[0]) {
-      const row = res.body[0] as Record<string, unknown>;
+    if (res.status >= 200 && res.status < 300 && Array.isArray(res.body)) {
+      const row = res.body[0] as Record<string, unknown> | undefined;
+      if (!row) return null;
+      if (typeof row.id === "string" && row.id !== session.userId) return null;
       const profile: SbProfile = {
         name: typeof row.full_name === "string" ? row.full_name : "",
         role: (["student", "parent", "teacher", "admin"].includes(String(row.role)) ? row.role : "student") as SbProfile["role"],
@@ -627,15 +655,16 @@ async function fetchProfile(session: SbSession, externalSignal?: AbortSignal): P
         profile.role = "admin";
         void upsertProfile(session, profile).catch(() => undefined);
       }
-      writeJson(PROFILE_KEY, profile);
+      writeJson(profileKeyFor(session.userId), profile);
       return profile;
     }
-  } catch { /* offline: fall back to the cached profile below */ }
-  return readJson<SbProfile | null>(PROFILE_KEY, null);
+  } catch { /* offline: fall back to THIS account's cached profile below */ }
+  return readJson<SbProfile | null>(profileKeyFor(session.userId), null);
 }
 
 async function upsertProfile(session: SbSession, profile: SbProfile, externalSignal?: AbortSignal): Promise<void> {
-  writeJson(PROFILE_KEY, profile);
+  lsDel(LEGACY_PROFILE_KEY);
+  writeJson(profileKeyFor(session.userId), profile);
   try {
     await sbFetch("/rest/v1/profiles", {
       method: "POST",
@@ -1804,7 +1833,8 @@ const handlers: Record<string, Handler> = {
       } catch { /* local sign-out proceeds regardless */ }
     }
     saveSession(null);
-    lsDel(PROFILE_KEY);
+    if (session) lsDel(profileKeyFor(session.userId));
+    lsDel(LEGACY_PROFILE_KEY);
     lsDel(PENDING_KEY);
     setPendingPassword(null);
     return { ok: true as const };
@@ -3573,8 +3603,8 @@ Object.assign(handlers, {
 // Code matches run over Realtime broadcast channels (realtimeMatch.ts):
 // the two browsers talk through Supabase with the public anon key — no
 // table, no platform server. Quick match / the open-challenges lobby
-// stay server-only in this edition (they need a shared waiting list),
-// so those two actions keep the honest not-available answer.
+// run over the same transport too (the shared lobby presence channel
+// in realtimeMatch.ts, wired further below).
 
 async function rtPlayer(): Promise<import("./realtimeMatch").RtPlayer> {
   const session = await requireSession();

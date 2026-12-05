@@ -182,10 +182,19 @@ function joinChannel(ch: ChannelState): void {
 }
 
 function trackPresence(ch: ChannelState): void {
+  // The inner event name MUST be a non-empty string ("track"): this
+  // project's Realtime server REJECTS a track whose event is ""
+  // (phx_reply status "error", empty response — verified live
+  // 2026-12-05 with a two-client harness). With "" every presence
+  // track silently failed: no presence_state/diff was ever delivered,
+  // so the lobby stayed empty, quick match never matched, and a code
+  // join's host never saw its guest ("match not found"). Broadcast
+  // was never affected, which is why moves worked once a match
+  // somehow existed but discovery never did.
   sendRaw({
     topic: ch.topic,
     event: "presence",
-    payload: { type: "track", event: "", payload: ch.presencePayload },
+    payload: { type: "track", event: "track", payload: ch.presencePayload },
     ref: nextRef(),
   });
 }
@@ -212,16 +221,16 @@ function handlePresenceDiff(ch: ChannelState, payload: Record<string, unknown>):
   const leaves = (payload.leaves ?? {}) as Record<string, { metas?: Record<string, unknown>[] }>;
   for (const [key, value] of Object.entries(leaves)) {
     const current = ch.presenceMap.get(key) ?? [];
-    const leftRefs = new Set((value.metas ?? []).map((m) => String(m.presence_ref ?? "")));
-    const kept = current.filter((m) => !leftRefs.has(String(m.presence_ref ?? "")));
+    const leftRefs = new Set((value.metas ?? []).map((m) => String((m.presence_ref ?? m.phx_ref ?? ""))));
+    const kept = current.filter((m) => !leftRefs.has(String((m.presence_ref ?? m.phx_ref ?? ""))));
     if (kept.length > 0) ch.presenceMap.set(key, kept);
     else ch.presenceMap.delete(key);
   }
   for (const [key, value] of Object.entries(joins)) {
     const current = ch.presenceMap.get(key) ?? [];
     for (const meta of value.metas ?? []) {
-      const ref = String(meta.presence_ref ?? "");
-      const idx = current.findIndex((m) => String(m.presence_ref ?? "") === ref);
+      const ref = String((meta.presence_ref ?? meta.phx_ref ?? ""));
+      const idx = current.findIndex((m) => String((m.presence_ref ?? m.phx_ref ?? "")) === ref);
       if (idx >= 0) current[idx] = meta;
       else current.push(meta);
     }
