@@ -146,6 +146,12 @@ type PresenceHandler = (players: { key: string; payload: Record<string, unknown>
 interface ChannelState {
   topic: string;
   joined: boolean;
+  /** True once a full presence_state snapshot has been applied for
+   *  this channel since the last (re)join. presence_diff events can
+   *  arrive BEFORE that snapshot (the diff for our own track beats
+   *  it), so readers that need the complete picture — the lobby —
+   *  must wait for this flag instead of trusting the first event. */
+  stateReceived: boolean;
   joinWaiters: ((ok: boolean) => void)[];
   broadcastHandlers: BroadcastHandler[];
   presenceHandlers: PresenceHandler[];
@@ -187,6 +193,7 @@ function nextRef(): string {
 
 function joinChannel(ch: ChannelState): void {
   const ref = nextRef();
+  ch.stateReceived = false;
   sendRaw({
     topic: ch.topic,
     event: "phx_join",
@@ -234,6 +241,7 @@ function handlePresenceState(ch: ChannelState, payload: Record<string, unknown>)
     const metas = (value as { metas?: Record<string, unknown>[] })?.metas ?? [];
     ch.presenceMap.set(key, [...metas]);
   }
+  ch.stateReceived = true;
   emitPresence(ch);
 }
 
@@ -364,6 +372,7 @@ function getOrCreateChannel(topic: string, presenceKey: string, presencePayload:
     ch = {
       topic,
       joined: false,
+      stateReceived: false,
       joinWaiters: [],
       broadcastHandlers: [],
       presenceHandlers: [],
@@ -481,6 +490,15 @@ function mergeSnapshot(me: RtPlayer, snap: Record<string, unknown>): RtMatch | n
   const remote = matchFromSnapshot(snap);
   if (!remote) return null;
   const local = findMatch(me.userId, remote.id);
+  // A snapshot with NO host is a joining guest's placeholder, not
+  // match state: it must never be adopted — least of all by the host,
+  // whose authoritative record it would wipe (host id and status),
+  // leaving the match waiting forever and the guest to time out
+  // with "match not found" (the code-join failure, diagnosed live
+  // 2026-12-05: the guest answered sync-requests — including its
+  // own, broadcast self:true — with its placeholder, and this merge
+  // let the placeholder overwrite the host's record).
+  if (!remote.host.userId) return local;
   if (!local) {
     upsertMatch(me.userId, remote);
     return remote;
@@ -490,7 +508,10 @@ function mergeSnapshot(me: RtPlayer, snap: Record<string, unknown>): RtMatch | n
   const takeRemote =
     remote.moves.length > local.moves.length ||
     (remote.moves.length === local.moves.length && statusRank(remote.status) > statusRank(local.status)) ||
-    (remote.guest !== null && local.guest === null);
+    (remote.guest !== null && local.guest === null) ||
+    // A local record whose host was wiped by an old placeholder
+    // sync heals from the first real snapshot that names the host.
+    !local.host.userId;
   const merged = takeRemote ? remote : local;
   upsertMatch(me.userId, merged);
   return merged;
@@ -508,7 +529,13 @@ function wireMatchHandlers(me: RtPlayer, code: string): { onBroadcast: Broadcast
       return;
     }
     if (msg.event === "sync-request") {
-      if (local) broadcast(code, "sync", { match: snapshotOf(local) });
+      // Only a side holding a REAL match record answers: a joining
+      // guest's placeholder (empty host) is not state worth syncing,
+      // and broadcasting it poisoned the host's record (see
+      // mergeSnapshot). Broadcasts are self:true, so without this
+      // guard a guest also answers its own request with the
+      // placeholder.
+      if (local && local.host.userId) broadcast(code, "sync", { match: snapshotOf(local) });
       return;
     }
     if (!local) return;
@@ -566,8 +593,11 @@ function wireMatchHandlers(me: RtPlayer, code: string): { onBroadcast: Broadcast
       upsertMatch(me.userId, next);
       if (next.visibility === "public") setLobbyAdvertise(me, null);
       broadcast(code, "sync", { match: snapshotOf(next) });
-    } else if (local.status === "waiting" && local.host.userId !== me.userId) {
-      // Guest side: the host is here — ask for the state snapshot.
+    } else if (local.status === "waiting" && !local.host.userId) {
+      // Guest side, host not known yet: ask for the state snapshot.
+      // (Once a real snapshot has named the host, the host's own
+      // presence branch drives the start — re-asking on every
+      // presence event only spams the channel.)
       broadcast(code, "sync-request", {});
     }
   };
@@ -600,7 +630,6 @@ export interface RtLobbyEntry {
 }
 
 let lobbyPlayers: { key: string; payload: Record<string, unknown> }[] = [];
-const lobbyWaiters: ((entries: RtLobbyEntry[]) => void)[] = [];
 
 function lobbyEntries(): RtLobbyEntry[] {
   const out: RtLobbyEntry[] = [];
@@ -622,11 +651,6 @@ function lobbyEntries(): RtLobbyEntry[] {
 
 function handleLobbyPresence(players: { key: string; payload: Record<string, unknown> }[]): void {
   lobbyPlayers = players;
-  if (lobbyWaiters.length > 0) {
-    const entries = lobbyEntries();
-    const waiters = lobbyWaiters.splice(0);
-    for (const w of waiters) w(entries);
-  }
 }
 
 function lobbyChannel(me: RtPlayer): ChannelState {
@@ -635,29 +659,40 @@ function lobbyChannel(me: RtPlayer): ChannelState {
   return ch;
 }
 
-/** Joins the lobby (as a browser, or advertising `match` when given)
- *  and waits briefly for the first presence state to arrive. */
+/** Joins the lobby and reads its open challenges. The read MUST
+ *  wait for the channel's full presence_state: the presence_diff
+ *  for our OWN track is delivered first and shows an empty lobby,
+ *  so resolving on the first presence event made quick match see
+ *  nobody waiting and open a second waiting match instead of
+ *  joining the one already advertised (diagnosed live 2026-12-05
+ *  with a two-client harness against this module). The state flag
+ *  is already set when the lobby has been open for a while, in
+ *  which case the continuously-maintained presence map is read
+ *  at once. */
 async function ensureLobby(me: RtPlayer, waitMs = 1500): Promise<RtLobbyEntry[]> {
   const ch = lobbyChannel(me);
   const joined = await waitForJoin(ch);
   if (!joined) return lobbyEntries();
-  if (lobbyPlayers.length > 0) return lobbyEntries();
-  return new Promise<RtLobbyEntry[]>((resolve) => {
-    const waiter = (entries: RtLobbyEntry[]) => resolve(entries);
-    lobbyWaiters.push(waiter);
-    window.setTimeout(() => {
-      const idx = lobbyWaiters.indexOf(waiter);
-      if (idx >= 0) lobbyWaiters.splice(idx, 1);
-      resolve(lobbyEntries());
-    }, waitMs);
-  });
+  const deadline = Date.now() + waitMs;
+  while (!ch.stateReceived && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return lobbyEntries();
 }
 
 /** Starts (or stops, with null) advertising my waiting public match
- *  in the lobby. Fire-and-forget: presence re-tracks with the new
- *  payload, and the next presence_state reflects it. */
+ *  in the lobby. Re-tracking with an unchanged payload is skipped:
+ *  rtGetMatch calls this on every room poll, and a presence track
+ *  per poll floods the channel (the Realtime server answers the
+ *  excess tracks with error replies, observed live 2026-12-05) for
+ *  no benefit — presence only changes when the advertised match
+ *  does. A (re)join re-tracks the current payload automatically. */
+let lobbyAdvertisedCode: string | null | undefined;
 function setLobbyAdvertise(me: RtPlayer, match: RtMatch | null): void {
   const ch = lobbyChannel(me);
+  const code = match?.code ?? null;
+  if (ch.joined && lobbyAdvertisedCode === code) return;
+  lobbyAdvertisedCode = code;
   ch.presencePayload = match
     ? {
         role: "host",
