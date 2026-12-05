@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
 Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
-CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
+CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
 Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Plane, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, Speech, SpellCheck, Star, Sun, Timer,
@@ -79,6 +79,7 @@ import { PharaohsMuseumScreen } from "./PharaohsMuseum";
 import { EnglishChatScreen } from "./EnglishChat";
 import { BuoyancyLabScreen } from "./BuoyancyLab";
 import { CyberSafetyScreen } from "./CyberSafety";
+import { RhetoricWorkshopScreen } from "./RhetoricWorkshop";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
@@ -3416,6 +3417,7 @@ export function App() {
   const [waterCycleOpen, setWaterCycleOpen] = useState(false);
   const [buoyancyOpen, setBuoyancyOpen] = useState(false);
   const [cyberOpen, setCyberOpen] = useState(false);
+  const [rhetoricOpen, setRhetoricOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
   const [funcGraphOpen, setFuncGraphOpen] = useState(false);
@@ -3473,7 +3475,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || cyberOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || cyberOpen || rhetoricOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4599,13 +4601,36 @@ export function App() {
   // station earns the Internet Guardian badge. Opened from the
   // lab folder's technology & computers sub-folder. (Sixth of the
   // seven newly chosen features, 2026-12-05; the Arabic rhetoric
-  // workshop remains queued behind it.)
+  // workshop has since landed as the seventh.)
   if (cyberOpen) {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         <CyberSafetyScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
           onClose={() => setCyberOpen(false)} />
+      </div>
+    );
+  }
+
+  // Arabic rhetoric workshop (ورشة البلاغة العربية): five lessons —
+  // the simile with its four pillars and kinds, the metaphor
+  // (explicit and implicit), metonymy in its three kinds, a
+  // three-step method for telling the three apart, and a badi'
+  // bonus — then a "guess the figure" game over twelve analysed
+  // examples, a build-your-own-simile bench that labels the four
+  // pillars under the assembled sentence, and an eight-question
+  // final quiz paying real points through recordChallengeResult
+  // (kind "rhetoric"). Progress persists on the device; finishing
+  // every station earns the Rhetoric Star badge. Opened from the
+  // homework folder's language & translation sub-folder, beside
+  // the i'rab helper. (Seventh of the seven newly chosen features,
+  // 2026-12-05 — the last of the round.)
+  if (rhetoricOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <RhetoricWorkshopScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setRhetoricOpen(false)} />
       </div>
     );
   }
@@ -5392,7 +5417,7 @@ export function App() {
       {
         id: "homework", icon: ClipboardList,
         title: lang === "ar" ? "الواجب والكتابة" : "Homework & Writing",
-        desc: lang === "ar" ? "مساعدة في الواجب والمسائل اللفظية والكتابة والإعراب وبناء الجمل الإنجليزية والترجمة بالصور" : "Help with homework, word problems, writing, i'rab parsing, English sentence building and photo translation",
+        desc: lang === "ar" ? "مساعدة في الواجب والمسائل اللفظية والكتابة والإعراب وورشة البلاغة العربية وبناء الجمل الإنجليزية والترجمة بالصور" : "Help with homework, word problems, writing, i'rab parsing, the Arabic rhetoric workshop, English sentence building and photo translation",
         cards: [],
         subfolders: [
           {
@@ -5416,9 +5441,10 @@ export function App() {
           {
             id: "hw-lang", icon: Languages,
             title: lang === "ar" ? "اللغة والترجمة" : "Language & Translation",
-            desc: lang === "ar" ? "إعراب الجمل العربية وبناء الجمل الإنجليزية وترجمة الصور" : "Arabic i'rab parsing, English sentence building and photo translation",
+            desc: lang === "ar" ? "إعراب الجمل العربية وورشة البلاغة وبناء الجمل الإنجليزية وترجمة الصور" : "Arabic i'rab parsing, the rhetoric workshop, English sentence building and photo translation",
             cards: [
           { icon: SpellCheck, title: lang === "ar" ? "مساعد إعراب عربي" : "Arabic I'rab Helper", desc: lang === "ar" ? "اكتب أي جملة عربية والمساعد يعرب لك كل كلمة فيها إعرابًا كاملًا: وظيفتها وعلامة إعرابها وسبب الإعراب بجملة بسيطة — مع قاعدة ذهبية من الجملة" : "Type any Arabic sentence and the helper parses every word in full: its grammatical role, its case marker, and the reason for that role in one simple sentence — plus a golden rule from the sentence", open: () => setIrabOpen(true) },
+          { icon: Feather, title: lang === "ar" ? "ورشة البلاغة العربية" : "Arabic Rhetoric Workshop", desc: lang === "ar" ? "ورشة بلاغة كاملة في خمسة دروس قصيرة: التشبيه بأركانه الأربعة وأنواعه (تام ومجمل وبليغ)، والاستعارة تصريحية ومكنية، والكناية بأنواعها الثلاثة (عن صفة وعن موصوف وعن نسبة)، وطريقة من ثلاث خطوات للتفريق بين الصور الثلاث، ولمسة بديعية (الطباق والمقابلة والجناس) — وكل درس بمثال محلّل وقاعدة ذهبية — ولعبة «خمّن الصورة»: ١٢ جملة تحدد صورتها وتتعلم نوعها بالظبط والدليل اللي فضحها — وطاولة «ابنِ تشبيهك»: اختار المشبه والأداة والمشبه به ووجه الشبه وشاهد التشبيه بيتركب قدامك وكل ركن متسمّي تحته — واختبار ختامي من ٨ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص المحطات الأربع واكسب شارة «نجم البلاغة»" : "A complete rhetoric workshop in five short lessons: the simile with its four pillars and kinds (complete, summarised, eloquent), the metaphor in its explicit and implicit forms, metonymy in its three kinds (attribute, thing described, attribution), a three-step method for telling the three figures apart, and a badi' touch (antithesis, parallelism, paronomasia) — each with an analysed example and a golden rule — the “Guess the Figure” game: 12 sentences whose figure you name, learning its exact subtype and the clue that gave it away — a “Build Your Own Simile” bench: pick the compared, the tool, the compared-to and the shared trait and watch the simile assemble with every pillar labelled beneath it — and an 8-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Rhetoric Star” badge for finishing all four stations", open: () => setRhetoricOpen(true) },
           { icon: Blocks, title: lang === "ar" ? "بناء جمل إنجليزية" : "English Sentence Builder", desc: lang === "ar" ? "رتّب الكلمات الإنجليزية المتلخبطة لتكوين جمل صحيحة في ٣ مجموعات (المضارع البسيط، الماضي والمستقبل، الأسئلة والنفي) — كل كلمة بتتنطق وانت بتحطها، والجملة الصح بتتسمع كاملة مع شرح قاعدتها وتقطيعها لفاعل وفعل ومفعول" : "Arrange shuffled English words into correct sentences in 3 packs (present simple, past & future, questions & negatives) — every word is spoken as you place it, and a solved sentence is spoken in full with its grammar rule and its subject / verb / object parts explained", open: () => setSentenceBuilderOpen(true) },
           { icon: Languages, title: t(lang, "ptTitle"), desc: t(lang, "ptCardDesc"), open: () => setPhotoTranslateOpen(true) },
             ],

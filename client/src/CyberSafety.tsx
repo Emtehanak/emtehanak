@@ -29,8 +29,8 @@
 //      finished scenarios and the quiz best persist on the device,
 //      and finishing every part earns the Internet Guardian badge
 //      shown on the screen. (Sixth of the seven newly chosen
-//      features, 2026-12-05; the Arabic rhetoric workshop remains
-//      queued behind it.)
+//      features, 2026-12-05; the Arabic rhetoric workshop has
+//      since landed as the seventh, closing the round.)
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
