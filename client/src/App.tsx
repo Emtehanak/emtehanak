@@ -3519,6 +3519,8 @@ export function App() {
         setAvatarMsg(t(lang, "avatarSaved"));
         void queryClient.invalidateQueries({ queryKey: ["me"] });
         void queryClient.invalidateQueries({ queryKey: ["leaderboards"] });
+      } else if (res.error === "storage_full") {
+        setAvatarMsg(t(lang, "avatarErrStorage"));
       } else {
         setAvatarMsg(t(lang, "avatarErrImage"));
       }
