@@ -18,30 +18,64 @@
 // server side, where the Edge UA can be sent, and returns the MP3
 // over plain HTTPS, which any browser can play.
 //
+// ROUND 2 — WHY THE TRANSPORT WAS REWRITTEN (2026-12-05): the first
+// deployed version of this function used the `ws` npm package. On
+// Supabase's Edge Runtime (Deno's Node-compatibility layer) every
+// synthesis came back "Unexpected server response: 403" with the
+// runtime warning "Not implemented: ClientRequest.options.agent" —
+// the Node-compat HTTP stack does not carry the request the way a
+// real client does, and Microsoft's UA gate answered 403. The
+// protocol itself was re-verified the same day from a plain client
+// with this function's EXACT header set (101 + a real Salma MP3),
+// and a header matrix confirmed the gate is the User-Agent alone
+// (Edge UA → 101; node/Deno/default UA → 403, any origin). So the
+// WebSocket below is now HAND-ROLLED over Deno.connectTls: this
+// file writes the upgrade request byte-for-byte itself (Edge UA,
+// extension Origin, no-cache headers) and speaks RFC 6455 framing
+// directly — no npm package and no Node-compat layer anywhere
+// between this code and Microsoft's server. Two upstreams are
+// tried in order, both verified live with this token scheme:
+//   1. speech.platform.bing.com …/readaloud/edge/v1
+//      (TrustedClientToken query parameter)
+//   2. api.msedgeservices.com …/cognitiveservices/websocket/v1
+//      (Ocp-Apim-Subscription-Key query parameter)
+// The hand-rolled client was verified end-to-end under a local
+// Deno (real Salma MP3 through the exact code in this file) before
+// this version was shipped.
+//
 // Voices: ar-EG-SalmaNeural (real Egyptian Arabic neural voice) and
 // en-US-AvaNeural — the same voices the client-side path used.
 //
-// Deploy (one time, owner): Supabase dashboard → project Emtehanak →
-// Edge Functions → Deploy a new function → name it `tts` → paste this
+// REDEPLOY (owner, one paste): Supabase dashboard → project
+// Emtehanak → Edge Functions → `tts` → replace the code with this
 // file → Deploy. No secrets to configure: the function reads the
 // project's own anon key from the environment Supabase injects.
 // Full steps live in PUBLISHING.md, section «الصوت الطبيعي في الموقع».
 // ============================================================================
 
-// deno-lint-ignore-file no-explicit-any
-// @ts-ignore: npm specifier, resolved by the Edge Functions runtime.
-import WebSocket from "npm:ws@8.18.0";
-
 const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
 const GEC_VERSION = "2-143.0.3650.75";
 const EDGE_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0";
-const WSS_URL = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1";
+const EDGE_ORIGIN = "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold";
+const UPSTREAMS: { host: string; path: string; authParam: string }[] = [
+  {
+    host: "speech.platform.bing.com",
+    path: "/consumer/speech/synthesize/readaloud/edge/v1",
+    authParam: "TrustedClientToken",
+  },
+  {
+    host: "api.msedgeservices.com",
+    path: "/tts/cognitiveservices/websocket/v1",
+    authParam: "Ocp-Apim-Subscription-Key",
+  },
+];
 const VOICES: Record<string, { voice: string; xmlLang: string }> = {
   ar: { voice: "ar-EG-SalmaNeural", xmlLang: "ar-EG" },
   en: { voice: "en-US-AvaNeural", xmlLang: "en-US" },
 };
-const SYNTH_TIMEOUT_MS = 25_000;
+/** Per-upstream deadline; two upstreams keep one request bounded. */
+const SYNTH_TIMEOUT_MS = 12_000;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -253,6 +287,202 @@ function secMsGecV2(): string {
   return `${hexUpper(csBytes)}-${hexUpper(digest)}`;
 }
 
+// ---------- hand-rolled WebSocket client over Deno.connectTls --------
+// RFC 6455, client side only: we write the HTTP upgrade ourselves
+// (so the Edge User-Agent and Origin reach the server byte-for-byte,
+// which is the whole point of this rewrite), send masked text
+// frames, and read server frames (text / binary / ping / close,
+// fragmented messages reassembled). No dependencies.
+
+const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+function base64Of(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+async function wsAcceptFor(key: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(key + WS_GUID));
+  return base64Of(new Uint8Array(digest));
+}
+
+/** A buffered reader over a Deno.Conn: the handshake's header block
+ *  and the first frame can share one TCP segment, so bytes past the
+ *  header terminator must stay buffered for the frame parser. */
+class ConnBuffer {
+  private buf = new Uint8Array(0);
+  private scratch = new Uint8Array(16384);
+  constructor(private conn: Deno.Conn) {}
+
+  private async fill(): Promise<boolean> {
+    const n = await this.conn.read(this.scratch);
+    if (n === null) return false;
+    const next = new Uint8Array(this.buf.length + n);
+    next.set(this.buf, 0);
+    next.set(this.scratch.subarray(0, n), this.buf.length);
+    this.buf = next;
+    return true;
+  }
+
+  /** Reads until the \r\n\r\n header terminator (inclusive). */
+  async readHeaders(): Promise<string> {
+    for (;;) {
+      const text = new TextDecoder().decode(this.buf);
+      const idx = text.indexOf("\r\n\r\n");
+      if (idx !== -1) {
+        const head = text.slice(0, idx + 4);
+        this.buf = this.buf.subarray(idx + 4);
+        return head;
+      }
+      if (this.buf.length > 32768) throw new Error("handshake_headers_too_large");
+      if (!(await this.fill())) throw new Error("connection_closed_during_handshake");
+    }
+  }
+
+  async readExact(n: number): Promise<Uint8Array> {
+    while (this.buf.length < n) {
+      if (!(await this.fill())) throw new Error("connection_closed");
+    }
+    const out = this.buf.subarray(0, n);
+    this.buf = this.buf.subarray(n);
+    return out;
+  }
+
+  async writeAll(bytes: Uint8Array): Promise<void> {
+    let at = 0;
+    while (at < bytes.length) {
+      at += await this.conn.write(bytes.subarray(at));
+    }
+  }
+}
+
+interface WsMessage {
+  kind: "text" | "binary";
+  data: Uint8Array;
+}
+
+class EdgeWs {
+  private constructor(private io: ConnBuffer, private conn: Deno.Conn) {}
+
+  static async connect(host: string, pathWithQuery: string): Promise<EdgeWs> {
+    const conn = await Deno.connectTls({ hostname: host, port: 443 });
+    const io = new ConnBuffer(conn);
+    try {
+      const keyBytes = new Uint8Array(16);
+      crypto.getRandomValues(keyBytes);
+      const key = base64Of(keyBytes);
+      const request =
+        `GET ${pathWithQuery} HTTP/1.1\r\n` +
+        `Host: ${host}\r\n` +
+        `Upgrade: websocket\r\n` +
+        `Connection: Upgrade\r\n` +
+        `Sec-WebSocket-Key: ${key}\r\n` +
+        `Sec-WebSocket-Version: 13\r\n` +
+        `User-Agent: ${EDGE_UA}\r\n` +
+        `Origin: ${EDGE_ORIGIN}\r\n` +
+        `Pragma: no-cache\r\n` +
+        `Cache-Control: no-cache\r\n` +
+        `\r\n`;
+      await io.writeAll(new TextEncoder().encode(request));
+      const head = await io.readHeaders();
+      const status = /^HTTP\/1\.1 (\d{3})/.exec(head)?.[1] ?? "???";
+      if (status !== "101") {
+        conn.close();
+        throw new Error(`handshake_${status}`);
+      }
+      const accept = /sec-websocket-accept:\s*(\S+)/i.exec(head)?.[1] ?? "";
+      if (accept !== (await wsAcceptFor(key))) {
+        conn.close();
+        throw new Error("handshake_bad_accept");
+      }
+      return new EdgeWs(io, conn);
+    } catch (e) {
+      try { conn.close(); } catch { /* already closed */ }
+      throw e;
+    }
+  }
+
+  close(): void {
+    try { this.conn.close(); } catch { /* already closed */ }
+  }
+
+  private async sendFrame(opcode: number, payload: Uint8Array): Promise<void> {
+    const mask = new Uint8Array(4);
+    crypto.getRandomValues(mask);
+    let header: Uint8Array;
+    if (payload.length < 126) {
+      header = new Uint8Array([0x80 | opcode, 0x80 | payload.length]);
+    } else if (payload.length < 65536) {
+      header = new Uint8Array([0x80 | opcode, 0x80 | 126, (payload.length >> 8) & 0xff, payload.length & 0xff]);
+    } else {
+      header = new Uint8Array(10);
+      header[0] = 0x80 | opcode;
+      header[1] = 0x80 | 127;
+      const dv = new DataView(header.buffer);
+      dv.setUint32(2, Math.floor(payload.length / 4294967296));
+      dv.setUint32(6, payload.length >>> 0);
+    }
+    const masked = new Uint8Array(payload.length);
+    for (let i = 0; i < payload.length; i++) masked[i] = payload[i]! ^ mask[i % 4]!;
+    const frame = new Uint8Array(header.length + 4 + masked.length);
+    frame.set(header, 0);
+    frame.set(mask, header.length);
+    frame.set(masked, header.length + 4);
+    await this.io.writeAll(frame);
+  }
+
+  async sendText(text: string): Promise<void> {
+    await this.sendFrame(0x1, new TextEncoder().encode(text));
+  }
+
+  /** Next complete message, or null when the server closed. Control
+   *  frames are handled inline (ping → pong). */
+  async nextMessage(): Promise<WsMessage | null> {
+    let fragKind: "text" | "binary" | null = null;
+    let fragParts: Uint8Array[] = [];
+    for (;;) {
+      const head = await this.io.readExact(2);
+      const fin = (head[0]! & 0x80) !== 0;
+      const opcode = head[0]! & 0x0f;
+      let len = head[1]! & 0x7f;
+      if (len === 126) {
+        const ext = await this.io.readExact(2);
+        len = (ext[0]! << 8) | ext[1]!;
+      } else if (len === 127) {
+        const ext = await this.io.readExact(8);
+        const dv = new DataView(ext.buffer, ext.byteOffset, ext.byteLength);
+        len = dv.getUint32(0) * 4294967296 + dv.getUint32(4);
+      }
+      if (len > 16 * 1024 * 1024) throw new Error("frame_too_large");
+      const payload = len > 0 ? await this.io.readExact(len) : new Uint8Array(0);
+      if (opcode === 0x9) {
+        await this.sendFrame(0xa, payload);
+        continue;
+      }
+      if (opcode === 0x8) return null;
+      if (opcode === 0xa) continue;
+      if (opcode === 0x1 || opcode === 0x2) {
+        fragKind = opcode === 0x1 ? "text" : "binary";
+        fragParts = [payload];
+      } else if (opcode === 0x0 && fragKind) {
+        fragParts.push(payload);
+      } else {
+        continue;
+      }
+      if (fin && fragKind) {
+        const total = fragParts.reduce((n, c) => n + c.length, 0);
+        const data = new Uint8Array(total);
+        let at = 0;
+        for (const c of fragParts) { data.set(c, at); at += c.length; }
+        return { kind: fragKind, data };
+      }
+    }
+  }
+}
+
 // ---------- synthesis (the exact message flow proven end-to-end) --------
 
 function randomHexId(): string {
@@ -269,76 +499,80 @@ function escapeXml(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function synthesize(text: string, lang: "ar" | "en"): Promise<Uint8Array> {
-  return new Promise<Uint8Array>((resolve, reject) => {
-    const spec = VOICES[lang]!;
-    const url =
-      `${WSS_URL}?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}` +
-      `&Sec-MS-GEC=${secMsGecV2()}&Sec-MS-GEC-Version=${GEC_VERSION}&ConnectionId=${randomHexId()}`;
-    const ws = new WebSocket(url, {
-      headers: {
-        "User-Agent": EDGE_UA,
-        Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
-        "Pragma": "no-cache",
-        "Cache-Control": "no-cache",
-      },
-    });
-    ws.binaryType = "nodebuffer";
+async function synthesizeOn(
+  upstream: typeof UPSTREAMS[number],
+  text: string,
+  lang: "ar" | "en",
+  onConnect?: (ws: EdgeWs) => void,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const spec = VOICES[lang]!;
+  const query =
+    `${upstream.authParam}=${TRUSTED_CLIENT_TOKEN}` +
+    `&Sec-MS-GEC=${secMsGecV2()}&Sec-MS-GEC-Version=${GEC_VERSION}&ConnectionId=${randomHexId()}`;
+  const ws = await EdgeWs.connect(upstream.host, `${upstream.path}?${query}`);
+  onConnect?.(ws);
+  try {
+    const stamp = new Date().toISOString();
+    await ws.sendText(
+      `X-Timestamp:${stamp}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n` +
+      `{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`,
+    );
+    const ssml =
+      `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${spec.xmlLang}'>` +
+      `<voice name='${spec.voice}'><prosody pitch='+0Hz' rate='+0%'>${escapeXml(text)}</prosody></voice></speak>`;
+    await ws.sendText(`X-RequestId:${randomHexId()}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${stamp}\r\nPath:ssml\r\n\r\n${ssml}`);
     const chunks: Uint8Array[] = [];
-    let settled = false;
-    const finish = (err: Error | null, out?: Uint8Array) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      try { ws.close(); } catch { /* already closed */ }
-      if (err) reject(err);
-      else resolve(out!);
-    };
-    const timer = setTimeout(() => finish(new Error("synthesis_timeout")), SYNTH_TIMEOUT_MS);
-    ws.on("open", () => {
-      const stamp = new Date().toISOString();
-      ws.send(
-        `X-Timestamp:${stamp}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n` +
-        `{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`,
-      );
-      const ssml =
-        `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${spec.xmlLang}'>` +
-        `<voice name='${spec.voice}'><prosody pitch='+0Hz' rate='+0%'>${escapeXml(text)}</prosody></voice></speak>`;
-      ws.send(`X-RequestId:${randomHexId()}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${stamp}\r\nPath:ssml\r\n\r\n${ssml}`);
-    });
-    ws.on("message", (data: any, isBinary: boolean) => {
-      if (!isBinary) {
-        if (String(data).includes("Path:turn.end")) {
-          if (chunks.length === 0) finish(new Error("empty_audio"));
-          else {
-            const total = chunks.reduce((n, c) => n + c.length, 0);
-            const out = new Uint8Array(total);
-            let at = 0;
-            for (const c of chunks) { out.set(c, at); at += c.length; }
-            finish(null, out);
-          }
-        }
-        return;
+    for (;;) {
+      const msg = await ws.nextMessage();
+      if (msg === null) break;
+      if (msg.kind === "text") {
+        if (new TextDecoder().decode(msg.data).includes("Path:turn.end")) break;
+        continue;
       }
-      const buf = new Uint8Array(data as Buffer);
-      if (buf.length < 2) return;
-      const headerLen = (buf[0]! << 8) | buf[1]!;
-      const header = new TextDecoder().decode(buf.subarray(2, 2 + headerLen));
-      if (header.includes("Path:audio")) chunks.push(buf.subarray(2 + headerLen));
-    });
-    ws.on("error", (e: any) => finish(e instanceof Error ? e : new Error("ws_error")));
-    ws.on("close", () => {
-      if (chunks.length > 0) {
-        const total = chunks.reduce((n, c) => n + c.length, 0);
-        const out = new Uint8Array(total);
-        let at = 0;
-        for (const c of chunks) { out.set(c, at); at += c.length; }
-        finish(null, out);
-      } else {
-        finish(new Error("ws_closed"));
-      }
-    });
+      if (msg.data.length < 2) continue;
+      const headerLen = (msg.data[0]! << 8) | msg.data[1]!;
+      const header = new TextDecoder().decode(msg.data.subarray(2, 2 + headerLen));
+      if (header.includes("Path:audio")) chunks.push(msg.data.subarray(2 + headerLen));
+    }
+    if (chunks.length === 0) throw new Error("empty_audio");
+    const total = chunks.reduce((n, c) => n + c.length, 0);
+    const out = new Uint8Array(total);
+    let at = 0;
+    for (const c of chunks) { out.set(c, at); at += c.length; }
+    return out;
+  } finally {
+    ws.close();
+  }
+}
+
+/** One synthesis with a hard deadline: on timeout the socket is
+ *  closed, which unblocks the pending read and fails the attempt. */
+async function synthesizeAttempt(upstream: typeof UPSTREAMS[number], text: string, lang: "ar" | "en"): Promise<Uint8Array<ArrayBuffer>> {
+  let active: EdgeWs | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      active?.close();
+      reject(new Error("synthesis_timeout"));
+    }, SYNTH_TIMEOUT_MS);
   });
+  try {
+    return await Promise.race([synthesizeOn(upstream, text, lang, (ws) => { active = ws; }), deadline]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+async function synthesize(text: string, lang: "ar" | "en"): Promise<Uint8Array<ArrayBuffer>> {
+  const failures: string[] = [];
+  for (const upstream of UPSTREAMS) {
+    try {
+      return await synthesizeAttempt(upstream, text, lang);
+    } catch (e) {
+      failures.push(`${upstream.host}:${e instanceof Error ? e.message : "error"}`);
+    }
+  }
+  throw new Error(failures.join(" | ").slice(0, 200));
 }
 
 // ---------- HTTP surface ----------
@@ -369,6 +603,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       headers: { ...CORS, "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
     });
   } catch (e) {
-    return json(502, { error: e instanceof Error ? e.message.slice(0, 120) : "synthesis_failed" });
+    return json(502, { error: e instanceof Error ? e.message.slice(0, 200) : "synthesis_failed" });
   }
 });

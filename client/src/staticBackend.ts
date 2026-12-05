@@ -1619,6 +1619,14 @@ const handlers: Record<string, Handler> = {
     extras.avatarPhoto = `data:${mimeType};base64,${dataBase64}`;
     extras.avatarPreset = "custom";
     saveExtras(session.userId, extras);
+    // saveExtras writes to localStorage, whose setter swallows a
+    // quota failure — so verify the photo actually persisted before
+    // claiming success. If the browser's storage is full, say so
+    // honestly ('storage_full') instead of showing a saved message
+    // for a photo that will vanish on the next load.
+    if (loadExtras(session.userId).avatarPhoto !== extras.avatarPhoto) {
+      return { ok: false, error: "storage_full", user: null };
+    }
     return { ok: true, error: null, user: toPublicUser(session, profile) };
   },
 
