@@ -74,6 +74,7 @@ import { KitchenChemistryScreen } from "./KitchenChemistry";
 import { SpaceAdventureScreen } from "./SpaceAdventure";
 import { TreasureMapScreen } from "./TreasureMap";
 import { NileJourneyScreen } from "./NileJourney";
+import { PharaohsMuseumScreen } from "./PharaohsMuseum";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
@@ -3424,6 +3425,7 @@ export function App() {
   const [spaceOpen, setSpaceOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [nileOpen, setNileOpen] = useState(false);
+  const [museumOpen, setMuseumOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [logicPuzzlesOpen, setLogicPuzzlesOpen] = useState(false);
   const [storyWorkshopOpen, setStoryWorkshopOpen] = useState(false);
@@ -3462,7 +3464,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4899,6 +4901,30 @@ export function App() {
     );
   }
 
+  // Pharaohs virtual museum (متحف الفراعنة الافتراضي): the
+  // student walks three halls — the Kings' Hall (Khufu, Khafre
+  // and the Sphinx, Hatshepsut, Thutmose III, Ramses II,
+  // Tutankhamun), the Temples' Hall (Karnak, Luxor, Abu Simbel,
+  // Philae, Edfu, Deir el-Bahari) and the Treasures' Hall (the
+  // golden mask, the Rosetta Stone, Khufu's solar ship, the
+  // Narmer Palette, Nefertiti, the Seated Scribe) — eighteen
+  // exhibits, each with its full story, one true fact and one
+  // quick question with an explained answer, plus a 6-question
+  // museum quiz; viewed exhibits and the best quiz score persist
+  // device-locally. Opened from the lab folder's explore, trips
+  // & history sub-folder. (Second of the seven newly chosen
+  // features, 2026-12-05; the other five land one by one in
+  // later edits.)
+  if (museumOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <PharaohsMuseumScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setMuseumOpen(false)} />
+      </div>
+    );
+  }
+
   // Weather station (محطة الطقس): the student runs a complete
   // weather station — temperature, wind, rain, humidity, cloud
   // cover and pressure sliders drive one animated sky scene and
@@ -5430,10 +5456,11 @@ export function App() {
           {
             id: "lab-explore", icon: Binoculars,
             title: lang === "ar" ? "الاستكشاف والرحلات والتاريخ" : "Explore, Trips & History",
-            desc: lang === "ar" ? "خريطة الكنز والإحداثيات ورحلة في نهر النيل من المنبع للمصب وأطلس حيوانات ونباتات مصر واستكشف وتعلّم والرحلات الافتراضية والخط الزمني التاريخي" : "The treasure map & coordinates, a journey along the Nile from source to mouth, the atlas of Egypt's animals & plants, Explore & Learn, virtual trips and the history timeline",
+            desc: lang === "ar" ? "خريطة الكنز والإحداثيات ورحلة في نهر النيل من المنبع للمصب ومتحف الفراعنة الافتراضي بقاعاته الثلاث وأطلس حيوانات ونباتات مصر واستكشف وتعلّم والرحلات الافتراضية والخط الزمني التاريخي" : "The treasure map & coordinates, a journey along the Nile from source to mouth, the Pharaohs' virtual museum with its three halls, the atlas of Egypt's animals & plants, Explore & Learn, virtual trips and the history timeline",
             cards: [
           { icon: Gem, title: lang === "ar" ? "خريطة الكنز والإحداثيات" : "Treasure Map & Coordinates", desc: lang === "ar" ? "كنز مدفون في جزيرة صحراوية — ومفتاحه إنك تتعلم تقرأ الخريطة بجد: بوصلة تفاعلية بالاتجاهات الثمانية ودرجاتها الحقيقية (الشمال صفر والشرق ٩٠ والجنوب ١٨٠ والغرب ٢٧٠) وعكس كل اتجاه ومعلومة حقيقية عنه، وشبكة إحداثيات ٨×٨ أعمدتها حروف (أ–ح) وصفوفها أرقام (١–٨) بتتعد من تحت، والإحداثي بيتقرأ العمود الأول وبعده الصف — امشِ على الخريطة بأزرار الاتجاهات وشاهد إحداثيك بيتحرك معاك، وبعدين اصطاد الكنز مرتين: مرة باتباع وصفة خطوات اتجاهات مكتوبة، ومرة من دليل إحداثيات واحد بتضغط خليته — والغلطة بترد عليك باتجاه الكنز من مكان ما ضغطت، مع اختبار سريع من ٦ أسئلة" : "A treasure is buried on a desert island — and the key is learning to read a map for real: an interactive compass with the eight directions and their true degrees (north 0°, east 90°, south 180°, west 270°), each direction's opposite and a true fact about it; an 8×8 coordinate grid whose columns are letters (A–H) and whose rows are numbers (1–8) counted from the bottom, read column first then row — walk the map with the direction pad and watch your coordinate move with you, then hunt the treasure twice: once by following a written route of direction steps, and once from a single coordinate clue whose cell you tap — a miss answers with the treasure's compass direction from where you tapped — plus a quick 6-question quiz", open: () => setTreasureOpen(true) },
           { icon: Waves, title: lang === "ar" ? "رحلة في نهر النيل" : "A Journey Along the Nile", desc: lang === "ar" ? "اركب فلوكة وأبحر على خريطة مرسومة للنيل كله من المنبع للمصب: ١٠ محطات — بحيرة فيكتوريا منبع النيل الأبيض، وبحيرة ألبرت وشلالات مورشيسون، وجوبا ومستنقعات السد في جنوب السودان، والخرطوم حيث يلتقي النيل الأزرق الجاي من بحيرة تانا بالأبيض، ونهر عطبرة آخر رافد، ولفّة النوبة ومعبدا أبو سمبل اللي أنقذتهما اليونسكو، وبعدين مصر: السد العالي وبحيرة ناصر، وأسوان والشلال الأول، والأقصر عاصمة الفراعنة، والقاهرة وفرعا الدلتا رشيد ودمياط لحد البحر المتوسط — وكل محطة ليها حكايتها ومعلومة حقيقية ومسافتها من المنبع (الرحلة كلها نحو ٦٬٦٥٠ كم) وسؤال سريع، مع ٦ بطاقات تعلّم (النيلان الأبيض والأزرق، دول الحوض الإحداشر، الفيضان والسد العالي، الدلتا، «مصر هبة النيل»، والنيل بالأرقام) واختبار سريع من ٦ أسئلة ومحطاتك المزارة بتتحفظ على جهازك" : "Board a felucca and sail a drawn map of the whole Nile from source to mouth: 10 stations — Lake Victoria, the White Nile's source; Lake Albert and Murchison Falls; Juba and the Sudd swamps in South Sudan; Khartoum, where the Blue Nile from Lake Tana meets the White; the Atbara, the last tributary; the Nubian bend and the Abu Simbel temples UNESCO rescued; then Egypt: the High Dam and Lake Nasser, Aswan and the First Cataract, Luxor the pharaohs' capital, and Cairo with the Delta's two branches, Rosetta and Damietta, to the Mediterranean — every station with its story, one true fact, its river distance from the source (the whole journey is about 6,650 km) and a quick question, plus 6 learn cards (the White & Blue Niles, the 11 basin countries, the flood and the High Dam, the Delta, “Egypt is the gift of the Nile”, and the Nile in numbers), a quick 6-question quiz, and your visited stations saved on your device", open: () => setNileOpen(true) },
+          { icon: Landmark, title: lang === "ar" ? "متحف الفراعنة الافتراضي" : "The Pharaohs' Virtual Museum", desc: lang === "ar" ? "اتجوّل في متحف كامل للفراعنة من ٣ قاعات و١٨ قطعة: قاعة الملوك (خوفو صاحب الهرم الأكبر، وخفرع وأبو الهول، وحتشبسوت ورحلة بونت، وتحتمس الثالث ومعركة مجدو، ورمسيس الثاني وقادش وأول معاهدة سلام، وتوت عنخ آمون واكتشاف كارتر ١٩٢٢)، وقاعة المعابد (الكرنك وبهو أعمدته الـ١٣٤ وآمون-رع، والأقصر وعيد الأوبت وطريق الكباش، وأبو سمبل وتعامد الشمس ونقله باليونسكو، وفيلة إيزيس، وإدفو حورس أكمل معبد محفوظ، والدير البحري وسننموت)، وقاعة الكنوز (القناع الذهبي ١٠ كجم، وحجر رشيد وشامبليون ١٨٢٢، ومركب خوفو الشمسية ١٩٥٤، وصلاية نعرمر وتوحيد القطرين، ونفرتيتي وأخناتون، والكاتب الجالس) — وكل قطعة ليها شرحها الكامل ومعلومة حقيقية وسؤال سريع بجوابه المفسَّر، مع عدّاد قطع بتشوفها واختبار متحف من ٦ أسئلة بيتحفظ على جهازك" : "Wander a complete pharaohs' museum of 3 halls and 18 exhibits: the Kings' Hall (Khufu of the Great Pyramid, Khafre and the Sphinx, Hatshepsut and the Punt expedition, Thutmose III and Megiddo, Ramses II, Kadesh and the first peace treaty, and Tutankhamun with Carter's 1922 discovery), the Temples' Hall (Karnak with its 134-column hall and Amun-Ra, Luxor with the Opet Festival and the Avenue of Sphinxes, Abu Simbel with its sun alignment and UNESCO rescue, Philae of Isis, Edfu of Horus the best-preserved temple, and Deir el-Bahari with Senenmut), and the Treasures' Hall (the 10 kg golden mask, the Rosetta Stone and Champollion 1822, Khufu's solar ship of 1954, the Narmer Palette and the unification, Nefertiti and Akhenaten, and the Seated Scribe) — every exhibit with its full explanation, one true fact and a quick question with an explained answer, plus a viewed-exhibits counter and a 6-question museum quiz saved on your device", open: () => setMuseumOpen(true) },
           { icon: Binoculars, title: lang === "ar" ? "أطلس حيوانات ونباتات مصر" : "Atlas of Egypt's Animals & Plants", desc: lang === "ar" ? "دليل ميداني لكائنات مصر الحقيقية في بيئاتها الخمس: الصحراء ووادي النيل والدلتا والبحر الأحمر وساحل المتوسط والواحات — ٢٠ كائنًا من الفنك والأطوم وتمساح النيل لحد البردي واللوتس والمانجروف، كل واحد باسمه العلمي وقصته وحالة حمايته ومعلومة حقيقية وسؤال سريع، مع سجلّ مستكشف بيجمع اللي شفته وتحدي أطلس من ٨ أسئلة" : "A field guide to Egypt's real creatures across its five habitats — the deserts, the Nile Valley & Delta, the Red Sea, the Mediterranean coast and the oases: 20 species from the fennec, dugong and Nile crocodile to papyrus, lotus and mangrove, each with its scientific name, its story, its conservation status, one true fact and a quick question, plus an explorer's log of what you have seen and an 8-question Atlas Challenge", open: () => setAtlasOpen(true) },
           { icon: Compass, title: lang === "ar" ? "استكشف وتعلّم" : "Explore & Learn", desc: lang === "ar" ? "خريطة مصر الحقيقية وجسم الإنسان الحقيقي والجدول الدوري — اضغط واتعلم والعب اختبارات سريعة" : "The real map of Egypt, the real human body and the periodic table — tap, learn and play quick quizzes", open: () => setExploreOpen(true) },
           { icon: Compass, title: t(lang, "tripTitle"), desc: t(lang, "tripCardDesc"), open: () => setTripsOpen(true) },
