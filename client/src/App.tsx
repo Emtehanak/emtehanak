@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
 Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
-CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home,
+CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home,
 Gauge, Hand, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, SpellCheck, Star, Sun, Timer,
@@ -65,6 +65,7 @@ import { MoonPhasesScreen } from "./MoonPhases";
 import { MarketSimScreen } from "./MarketSim";
 import { MeasureLabScreen } from "./MeasureLab";
 import { CellJourneyScreen } from "./CellJourney";
+import { ComputerJourneyScreen } from "./ComputerJourney";
 import { TreasureMapScreen } from "./TreasureMap";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
@@ -3317,6 +3318,7 @@ export function App() {
   const [marketOpen, setMarketOpen] = useState(false);
   const [measureOpen, setMeasureOpen] = useState(false);
   const [cellOpen, setCellOpen] = useState(false);
+  const [computerOpen, setComputerOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [logicPuzzlesOpen, setLogicPuzzlesOpen] = useState(false);
@@ -3356,7 +3358,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || treasureOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4572,6 +4574,27 @@ export function App() {
     );
   }
 
+  // Journey inside the computer (رحلة داخل الكمبيوتر): the student
+  // steps inside a drawn computer case and taps each part on the
+  // motherboard (power supply, processor, RAM, storage, graphics
+  // card, motherboard, cooling fan, ports) to learn its job — with
+  // a guided tour, an animated data journey that follows one photo
+  // from the power button to the screen, a discovery counter for
+  // the 8 parts, a label challenge on the drawing itself and a
+  // quick quiz. Opened from the lab folder's new technology &
+  // computers sub-folder. (First of the seven newly chosen
+  // features, 2026-12-05; the other six land one by one in later
+  // edits.)
+  if (computerOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <ComputerJourneyScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+          onClose={() => setComputerOpen(false)} />
+      </div>
+    );
+  }
+
   // Treasure map & coordinates (خريطة الكنز والإحداثيات): the
   // student hunts a buried treasure on a drawn desert-island map
   // and learns real navigation by using it — a tappable compass
@@ -5128,6 +5151,14 @@ export function App() {
           { icon: Compass, title: lang === "ar" ? "استكشف وتعلّم" : "Explore & Learn", desc: lang === "ar" ? "خريطة مصر الحقيقية وجسم الإنسان الحقيقي والجدول الدوري — اضغط واتعلم والعب اختبارات سريعة" : "The real map of Egypt, the real human body and the periodic table — tap, learn and play quick quizzes", open: () => setExploreOpen(true) },
           { icon: Compass, title: t(lang, "tripTitle"), desc: t(lang, "tripCardDesc"), open: () => setTripsOpen(true) },
           { icon: History, title: lang === "ar" ? "خط زمني تاريخي تفاعلي" : "Interactive History Timeline", desc: lang === "ar" ? "أحداث الحضارات والعصور مرتبة على خط زمني واحد من توحيد الملك مينا حتى ثورة 25 يناير — اضغط على أي حدث لقراءة قصته ومعلومة عنه وجواب على سؤاله" : "The events of civilisations and eras on one timeline, from King Menes uniting Egypt to the January 25 Revolution — tap any event to read its story, a fact about it, and answer its question", open: () => setTimelineOpen(true) },
+            ],
+          },
+          {
+            id: "lab-tech", icon: Cpu,
+            title: lang === "ar" ? "التقنية والحواسيب" : "Technology & Computers",
+            desc: lang === "ar" ? "رحلة داخل الكمبيوتر نفسه: أجزاؤه ووظيفة كل جزء ورحلة البيانات من زرار التشغيل للشاشة" : "A journey inside the computer itself: its parts, what each part does, and the data's trip from the power button to the screen",
+            cards: [
+          { icon: Cpu, title: lang === "ar" ? "رحلة داخل الكمبيوتر" : "Journey Inside the Computer", desc: lang === "ar" ? "ادخل جوه صندوق الكمبيوتر نفسه: لوحة أم مرسومة قدامك وكل جزء عليها (المعالج والذاكرة العشوائية ووحدة التخزين وكرت الشاشة ومزوّد الطاقة والمروحة والمنافذ…) بتضغط عليه في مكانه فتتعرف على وظيفته ولقبه ومعلومة عنه و«ماذا لو غاب؟» — مع جولة موجّهة جزء جزء، و«رحلة بيانات» متحركة بتتبع صورة وهي مسافرة من زرار التشغيل لحد الشاشة (طاقة ← تخزين ← ذاكرة ← معالج ← كرت شاشة ← الشاشة)، وعدّاد اكتشاف لـ٨ أجزاء، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط الجزء الصح على الرسم، واختبار سريع من ٦ أسئلة" : "Step inside the computer case itself: a drawn motherboard in front of you, and every part on it (the processor, RAM, the storage drive, the graphics card, the power supply, the fan, the ports…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided part-by-part tour, an animated “data journey” following one photo from the power button to the screen (power → storage → memory → processor → graphics card → screen), a discovery counter for 8 parts, a label challenge that hides the names and asks you to tap the right part on the drawing, and a quick 6-question quiz", open: () => setComputerOpen(true) },
             ],
           },
         ],
