@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 BadgeCheck, Bomb, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Compass,
-Crown, Feather, Flame, Gamepad2, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Layers, LayoutGrid, Lightbulb, ListOrdered,
+Crown, Feather, Flame, Gamepad2, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
 Magnet, Medal, Moon, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sparkles, Star, Sun, Swords, Target, Timer, Trophy, Type,
 Users, Volume2, VolumeX, X, Zap,
 } from "lucide-react";
@@ -161,6 +161,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Target, title: lang === "ar" ? "اختبار محاكاة حركة المقذوفات" : "Projectile motion simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "magnet":
       return { Icon: Magnet, title: lang === "ar" ? "اختبار مختبر المغناطيس والبوصلة" : "Magnet & compass lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "bridge":
+      return { Icon: Landmark, title: lang === "ar" ? "اختبار بناء الجسور" : "Bridge building quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":
