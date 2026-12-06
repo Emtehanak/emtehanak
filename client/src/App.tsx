@@ -86,6 +86,7 @@ import { FractionsGameScreen } from "./FractionsGame";
 import { StarMapScreen } from "./StarMap";
 import { CyberSafetyScreen } from "./CyberSafety";
 import { RhetoricWorkshopScreen } from "./RhetoricWorkshop";
+import { PoetryWorkshopScreen } from "./PoetryWorkshop";
 import { WeatherStationScreen } from "./WeatherStation";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
@@ -3430,6 +3431,7 @@ export function App() {
   const [starMapOpen, setStarMapOpen] = useState(false);
   const [cyberOpen, setCyberOpen] = useState(false);
   const [rhetoricOpen, setRhetoricOpen] = useState(false);
+  const [poetryOpen, setPoetryOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
   const [funcGraphOpen, setFuncGraphOpen] = useState(false);
@@ -3487,7 +3489,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4753,8 +4755,8 @@ export function App() {
   // badge. Opened from the lab folder's seasons, moon, flight,
   // space & market simulations sub-folder, beside the moon
   // phases. (Sixth of the seven newly chosen features,
-  // 2026-12-06; the poetry & rhyme workshop lands in a later
-  // edit.)
+  // 2026-12-06; the poetry & rhyme workshop has since landed
+  // as the seventh and last of the fourteen.)
   if (starMapOpen) {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
@@ -4807,6 +4809,38 @@ export function App() {
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         <RhetoricWorkshopScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
           onClose={() => setRhetoricOpen(false)} />
+      </div>
+    );
+  }
+
+  // Poetry & rhyme workshop (ورشة الشعر والقافية): a ديوان of
+  // twelve of the most famous verses in Arabic — the Mu'allaqa
+  // openers of Imru' al-Qays, Tarafa and Zuhayr, Antara, the two
+  // al-Mutanabbi verses, Abu Tammam, Abu Firas, Ibn Zaydun,
+  // al-Shafi'i, Shawqi and Hafiz Ibrahim — every verse with its
+  // poet, meter, rhyme letter (الروي) and a plain-language
+  // meaning; then three ear-training games over the real canon:
+  // complete-the-verse (the poet's own missing word, which must
+  // keep the meaning AND the rhyme), rhyme matching (same rawī,
+  // same closing music) and guess-the-meter over a board of the
+  // eight school meters drawn as تفعيلة beat strips (◡ short,
+  // ▬ long). Six learn cards (the verse's anatomy, the rhyme &
+  // rawī, absolute vs bound rhymes and التصريع, what a بحر is,
+  // the famous meters, memorising poetry), six challenges and
+  // an 8-question final quiz paying real points through
+  // recordChallengeResult (kind "poetry"). Progress persists
+  // on the device; finishing all six challenges earns the
+  // Poetry Star badge. Opened from the homework folder's
+  // language & translation sub-folder, beside the rhetoric
+  // workshop. (Seventh of the seven newly chosen features,
+  // 2026-12-06 — the last of the fourteen in the current queue;
+  // the daily-reward double-claim fix stays queued after it.)
+  if (poetryOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <PoetryWorkshopScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setPoetryOpen(false)} />
       </div>
     );
   }
@@ -5593,7 +5627,7 @@ export function App() {
       {
         id: "homework", icon: ClipboardList,
         title: lang === "ar" ? "الواجب والكتابة" : "Homework & Writing",
-        desc: lang === "ar" ? "مساعدة في الواجب والمسائل اللفظية والكتابة والإعراب وورشة البلاغة العربية وبناء الجمل الإنجليزية والترجمة بالصور" : "Help with homework, word problems, writing, i'rab parsing, the Arabic rhetoric workshop, English sentence building and photo translation",
+        desc: lang === "ar" ? "مساعدة في الواجب والمسائل اللفظية والكتابة والإعراب وورشة البلاغة العربية وورشة الشعر والقافية وبناء الجمل الإنجليزية والترجمة بالصور" : "Help with homework, word problems, writing, i'rab parsing, the Arabic rhetoric workshop, the poetry & rhyme workshop, English sentence building and photo translation",
         cards: [],
         subfolders: [
           {
@@ -5617,10 +5651,11 @@ export function App() {
           {
             id: "hw-lang", icon: Languages,
             title: lang === "ar" ? "اللغة والترجمة" : "Language & Translation",
-            desc: lang === "ar" ? "إعراب الجمل العربية وورشة البلاغة وبناء الجمل الإنجليزية وترجمة الصور" : "Arabic i'rab parsing, the rhetoric workshop, English sentence building and photo translation",
+            desc: lang === "ar" ? "إعراب الجمل العربية وورشة البلاغة وورشة الشعر والقافية وبناء الجمل الإنجليزية وترجمة الصور" : "Arabic i'rab parsing, the rhetoric workshop, the poetry & rhyme workshop, English sentence building and photo translation",
             cards: [
           { icon: SpellCheck, title: lang === "ar" ? "مساعد إعراب عربي" : "Arabic I'rab Helper", desc: lang === "ar" ? "اكتب أي جملة عربية والمساعد يعرب لك كل كلمة فيها إعرابًا كاملًا: وظيفتها وعلامة إعرابها وسبب الإعراب بجملة بسيطة — مع قاعدة ذهبية من الجملة" : "Type any Arabic sentence and the helper parses every word in full: its grammatical role, its case marker, and the reason for that role in one simple sentence — plus a golden rule from the sentence", open: () => setIrabOpen(true) },
           { icon: Feather, title: lang === "ar" ? "ورشة البلاغة العربية" : "Arabic Rhetoric Workshop", desc: lang === "ar" ? "ورشة بلاغة كاملة في خمسة دروس قصيرة: التشبيه بأركانه الأربعة وأنواعه (تام ومجمل وبليغ)، والاستعارة تصريحية ومكنية، والكناية بأنواعها الثلاثة (عن صفة وعن موصوف وعن نسبة)، وطريقة من ثلاث خطوات للتفريق بين الصور الثلاث، ولمسة بديعية (الطباق والمقابلة والجناس) — وكل درس بمثال محلّل وقاعدة ذهبية — ولعبة «خمّن الصورة»: ١٢ جملة تحدد صورتها وتتعلم نوعها بالظبط والدليل اللي فضحها — وطاولة «ابنِ تشبيهك»: اختار المشبه والأداة والمشبه به ووجه الشبه وشاهد التشبيه بيتركب قدامك وكل ركن متسمّي تحته — واختبار ختامي من ٨ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص المحطات الأربع واكسب شارة «نجم البلاغة»" : "A complete rhetoric workshop in five short lessons: the simile with its four pillars and kinds (complete, summarised, eloquent), the metaphor in its explicit and implicit forms, metonymy in its three kinds (attribute, thing described, attribution), a three-step method for telling the three figures apart, and a badi' touch (antithesis, parallelism, paronomasia) — each with an analysed example and a golden rule — the “Guess the Figure” game: 12 sentences whose figure you name, learning its exact subtype and the clue that gave it away — a “Build Your Own Simile” bench: pick the compared, the tool, the compared-to and the shared trait and watch the simile assemble with every pillar labelled beneath it — and an 8-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Rhetoric Star” badge for finishing all four stations", open: () => setRhetoricOpen(true) },
+          { icon: Feather, title: lang === "ar" ? "ورشة الشعر والقافية" : "Poetry & Rhyme Workshop", desc: lang === "ar" ? "ديوان فيه ١٢ بيتًا من أشهر أبيات العربية — مطالع معلقات امرئ القيس وطرفة وزهير، وعنترة والمتنبي وأبو تمام وأبو فراس وابن زيدون والشافعي وشوقي وحافظ إبراهيم — وكل بيت بشاعره وبحره ورويّ قافيته وشرح معناه بلغة بسيطة. وبعدين ثلاث ألعاب تدريب أذن على الشعر الحقيقي: «أكمل البيت» تكمل كلمة الشاعر الناقصة اللي تحافظ على المعنى والقافية معًا، و«مطابقة القوافي» تدوّر على الكلمة اللي بتقافي بجد (نفس الرويّ ونفس الموسيقى الختامية)، ولوحة البحور الثمانية المدرسية بتفعيلاتها مرسومة شرائط نغمات (◡ قصير و▬ طويل) ولعبة «خمّن البحر» على أبيات حقيقية — و٦ بطاقات تعلّم (تشريح البيت: الصدر والعجز، والقافية والرويّ وتسمية القصائد به، والمطلقة والمقيدة والتصريع، وإيه هو البحر والتفعيلة ومين وضع علم العروض، وأشهر البحور وسماعها، وكيف تحفظ الشعر) و٦ تحديات واختبار ختامي من ٨ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «نجم الشعر»" : "A Diwan of 12 of the most famous verses in Arabic — the Mu'allaqa openers of Imru' al-Qays, Tarafa and Zuhayr, Antara, al-Mutanabbi, Abu Tammam, Abu Firas, Ibn Zaydun, al-Shafi'i, Shawqi and Hafiz Ibrahim — every verse with its poet, its meter, its rhyme's rawī and a plain-language explanation of its meaning. Then three ear-training games over the real canon: “Complete the Verse”, filling in the poet's own missing word that keeps both the meaning and the rhyme; “Rhyme Matching”, hunting the word that truly rhymes (same rawī, same closing music); and a board of the eight school meters with their feet drawn as beat strips (◡ short, ▬ long) plus a “Guess the Meter” game over real verses — with 6 learn cards (the verse's anatomy: ṣadr and ʿajz; the rhyme and the rawī and how poems are named after it; absolute and bound rhymes and taṣrīʿ; what a meter and a foot are and who founded the science of ʿarūḍ; the famous meters and hearing them; and how to memorise poetry), 6 challenges and an 8-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Poetry Star” badge for finishing all six challenges", open: () => setPoetryOpen(true) },
           { icon: Blocks, title: lang === "ar" ? "بناء جمل إنجليزية" : "English Sentence Builder", desc: lang === "ar" ? "رتّب الكلمات الإنجليزية المتلخبطة لتكوين جمل صحيحة في ٣ مجموعات (المضارع البسيط، الماضي والمستقبل، الأسئلة والنفي) — كل كلمة بتتنطق وانت بتحطها، والجملة الصح بتتسمع كاملة مع شرح قاعدتها وتقطيعها لفاعل وفعل ومفعول" : "Arrange shuffled English words into correct sentences in 3 packs (present simple, past & future, questions & negatives) — every word is spoken as you place it, and a solved sentence is spoken in full with its grammar rule and its subject / verb / object parts explained", open: () => setSentenceBuilderOpen(true) },
           { icon: Languages, title: t(lang, "ptTitle"), desc: t(lang, "ptCardDesc"), open: () => setPhotoTranslateOpen(true) },
             ],

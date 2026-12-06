@@ -33,8 +33,8 @@
 // station earns the Star Guide badge. Opened from the lab
 // folder's seasons, moon, flight, space & market simulations
 // sub-folder, beside the moon phases. (Sixth of the seven newly
-// chosen features, 2026-12-06; the poetry & rhyme workshop lands
-// in a later edit.)
+// chosen features, 2026-12-06; the poetry & rhyme workshop has
+// since landed as the seventh and last of the fourteen.)
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
