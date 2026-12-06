@@ -110,6 +110,18 @@ function QuestsTab({ lang, token }: { lang: Lang; token: string }) {
         void queryClient.invalidateQueries({ queryKey: ["store"] });
         void queryClient.invalidateQueries({ queryKey: ["gameStats"] });
         void queryClient.invalidateQueries({ queryKey: ["me"] });
+      } else if (res.error === "already_claimed") {
+        // Claimed already — most likely from the student's other
+        // device. Refresh the box so it flips to its claimed state
+        // instead of sitting there looking unclaimed.
+        void queryClient.invalidateQueries({ queryKey: ["dailyReward"] });
+        void queryClient.invalidateQueries({ queryKey: ["gameStats"] });
+        void queryClient.invalidateQueries({ queryKey: ["me"] });
+      } else {
+        // e.g. 'sync_unavailable' on the Pages edition: the shared
+        // claim record could not be read, so nothing was awarded —
+        // say so instead of failing silently.
+        setMsg(t(lang, "friendsErrGeneric"));
       }
     },
     onError: () => setMsg(t(lang, "friendsErrGeneric")),

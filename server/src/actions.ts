@@ -762,7 +762,7 @@ function shiftLocalDate(d: string, delta: number): string {
 
 const gameResultSummarySchema = z.object({
   id: z.number(),
-  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano"]),
+  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves"]),
   subject: z.string(),
   grade: z.string(),
   points: z.number(),
@@ -2544,10 +2544,10 @@ async function insertPoolRow(
   // The Supabase mirror's game enum predates "studyroom", "speedread",
   // "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric",
   // "projectile", "magnet", "bridge", "photosynthesis", "fractions",
-  // "starmap", "poetry" and "volcano" —
+  // "starmap", "poetry", "volcano" and "soundwaves" —
   // those types stay local-only (the local row above is the source
   // of truth).
-  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace" && opts.gameType !== "cyber" && opts.gameType !== "rhetoric" && opts.gameType !== "projectile" && opts.gameType !== "magnet" && opts.gameType !== "bridge" && opts.gameType !== "photosynthesis" && opts.gameType !== "fractions" && opts.gameType !== "starmap" && opts.gameType !== "poetry" && opts.gameType !== "volcano") {
+  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace" && opts.gameType !== "cyber" && opts.gameType !== "rhetoric" && opts.gameType !== "projectile" && opts.gameType !== "magnet" && opts.gameType !== "bridge" && opts.gameType !== "photosynthesis" && opts.gameType !== "fractions" && opts.gameType !== "starmap" && opts.gameType !== "poetry" && opts.gameType !== "volcano" && opts.gameType !== "soundwaves") {
     try {
       await ctx.executePrivileged(PrivilegedContracts.supabaseSyncGameResult, {
         supabaseUserId: user.supabaseId,
@@ -2838,6 +2838,7 @@ const PLAYED_ROUND_TYPES: readonly string[] = [
   "starmap",
   "poetry",
   "volcano",
+  "soundwaves",
 ];
 // Pool rows that are payouts, not play: they never count as "points
 // earned by playing" or as rounds played inside quest progress.
@@ -11476,7 +11477,7 @@ export const Actions = {
 
   claimDailyReward: defineAction({
     description:
-      "Opens today's reward box: grants points that grow with the student's consecutive-claim-day streak (plus a bonus every 7th day) into the shared points pool, exactly once per local day. Claiming on back-to-back days builds the streak; skipping a day restarts it at 1 — unless the student holds a streak shield bought in the points store and missed exactly one day, in which case the shield is consumed and the streak continues (shieldUsed in the response).",
+      "Opens today's reward box: grants points that grow with the student's consecutive-claim-day streak (plus a bonus every 7th day) into the shared points pool, exactly once per local day PER ACCOUNT — the claim record lives on the server (daily_rewards, unique per user+day), so opening the platform on a second device can never grant the same day twice: the second device reads the same account record and gets 'already_claimed', and two claims racing in the same moment are stopped by the unique index (the losing insert is caught and answered 'already_claimed'). Claiming on back-to-back days builds the streak; skipping a day restarts it at 1 — unless the student holds a streak shield bought in the points store and missed exactly one day, in which case the shield is consumed and the streak continues (shieldUsed in the response).",
     request: z.object({
       token: tokenField,
       today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -11486,6 +11487,18 @@ export const Actions = {
       const user = await userForToken(ctx, args.token);
       if (!user) return { ok: false, error: "unauthorized", pointsAwarded: 0, streak: 0, shieldUsed: false };
       const db = ctx.db<typeof schema>();
+      // Any claim row for today — on ANY device — settles it. (Before
+      // the 2026-12-06 fix only the newest row was consulted and the
+      // insert below was unguarded, so two devices could both pass
+      // the check and both be paid.)
+      const todayRows = await db
+        .select()
+        .from(schema.dailyRewards)
+        .where(and(eq(schema.dailyRewards.userId, user.id), eq(schema.dailyRewards.localDate, args.today)))
+        .limit(1);
+      if (todayRows[0]) {
+        return { ok: false, error: "already_claimed", pointsAwarded: 0, streak: todayRows[0].streak, shieldUsed: false };
+      }
       const rows = await db
         .select()
         .from(schema.dailyRewards)
@@ -11493,14 +11506,13 @@ export const Actions = {
         .orderBy(desc(schema.dailyRewards.id))
         .limit(1);
       const last = rows[0];
-      if (last && last.localDate === args.today) {
-        return { ok: false, error: "already_claimed", pointsAwarded: 0, streak: last.streak, shieldUsed: false };
-      }
       let streak = last && last.localDate === shiftLocalDate(args.today, -1) ? last.streak + 1 : 1;
-      let shieldUsed = false;
+      // Exactly one missed day: a held streak shield would keep the
+      // streak going. The shield is only PEEKED here — it is consumed
+      // after the claim row is safely inserted, so a claim that loses
+      // the two-device race never burns a shield for nothing.
+      let shieldId: number | null = null;
       if (streak === 1 && last && last.localDate === shiftLocalDate(args.today, -2)) {
-        // Exactly one missed day: consume a held streak shield, if any,
-        // and keep the streak going instead of restarting it.
         const shields = await db
           .select({ id: schema.storePurchases.id })
           .from(schema.storePurchases)
@@ -11511,16 +11523,36 @@ export const Actions = {
           ))
           .limit(1);
         if (shields[0]) {
-          await db
-            .update(schema.storePurchases)
-            .set({ used: 1 })
-            .where(eq(schema.storePurchases.id, shields[0].id));
+          shieldId = shields[0].id;
           streak = last.streak + 1;
-          shieldUsed = true;
         }
       }
       const points = rewardPointsForStreak(streak);
-      await db.insert(schema.dailyRewards).values({ userId: user.id, localDate: args.today, streak, points });
+      // The claim row goes in FIRST, under the (user_id, local_date)
+      // unique index: if another device claimed in the meantime, this
+      // insert is the one that fails, and the answer is the same
+      // 'already_claimed' the pre-check above returns.
+      try {
+        await db.insert(schema.dailyRewards).values({ userId: user.id, localDate: args.today, streak, points });
+      } catch (e) {
+        const text = e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? "")}` : String(e);
+        if (text.includes("UNIQUE constraint failed")) {
+          const again = await db
+            .select()
+            .from(schema.dailyRewards)
+            .where(and(eq(schema.dailyRewards.userId, user.id), eq(schema.dailyRewards.localDate, args.today)))
+            .limit(1);
+          return { ok: false, error: "already_claimed", pointsAwarded: 0, streak: again[0]?.streak ?? streak, shieldUsed: false };
+        }
+        throw e;
+      }
+      const shieldUsed = shieldId !== null;
+      if (shieldId !== null) {
+        await db
+          .update(schema.storePurchases)
+          .set({ used: 1 })
+          .where(eq(schema.storePurchases.id, shieldId));
+      }
       await insertPoolRow(ctx, user, {
         gameType: "rewardbox",
         points,
@@ -13061,10 +13093,10 @@ export const Actions = {
 
   recordChallengeResult: defineAction({
     description:
-      "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, a solved educational chess puzzle, a finished multiplication-tables race, the cyber-safety final quiz, the Arabic rhetoric workshop's final quiz, or the projectile-motion simulation's final quiz, or the magnet & compass lab's final quiz, or the bridge building lab's final quiz, or the photosynthesis simulation's final quiz, or the visual fractions game's final quiz, or the star map & constellations' final quiz, or the poetry & rhyme workshop's final quiz, or the advanced volcano & earthquake simulation's final quiz — and awards its points server-side into the shared pool: mental math, dictation, speed reading, word building, the multiplication race, the cyber-safety quiz, the rhetoric quiz, the projectile quiz, the magnet quiz, the bridge quiz, the photosynthesis quiz, the fractions quiz, the star map quiz, the poetry quiz and the volcano & quake quiz pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
+      "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, a solved educational chess puzzle, a finished multiplication-tables race, the cyber-safety final quiz, the Arabic rhetoric workshop's final quiz, or the projectile-motion simulation's final quiz, or the magnet & compass lab's final quiz, or the bridge building lab's final quiz, or the photosynthesis simulation's final quiz, or the visual fractions game's final quiz, or the star map & constellations' final quiz, or the poetry & rhyme workshop's final quiz, or the advanced volcano & earthquake simulation's final quiz, or the advanced sound & waves lab's final quiz — and awards its points server-side into the shared pool: mental math, dictation, speed reading, word building, the multiplication race, the cyber-safety quiz, the rhetoric quiz, the projectile quiz, the magnet quiz, the bridge quiz, the photosynthesis quiz, the fractions quiz, the star map quiz, the poetry quiz, the volcano & quake quiz and the sound & waves quiz pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
     request: z.object({
       token: tokenField,
-      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano"]),
+      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves"]),
       correct: z.number().int().min(0).max(200),
       total: z.number().int().min(1).max(200),
       durationSec: z.number().int().min(0).max(86400),

@@ -22,7 +22,7 @@
 //   it is claimed by the first account that logs in on this data set).
 // - `settings`: key/value device preferences (theme, language).
 
-import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -180,7 +180,7 @@ export const gameResults = sqliteTable("game_results", {
   // pool, one adjustment row moves the account's points, level and rank
   // everywhere at once, and the row itself shows in the student's recent
   // results as an admin adjustment.
-  gameType: text("game_type", { enum: ["speed", "truefalse", "order", "match", "classify", "memory", "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots", "breakthrough", "ultimate", "quoridor", "snakes", "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano"] }).notNull(),
+  gameType: text("game_type", { enum: ["speed", "truefalse", "order", "match", "classify", "memory", "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots", "breakthrough", "ultimate", "quoridor", "snakes", "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves"] }).notNull(),
   // Dedupe reference for server-awarded match rows ("boardmatch:<id>" /
   // "duel:<id>"): a match's points are awarded exactly once per player.
   // Null for ordinary per-round results reported by the games themselves.
@@ -528,7 +528,15 @@ export const gameChallenges = sqliteTable("game_challenges", {
 // per local day. `streak` is the consecutive-claim-day count ending on
 // `local_date`; the granted points grow with the streak. The points
 // themselves live in the shared pool as a `game_results` row of type
-// "rewardbox" with ref `rewardbox:<local_date>`.
+// "rewardbox" with ref `rewardbox:<local_date>`. The (user_id,
+// local_date) unique index is the database-level guarantee behind
+// "exactly once per day per account": two devices claiming at the
+// same moment cannot both insert — the second insert fails and the
+// claim answers "already_claimed" (see claimDailyReward). Added
+// 2026-12-06 after the owner reported claiming the reward twice from
+// two devices; the migration first drops any duplicate rows the bug
+// already produced (keeping the newest row per day, the one the
+// streak math reads).
 export const dailyRewards = sqliteTable("daily_rewards", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   userId: integer("user_id").notNull(),
@@ -538,7 +546,9 @@ export const dailyRewards = sqliteTable("daily_rewards", {
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .$defaultFn(() => new Date()),
-});
+}, (t) => [
+  uniqueIndex("daily_rewards_user_day_unique").on(t.userId, t.localDate),
+]);
 
 // Teams (الفرق): a student creates a team (getting a shareable join
 // code) or joins one by code; one team per account at a time

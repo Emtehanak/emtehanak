@@ -4848,17 +4848,21 @@ export function App() {
     );
   }
 
-  // Sound & waves lab (مختبر الصوت والموجات): the student builds a
-  // real tone — frequency, amplitude and waveform — watches it draw
-  // itself on an oscilloscope and hears it through the device at the
-  // same moment, with live physics readouts (nearest musical note,
-  // wavelength, period), a hearing-range strip, a match-the-wave
-  // challenge and a quick quiz. Opened from the lab/explore folder.
+  // Advanced sound & waves lab (مختبر الصوت والموجات المتقدم): the
+  // wave bench (frequency / amplitude / waveform on an oscilloscope
+  // with real sound, pitch & loudness readouts, the hearing-range
+  // strip and the golden-wave match), a vibrating-strings station
+  // on the real string law f = (1/2L)·√(T/μ) with harmonics, an echo
+  // station timing the true round trip t = 2d/343, a Doppler
+  // pass-by station, six hands-on challenges and six learn cards,
+  // and an 8-question final quiz paying real points server-side
+  // through recordChallengeResult (kind "soundwaves"). Opened from
+  // the lab/explore folder.
   if (soundLabOpen) {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
-        <SoundLabScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+        <SoundLabScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
           onClose={() => setSoundLabOpen(false)} />
       </div>
     );
@@ -5778,7 +5782,7 @@ export function App() {
             title: lang === "ar" ? "الضوء والصوت والدوال" : "Light, Sound & Functions",
             desc: lang === "ar" ? "مختبر الصوت والموجات والضوء والعدسات والمرايا ورسم الدوال التفاعلي" : "The sound & waves lab, the light, lenses & mirrors lab and the interactive function grapher",
             cards: [
-          { icon: AudioLines, title: lang === "ar" ? "مختبر الصوت والموجات" : "Sound & Waves Lab", desc: lang === "ar" ? "اصنع صوتك بنفسك: اتحكم في التردد (٥٠–١٢٠٠ هرتز) والسعة وشكل الموجة (جيبية ومثلثة ومربعة ومنشارية) وشاهد الموجة بتترسم على شاشة راسم الذبذبات واسمعها حقيقي من جهازك في نفس اللحظة — مع أقرب نغمة موسيقية والطول الموجي وزمن الموجة، وشريط مدى سمع الإنسان من تحت الصوتية لفوق الصوتية، وتحدي مطابقة الموجة الذهبية واختبار سريع" : "Build your own sound: control the frequency (50–1,200 Hz), the amplitude and the waveform (sine, triangle, square and sawtooth), watch the wave draw itself on an oscilloscope and hear it for real from your device at the same moment — with the nearest musical note, the wavelength and the period, a human hearing-range strip from infrasound to ultrasound, a match-the-golden-wave challenge and a quick quiz", open: () => setSoundLabOpen(true) },
+          { icon: AudioLines, title: lang === "ar" ? "مختبر الصوت والموجات المتقدم" : "Advanced Sound & Waves Lab", desc: lang === "ar" ? "أربع محطات صوت حقيقية: (١) منضدة الموجات — اصنع صوتك بنفسك: اتحكم في التردد (٥٠–١٢٠٠ هرتز) والسعة وشكل الموجة (جيبية ومثلثة ومربعة ومنشارية) وشاهد الموجة بتترسم على شاشة راسم الذبذبات واسمعها حقيقي من جهازك في نفس اللحظة، مع أقرب نغمة موسيقية والطول الموجي وزمن الموجة وشدة الصوت التقريبية بالديسيبل وشريط مدى سمع الإنسان من تحت الصوتية لفوق الصوتية وتحدي مطابقة الموجة الذهبية؛ (٢) الأوتار المهتزة بقانون الوتر الحقيقي f = (1/2L)·√(T/μ) — غيّر الطول والشد والسمك وشاهد الموجة الواقفة وتوافقياتها واعزف النغمة اللي الفيزياء بتتوقعها، واضبط الوتر على «لا» ٤٤٠؛ (٣) الصدى — صفّق لحائط على مسافة تختارها واسمع الصدى بعد زمنه الحقيقي رايح جاي t = 2d/343 زي سونار السفن وخفافيش الليل؛ (٤) تأثير دوبلر — صفارة بتعدّي من جنبك بسرعة لحد ٦٠ م/ث فتتضغط موجاتها وهي جاية وتسمعها أحدّ وتتمدّد وهي ماشية. وبعدين ستة تحديات عملية وست بطاقات تعلّم واختبار ختامي من ٨ أسئلة بنقاط حقيقية وشارة «خبير الصوت والموجات»" : "Four real sound stations: (1) the wave bench — build your own sound: control the frequency (50–1,200 Hz), the amplitude and the waveform (sine, triangle, square and sawtooth), watch the wave draw itself on an oscilloscope and hear it for real from your device at the same moment, with the nearest musical note, the wavelength and the period, an approximate loudness in decibels, a human hearing-range strip from infrasound to ultrasound and the match-the-golden-wave challenge; (2) vibrating strings on the real string law f = (1/2L)·√(T/μ) — change the length, tension and thickness, watch the standing wave and its harmonics, pluck the exact note physics predicts, and tune the string to A 440; (3) the echo — clap toward a wall at a distance you choose and hear the echo after its true round-trip time t = 2d/343, like ships' sonar and bats at night; (4) the Doppler effect — a siren speeds past you at up to 60 m/s, its waves bunching up as it comes so you hear it higher and stretching as it leaves. Then six hands-on challenges, six learn cards, an 8-question final quiz paying real points and the “Sound & Waves Expert” badge", open: () => setSoundLabOpen(true) },
           { icon: Eye, title: lang === "ar" ? "مختبر الضوء والعدسات والمرايا" : "Light, Lenses & Mirrors Lab", desc: lang === "ar" ? "حرّك الجسم والعدسة أو المرآة بنفسك وشاهد الصورة وهي بتتكوّن قدامك لحظيًا: أربع محطات (عدسة محدبة ومقعرة ومرآة مقعرة ومحدبة)، والأشعة الأساسية الثلاثة بتترسم بقانون العدسات والمرايا الحقيقي — صورة حقيقية مقلوبة أو خيالية معتدلة، مكبرة أو مصغرة، مع بُعد الصورة والتكبير لحظيًا وبطاقة هوية للصورة وأوضاع الكتاب الجاهزة وتحدي الصورة الذهبية واختبار سريع" : "Move the object and the lens or mirror yourself and watch the image form live in front of you: four stations (convex and concave lenses, concave and convex mirrors) with the three principal rays traced by the real lens & mirror law — a real inverted image or a virtual upright one, magnified or shrunk, with the live image distance and magnification, an image identity card, ready textbook positions, a golden-image challenge and a quick quiz", open: () => setOpticsOpen(true) },
           { icon: TrendingUp, title: lang === "ar" ? "رسم بياني تفاعلي للدوال" : "Interactive Function Grapher", desc: lang === "ar" ? "حرّك معاملات الدالة بالمنزلقات وشاهد المنحنى وهو بيتحرك قدامك لحظيًا على المستوى الإحداثي: أربع عائلات من المنهج (خطية وتربيعية وقيمة مطلقة وجيبية) — مع المعادلة وهي بتتكتب لوحدها، والرأس والجذور والمميز كنقط على الرسم، وبطاقة هوية حية للمنحنى، ونقطة بتتزحلق على المنحنى تقرأ إحداثياتها، وتحدي مطابقة المنحنى الذهبي واختبار سريع" : "Steer a function's coefficients with sliders and watch the curve move in front of you in real time on the coordinate plane: four curriculum families (linear, quadratic, absolute value and sine) — with the equation writing itself, the vertex, roots and discriminant dotted on the graph, a live identity card for the curve, a point sliding along it reading its coordinates, a match-the-golden-curve challenge and a quick quiz", open: () => setFuncGraphOpen(true) },
             ],

@@ -5089,7 +5089,7 @@ const PLAYED_ROUND_TYPES_LOCAL: readonly string[] = [
   "speed", "truefalse", "order", "match", "classify", "memory",
   "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots",
   "breakthrough", "ultimate", "quoridor", "snakes",
-  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano",
+  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves",
 ];
 const PAYOUT_TYPES_LOCAL: readonly string[] = ["quest", "rewardbox", "friend", "admin", "season"];
 
@@ -5165,6 +5165,166 @@ function loadRewardClaims(userId: string): LocalRewardClaim[] {
 }
 function saveRewardClaims(userId: string, rows: LocalRewardClaim[]): void {
   writeJson(`${DATA_PREFIX}rewards.${userId}`, rows);
+}
+
+// ---------- daily reward: the SHARED claim record ----------
+//
+// The double-claim bug (owner's report, 2026-12-06): the claim
+// calendar above lives in THIS device's storage, so a student signed
+// in on two devices saw an unclaimed box on both and was paid twice.
+// But every claim already writes a SHARED record: its points are
+// mirrored to the account's Supabase `game_results` as a `rewardbox`
+// row, like every other game result (the hosted edition's claims
+// land there too, through its own mirror). The fix reads that shared
+// record back and merges it into the local calendar before the box
+// is shown or claimed:
+//
+//   • getDailyReward merges (throttled) — a box claimed on the other
+//     device shows as claimed here.
+//   • claimDailyReward merges FORCED (a fresh read) and refuses to
+//     decide while the shared record is unreadable
+//     ('sync_unavailable'): an exactly-once grant cannot be decided
+//     from one device's memory alone. The claim's own mirror write
+//     is awaited and verified, so by the time a claim reports
+//     success, the shared record the other device checks is there.
+//   • A merged day keeps the points its shared row carries; its
+//     streak is rebuilt from the calendar (consecutive day →
+//     previous streak + 1; a two-day gap whose points match the
+//     continued streak's reward → the streak-shield case, also + 1;
+//     anything else restarts at 1), so the streak continues across
+//     devices exactly like on one device.
+//
+// Honest limits: two devices tapping claim in the very same seconds
+// can still both pass the read before either write lands (the
+// shared table offers the client no uniqueness constraint to lean
+// on), and a claim whose mirror write is still queued in the outbox
+// is invisible to the other device until this one reconnects. The
+// reported case — claim on one device, then open the other — is
+// closed.
+
+/** The device-local calendar day a shared row was written on — the
+ *  same local-day basis the `today` arg uses. */
+function localDayOfTimestamp(iso: unknown): string {
+  if (typeof iso !== "string") return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/** The account's shared rewardbox rows, oldest first — or null when
+ *  the read itself failed (offline / refused), which callers must
+ *  never mistake for "no claims". */
+async function fetchRemoteRewardRows(session: SbSession): Promise<Record<string, unknown>[] | null> {
+  try {
+    const res = await sbFetch(
+      `/rest/v1/game_results?select=points,created_at&user_id=eq.${session.userId}&game=eq.rewardbox&order=created_at.asc&limit=1000`,
+      { method: "GET" },
+      session.accessToken,
+    );
+    if (!sbOk(res) || !Array.isArray(res.body)) return null;
+    return res.body as Record<string, unknown>[];
+  } catch {
+    return null;
+  }
+}
+
+/** Folds shared rewardbox rows into the local claim calendar: days
+ *  this device never recorded are added with the row's points and a
+ *  streak rebuilt from the calendar (see the section note). Days
+ *  already recorded locally keep their exact local streak/points. */
+function mergeRemoteRewardClaims(session: SbSession, rows: Record<string, unknown>[]): LocalRewardClaim[] {
+  const local = loadRewardClaims(session.userId);
+  const byDay = new Map(local.map((c) => [c.localDate, c]));
+  let changed = false;
+  for (const r of rows) {
+    const day = localDayOfTimestamp(r.created_at);
+    const pts = num(r.points);
+    if (!day || pts <= 0 || byDay.has(day)) continue;
+    byDay.set(day, { localDate: day, streak: 0, points: pts });
+    changed = true;
+  }
+  if (!changed) return local;
+  const sorted = [...byDay.values()].sort((a, b) => a.localDate.localeCompare(b.localDate));
+  const out: LocalRewardClaim[] = [];
+  for (const c of sorted) {
+    if (c.streak > 0) {
+      out.push(c);
+      continue;
+    }
+    const prev = out[out.length - 1];
+    let streak = 1;
+    if (prev) {
+      if (c.localDate === shiftLocalDate(prev.localDate, 1)) streak = prev.streak + 1;
+      else if (c.localDate === shiftLocalDate(prev.localDate, 2) && c.points === rewardPointsForStreakLocal(prev.streak + 1)) streak = prev.streak + 1;
+    }
+    out.push({ localDate: c.localDate, streak, points: c.points });
+  }
+  saveRewardClaims(session.userId, out);
+  return out;
+}
+
+const rewardSyncAt = new Map<string, number>();
+const rewardSyncInflight = new Map<string, Promise<{ claims: LocalRewardClaim[]; remoteOk: boolean }>>();
+
+/** Merges the shared claim record into this device's calendar.
+ *  `remoteOk` is false when the shared record could not be read —
+ *  the returned claims are then this device's local ones only, and
+ *  the claim path treats that as "cannot decide yet". Concurrent
+ *  callers share one in-flight read. */
+async function syncRewardClaims(
+  session: SbSession,
+  force: boolean,
+): Promise<{ claims: LocalRewardClaim[]; remoteOk: boolean }> {
+  const lastAt = rewardSyncAt.get(session.userId) ?? 0;
+  if (!force && Date.now() - lastAt < 30_000) {
+    return { claims: loadRewardClaims(session.userId), remoteOk: true };
+  }
+  const running = rewardSyncInflight.get(session.userId);
+  if (running) return running;
+  const run = (async (): Promise<{ claims: LocalRewardClaim[]; remoteOk: boolean }> => {
+    const rows = await fetchRemoteRewardRows(session);
+    if (!rows) return { claims: loadRewardClaims(session.userId), remoteOk: false };
+    rewardSyncAt.set(session.userId, Date.now());
+    return { claims: mergeRemoteRewardClaims(session, rows), remoteOk: true };
+  })();
+  rewardSyncInflight.set(session.userId, run);
+  try {
+    return await run;
+  } finally {
+    rewardSyncInflight.delete(session.userId);
+  }
+}
+
+/** Awards a daily-reward claim's points like awardPoolPoints, but
+ *  the mirror write is awaited and verified: the shared row is the
+ *  record the next device checks, so the claim reports success only
+ *  once that record exists. A failed write falls back to the durable
+ *  outbox, exactly like mirrorGameResult. */
+async function awardRewardClaimPoints(
+  session: SbSession,
+  opts: { points: number; ref: string; localDate: string },
+): Promise<number> {
+  const refs = loadPoolRefs(session.userId);
+  if (typeof refs[opts.ref] === "number") return refs[opts.ref]!;
+  addGameRow(session.userId, {
+    gameType: "rewardbox",
+    subject: "rewardbox",
+    grade: "",
+    points: opts.points,
+    correct: 0,
+    total: 0,
+    dailyBonus: false,
+    localDate: opts.localDate,
+  });
+  refs[opts.ref] = opts.points;
+  savePoolRefs(session.userId, refs);
+  if (opts.points !== 0 && !(await postGameRow(session, "rewardbox", opts.points))) {
+    enqueueOutbox(session, { kind: "game", game: "rewardbox", points: opts.points, subject: "", score: 0, total: 0 });
+    void flushOutbox(session);
+  }
+  return opts.points;
 }
 
 type SeasonKeyLocal = "school" | "midyear" | "ramadan" | "final";
@@ -5265,7 +5425,10 @@ function pushNotification(userId: string, kind: string, ref: string, meta: Recor
 
 async function materializeNotifications(session: SbSession, today: string): Promise<void> {
   const userId = session.userId;
-  const claims = loadRewardClaims(userId);
+  // Merged with the shared claim record (throttled), so a box
+  // claimed on another device does not raise a "reward waiting"
+  // notification here.
+  const { claims } = await syncRewardClaims(session, false);
   if (!claims.some((c) => c.localDate === today)) {
     pushNotification(userId, "reward", `reward:${today}`);
   }
@@ -5346,7 +5509,9 @@ Object.assign(handlers, {
     const session = await currentSession();
     if (!session) return empty;
     const today = todayArg(args);
-    const claims = loadRewardClaims(session.userId);
+    // Merge the account's shared claim record first (throttled): a
+    // box claimed on another device shows as claimed here.
+    const { claims } = await syncRewardClaims(session, false);
     const last = claims[claims.length - 1];
     if (!last) return { ...empty, ok: true };
     if (last.localDate === today) {
@@ -5380,7 +5545,17 @@ Object.assign(handlers, {
     const session = await currentSession();
     if (!session) return { ok: false, error: "unauthorized", pointsAwarded: 0, streak: 0, shieldUsed: false };
     const today = todayArg(args);
-    const claims = loadRewardClaims(session.userId);
+    // Decide from the account's SHARED claim record, freshly read —
+    // never from this device's calendar alone (that was the
+    // two-device double-claim bug). While the shared record is
+    // unreadable the claim cannot be decided safely, so it refuses
+    // with 'sync_unavailable' and awards nothing; the student simply
+    // taps again once the connection is back.
+    const synced = await syncRewardClaims(session, true);
+    if (!synced.remoteOk) {
+      return { ok: false, error: "sync_unavailable", pointsAwarded: 0, streak: 0, shieldUsed: false };
+    }
+    const claims = synced.claims;
     const last = claims[claims.length - 1];
     if (last && last.localDate === today) {
       return { ok: false, error: "already_claimed", pointsAwarded: 0, streak: last.streak, shieldUsed: false };
@@ -5400,10 +5575,13 @@ Object.assign(handlers, {
     const points = rewardPointsForStreakLocal(streak);
     claims.push({ localDate: today, streak, points });
     saveRewardClaims(session.userId, claims);
-    awardPoolPoints(session, {
-      gameType: "rewardbox", points, ref: `rewardbox:${today}`, subject: "rewardbox", localDate: today,
+    // Awaited, verified shared write (see awardRewardClaimPoints):
+    // the claim is only reported once the record other devices
+    // check actually exists.
+    const awarded = await awardRewardClaimPoints(session, {
+      points, ref: `rewardbox:${today}`, localDate: today,
     });
-    return { ok: true, error: null, pointsAwarded: points, streak, shieldUsed };
+    return { ok: true, error: null, pointsAwarded: awarded, streak, shieldUsed };
   },
 
   // ----- seasonal challenges -----
