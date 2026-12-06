@@ -1,6 +1,8 @@
-// محاكاة البراكين والزلازل — volcano & earthquake simulation.
+// محاكاة البراكين والزلازل المتقدمة — the ADVANCED volcano &
+// earthquake simulation (queue #8 of 14, 2026-12-06).
 //
-// An interactive earth-science lab in four stations plus a quiz:
+// An interactive earth-science lab in four stations, a challenges
+// & learn-cards station and a points-paying final quiz:
 //  1) طبقات الأرض — a tappable cross-section of the Earth (crust,
 //     mantle, outer core, inner core) with real thicknesses,
 //     temperatures, states and the job each layer does.
@@ -16,18 +18,29 @@
 //  4) الزلزال — set magnitude, depth and place, trigger the quake
 //     and watch the city shake, the seismic waves spread and the
 //     real effects (and tsunami risk at sea) unfold.
-//  5) اختبار سريع — six curriculum questions tying it all together.
-// Best quiz score and finished experiments live on the device, in
-// the same style as the plant simulation and the crossword. All
+//  5) التحديات وبطاقات التعلّم — six hands-on challenges measured
+//     against the simulation's own models (see every layer, try
+//     every boundary, produce three different eruption types,
+//     raise a Plinian giant, trigger a tsunami-risk quake, shake
+//     the ground five times) and six learn cards.
+//  6) الاختبار الختامي — six curriculum questions paying real
+//     points through recordChallengeResult (kind "volcano").
+// Progress persists on the device (localStorage key
+// volcanoquake.v2, migrated from the original simulation's v1
+// store); finishing every station (6/6 challenges, 6/6 cards,
+// quiz best ≥ 5/6) earns the Volcano & Quake Expert badge. All
 // content is built-in curriculum science; nothing is fetched.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-Activity, AlertTriangle, ArrowLeftRight, ArrowRight, BookOpen, Check,
-ChevronLeft, ChevronRight, Flame, Gauge, Home, Layers, Lightbulb,
+Activity, AlertTriangle, ArrowLeftRight, ArrowRight, BadgeCheck, BookOpen, Check,
+ChevronLeft, ChevronRight, Flame, Gauge, Home, Layers, Lightbulb, ListChecks,
 Moon, Mountain, RotateCcw, ShieldCheck, Sparkles, Sun, Trophy,
 Waves, X, Zap,
 } from "lucide-react";
+import { api } from "./api";
+import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
@@ -296,30 +309,170 @@ const QUIZ: QuizQ[] = [
     whyAr: "الضغط في قلب الأرض أكبر من ضغط سطحها بملايين المرات، والضغط ده بيضغط الذرات ويثبّتها مكانها فالمعدن بيبقى صلب مهما سخن.",
     whyEn: "Pressure at Earth's centre is millions of times the surface pressure; it squeezes the atoms and locks them in place, so the metal stays solid however hot it gets.",
   },
+  {
+    qAr: "زلزال قوته ٧ ريختر بيطلّع طاقة أد إيه مقارنة بزلزال قوته ٥؟",
+    qEn: "How much more energy does a magnitude 7 quake release than a magnitude 5?",
+    optionsAr: ["ضعفين", "حوالي ١٠ أضعاف", "حوالي ١٠٠٠ ضعف", "نفس الطاقة"],
+    optionsEn: ["Twice as much", "About 10 times", "About 1,000 times", "The same energy"],
+    answer: 2,
+    whyAr: "مقياس ريختر لوغاريتمي: كل درجة زيادة بتضرب الطاقة في حوالي ٣٢. درجتين (من ٥ لـ٧) يعني ٣٢ × ٣٢ ≈ ١٠٠٠ مرة — عشان كده الفرق بين «قوي» و«عظيم» مرعب.",
+    whyEn: "The Richter scale is logarithmic: each whole step multiplies the energy by about 32. Two steps (5 to 7) mean 32 × 32 ≈ 1,000 times — which is why the gap between “strong” and “great” is terrifying.",
+  },
+  {
+    qAr: "حسيت بزلزال وانت على شاطئ البحر — أول حاجة تعملها إيه؟",
+    qEn: "You feel an earthquake while you are at the beach — what is the first thing to do?",
+    optionsAr: ["تستنى تحذير رسمي", "تجري فورًا لأرض عالية بعيدًا عن البحر", "تنزل تستخبى في الماء", "تصوّر الموجة بالموبايل"],
+    optionsEn: ["Wait for an official warning", "Run at once to high ground away from the sea", "Hide in the water", "Film the wave on your phone"],
+    answer: 1,
+    whyAr: "الزلزال القوي على الشاطئ هو نفسه تحذير التسونامي الطبيعي: الموجة ممكن توصل في دقائق، والقاعدة الذهبية هي الجري فورًا لأرض عالية من غير انتظار أي تحذير.",
+    whyEn: "A strong quake at the beach is nature's own tsunami warning: the wave can arrive within minutes, and the golden rule is to run to high ground at once without waiting for any warning.",
+  },
 ];
 
 // ------------------------------------------------------------------
-// Persistence — best quiz score + explored stations, on the device.
+// 6) Learn cards
 // ------------------------------------------------------------------
-const STORE_KEY = "emtehanak.volcanoquake.v1";
-interface VqBest { bestQuiz: number; eruptions: number; quakes: number; boundariesSeen: number }
-function loadBest(): VqBest {
+const CARDS: {
+  id: string; icon: typeof Layers;
+  titleAr: string; titleEn: string;
+  bodyAr: string; bodyEn: string;
+  ruleAr: string; ruleEn: string;
+}[] = [
+  {
+    id: "k1", icon: ArrowLeftRight,
+    titleAr: "إيه اللي بيحرّك الصفائح أصلًا؟", titleEn: "What actually moves the plates?",
+    bodyAr: "تحت القشرة، صخور الوشاح سخنة لدرجة إنها بتتدفق ببطء شديد في دوّامات ضخمة اسمها تيارات الحمل: الصخر الساخن الخفيف بيطلع لفوق، وبيبرد وينزل لتحت، في ساقية ما بتقفش. الصفائح راكبة فوق الساقية دي زي ألواح خشب على ماء بيغلي — بتتحرك من ٢ لـ١٠ سنتيمترات في السنة، وهي دي القوة اللي بتبني الجبال وتفتح المحيطات وتفجّر البراكين.",
+    bodyEn: "Beneath the crust, mantle rock is so hot it creeps in huge slow swirls called convection currents: hot light rock rises, cools and sinks, in a wheel that never stops. The plates ride on that wheel like planks on simmering water — moving 2 to 10 centimetres a year — and that is the force that builds mountains, opens oceans and feeds volcanoes.",
+    ruleAr: "تيارات الحمل في الوشاح هي محرك الصفائح — والصفيحة راكب، مش سائق.",
+    ruleEn: "Mantle convection is the plates' engine — a plate is a passenger, not the driver.",
+  },
+  {
+    id: "k2", icon: Gauge,
+    titleAr: "مقياس ريختر: ليه درجة واحدة فرق مرعب؟", titleEn: "The Richter scale: why is one step terrifying?",
+    bodyAr: "ريختر مقياس لوغاريتمي، مش مسطرة عادية: كل درجة زيادة معناها اهتزاز أرضي أكبر ١٠ مرات، وطاقة منطلقة أكبر حوالي ٣٢ مرة. فزلزال ٦ مش «أقوى شوية» من زلزال ٥ — هو أقوى منه بـ٣٢ مرة في الطاقة. وأقوى زلزال اتسجل في التاريخ كان ٩.٥ في تشيلي سنة ١٩٦٠، وطاقته تعادل ملايين القنابل الذرية.",
+    bodyEn: "Richter is a logarithmic scale, not an ordinary ruler: each whole step means 10 times the ground shaking and about 32 times the released energy. A magnitude 6 is not “a bit stronger” than a 5 — it releases 32 times its energy. The strongest quake ever recorded was 9.5 in Chile in 1960, with energy equal to millions of atomic bombs.",
+    ruleAr: "كل درجة ريختر = اهتزاز ×١٠ وطاقة ×٣٢ تقريبًا.",
+    ruleEn: "Each Richter step = ×10 shaking and about ×32 energy.",
+  },
+  {
+    id: "k3", icon: Flame,
+    titleAr: "أنواع الثوران الأربعة ومؤشر VEI", titleEn: "The four eruption types and the VEI",
+    bodyAr: "العلماء بيصنّفوا الثورانات بقوتها على مؤشر الانفجارية البركانية VEI من ٠ لـ٨، وهو لوغاريتمي برضه (كل درجة = حجم مقذوفات أكبر ١٠ مرات). الهاوايي (VEI ١) أنهار لافا هادية، والسترومبولي (٢) نوافير نار، والفولكاني (٣) انفجارات ورماد، والبليني (٥ فأكثر) أعمدة رماد توصل لعشرات الكيلومترات — زي فيزوف اللي دفن بومبي سنة ٧٩م. اللي بيقرر النوع: لزوجة الماجما وغازاتها.",
+    bodyEn: "Scientists grade eruptions on the Volcanic Explosivity Index, VEI 0 to 8 — also logarithmic (each step = 10 times the ejected volume). Hawaiian (VEI 1) is gentle lava rivers, Strombolian (2) fire fountains, Vulcanian (3) explosions and ash, and Plinian (5+) ash columns tens of kilometres high — like Vesuvius, which buried Pompeii in 79 CE. What decides the type: the magma's stickiness and its gases.",
+    ruleAr: "اللزوجة والغاز بيحددوا النوع — وVEI بيقيس القوة بدرجات لوغاريتمية.",
+    ruleEn: "Stickiness and gas decide the type — and VEI grades the power in logarithmic steps.",
+  },
+  {
+    id: "k4", icon: Waves,
+    titleAr: "إزاي بييجي التسونامي؟", titleEn: "How does a tsunami happen?",
+    bodyAr: "التسونامي مش موجة رياح عادية: هو عمود الماء كله من القاع للسطح بيتحرك. لما زلزال قوي وضحل يضرب تحت البحر ويرفع قاع البحر أو ينزّله فجأة، الماء كله بيندفع، والموجة بتجري في عرض المحيط بسرعة الطيارة (لحد ٨٠٠ كم/ساعة) وهي صغيرة، لكن لما تقرب من الشاطئ الضحل بتبطأ وتعلى لحد ما تبقى جدار ماء بارتفاع مبنى. في المحيط المفتوح ممكن تعدي من تحت سفينة من غير ما حد يحس!",
+    bodyEn: "A tsunami is not an ordinary wind wave: the whole water column, floor to surface, moves. When a powerful shallow undersea quake suddenly lifts or drops the sea floor, all that water is shoved aside and races across the ocean at jet speed (up to 800 km/h) while still small — but near a shallow shore it slows and rears up into a wall of water as tall as a building. In the open ocean it can pass under a ship unnoticed!",
+    ruleAr: "تسونامي = زلزال قوي + ضحل + تحت البحر + حركة رأسية للقاع.",
+    ruleEn: "Tsunami = a powerful + shallow + undersea quake + a vertical shift of the floor.",
+  },
+  {
+    id: "k5", icon: Activity,
+    titleAr: "البؤرة والمركز السطحي والعمق", titleEn: "Focus, epicentre and depth",
+    bodyAr: "الزلزال بيبدأ في نقطة جوه الأرض اسمها البؤرة (أو المركز الباطني)، والنقطة اللي فوقها على السطح بالضبط اسمها المركز السطحي — وأقوى اهتزاز بيكون حواليها. العمق بيفرق جدًا: الزلزال الضحل (أقل من ٧٠ كم) بيضرب السطح بعنف مركز، والعميق (أكتر من ٣٠٠ كم) طاقته بتتوزع على مساحة واسعة فبيتحس من بعيد لكن باهتزاز أضعف. أعمق زلازل الأرض بتوصل لحوالي ٧٠٠ كم — جوه الوشاح نفسه.",
+    bodyEn: "An earthquake starts at a point inside the Earth called the focus (or hypocentre), and the point exactly above it on the surface is the epicentre — where the strongest shaking happens. Depth matters enormously: a shallow quake (under 70 km) hammers the surface above it, while a deep one (over 300 km) spreads its energy over a vast area, so it is felt far away but more weakly. Earth's deepest quakes reach about 700 km — inside the mantle itself.",
+    ruleAr: "البؤرة جوه، والمركز السطحي فوقها — وكل ما الزلزال ضحل، ضربته على السطح أعنف.",
+    ruleEn: "The focus is below, the epicentre above it — and the shallower the quake, the harder the surface is hit.",
+  },
+  {
+    id: "k6", icon: Mountain,
+    titleAr: "مصر على خريطة الزلازل والبراكين", titleEn: "Egypt on the quake & volcano map",
+    bodyAr: "مصر قاعدة على الصفيحة الأفريقية قريب من مكانين نشطين: صدع البحر الأحمر (حد تباعدي بيوسع البحر الأحمر وخليج العقبة كل سنة شوية، وبراكينه النائمة على الشواطئ) وقوس قبرص وهيلاس في البحر المتوسط (حد تقاربي شمالنا). زلزال القاهرة ١٩٩٢ (٥.٨ ريختر، مركزه قرب دهشور) فكّر الكل إن العمق الضحل والقرب من المدن أهم من الرقم نفسه: قوته متوسطة لكن أثره كان كبير عشان كان قريب وضحل وتحت مدينة مزدحمة.",
+    bodyEn: "Egypt sits on the African plate near two active places: the Red Sea rift (a divergent boundary slowly widening the Red Sea and the Gulf of Aqaba, with sleeping volcanoes on its shores) and the Cyprus–Hellenic arc in the Mediterranean (a convergent boundary to our north). The 1992 Cairo earthquake (magnitude 5.8, epicentre near Dahshur) taught everyone that shallow depth and nearness to cities matter more than the number itself: its strength was moderate, but its effect was large because it was close, shallow and under a crowded city.",
+    ruleAr: "الخطر مش في الرقم بس — القرب والعمق والازدحام بيقرروا حجم الكارثة.",
+    ruleEn: "Danger is not the number alone — nearness, depth and crowding decide the disaster's size.",
+  },
+];
+
+// ------------------------------------------------------------------
+// 7) Challenges — every threshold is reachable in the stations
+// above, measured against the simulation's own models: all four
+// layers can be opened, all three boundaries tried, the eruption
+// model yields four distinct VEI types (Hawaiian at low
+// silica/gas/pressure, Plinian VEI 5 at high ones), a tsunami
+// needs a shallow sea quake of 7+, and quakes can be re-triggered
+// freely.
+// ------------------------------------------------------------------
+const CHALLENGES: { id: string; titleAr: string; titleEn: string }[] = [
+  { id: "c1", titleAr: "مستكشف الطبقات: افتح طبقات الأرض الأربع كلها", titleEn: "Layer explorer: open all four of Earth's layers" },
+  { id: "c2", titleAr: "مهندس الصفائح: جرّب حدود الصفائح الثلاثة", titleEn: "Plate engineer: try all three plate boundaries" },
+  { id: "c3", titleAr: "سيد الثورانات: اعمل ٣ أنواع ثوران مختلفة", titleEn: "Eruption master: produce 3 different eruption types" },
+  { id: "c4", titleAr: "صانع العمالقة: فجّر ثورانًا بلينيًا (VEI ٥)", titleEn: "Giant maker: erupt a Plinian eruption (VEI 5)" },
+  { id: "c5", titleAr: "راصد التسونامي: اعمل زلزالًا بخطر تسونامي", titleEn: "Tsunami watcher: trigger a tsunami-risk quake" },
+  { id: "c6", titleAr: "هزّاز الأرض: اعمل ٥ زلازل", titleEn: "Ground shaker: trigger 5 earthquakes" },
+];
+
+function challengesOf(s: VqStore): string[] {
+  const done: string[] = [];
+  if (s.layersSeen.length >= LAYERS.length) done.push("c1");
+  if (s.boundariesSeen >= BOUNDARIES.length) done.push("c2");
+  if (s.eruptionVeis.length >= 3) done.push("c3");
+  if (s.eruptionVeis.includes(5)) done.push("c4");
+  if (s.tsunamiSeen) done.push("c5");
+  if (s.quakes >= 5) done.push("c6");
+  return done;
+}
+
+// ------------------------------------------------------------------
+// Persistence — progress on the device (v2 store; the original
+// simulation's v1 best-score record migrates forward on load).
+// ------------------------------------------------------------------
+const STORE_KEY = "volcanoquake.v2";
+const LEGACY_STORE_KEY = "emtehanak.volcanoquake.v1";
+interface VqStore {
+  bestQuiz: number; eruptions: number; quakes: number; boundariesSeen: number;
+  layersSeen: string[]; eruptionVeis: number[]; tsunamiSeen: boolean;
+  cardsRead: string[]; master: boolean;
+}
+const EMPTY_STORE: VqStore = {
+  bestQuiz: 0, eruptions: 0, quakes: 0, boundariesSeen: 0,
+  layersSeen: [], eruptionVeis: [], tsunamiSeen: false, cardsRead: [], master: false,
+};
+function withMaster(s: VqStore): VqStore {
+  return {
+    ...s,
+    master: challengesOf(s).length >= CHALLENGES.length
+      && s.cardsRead.length >= CARDS.length
+      && s.bestQuiz >= 5,
+  };
+}
+function loadBest(): VqStore {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    const p: unknown = raw ? JSON.parse(raw) : null;
-    if (p && typeof p === "object") {
-      const o = p as Partial<VqBest>;
-      return {
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<VqStore>;
+      return withMaster({
+        bestQuiz: typeof p.bestQuiz === "number" ? p.bestQuiz : 0,
+        eruptions: typeof p.eruptions === "number" ? p.eruptions : 0,
+        quakes: typeof p.quakes === "number" ? p.quakes : 0,
+        boundariesSeen: typeof p.boundariesSeen === "number" ? p.boundariesSeen : 0,
+        layersSeen: Array.isArray(p.layersSeen) ? p.layersSeen.filter((x): x is string => typeof x === "string") : [],
+        eruptionVeis: Array.isArray(p.eruptionVeis) ? p.eruptionVeis.filter((x): x is number => typeof x === "number") : [],
+        tsunamiSeen: p.tsunamiSeen === true,
+        cardsRead: Array.isArray(p.cardsRead) ? p.cardsRead.filter((x): x is string => typeof x === "string") : [],
+        master: p.master === true,
+      });
+    }
+    // First v2 load: carry the original simulation's record forward.
+    const legacyRaw = localStorage.getItem(LEGACY_STORE_KEY);
+    if (legacyRaw) {
+      const o = JSON.parse(legacyRaw) as Partial<VqStore>;
+      return withMaster({
+        ...EMPTY_STORE,
         bestQuiz: typeof o.bestQuiz === "number" ? o.bestQuiz : 0,
         eruptions: typeof o.eruptions === "number" ? o.eruptions : 0,
         quakes: typeof o.quakes === "number" ? o.quakes : 0,
         boundariesSeen: typeof o.boundariesSeen === "number" ? o.boundariesSeen : 0,
-      };
+      });
     }
   } catch { /* private mode */ }
-  return { bestQuiz: 0, eruptions: 0, quakes: 0, boundariesSeen: 0 };
+  return { ...EMPTY_STORE };
 }
-function saveBest(v: VqBest) {
+function saveBest(v: VqStore) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch { /* private mode */ }
 }
 
@@ -571,19 +724,21 @@ function QuakeDrawing({ mag, shaking, place }: { mag: number; shaking: boolean; 
 // ------------------------------------------------------------------
 // Screen
 // ------------------------------------------------------------------
-type TabId = "layers" | "plates" | "volcano" | "quake" | "quiz";
+type TabId = "layers" | "plates" | "volcano" | "quake" | "learn" | "quiz";
 
-export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
+export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, token, onClose }: {
   lang: Lang;
   theme: "light" | "dark";
   onToggleTheme: () => void;
+  token: string | null;
   onClose: () => void;
 }) {
   const BackIcon = lang === "ar" ? ChevronRight : ChevronLeft;
   const [tab, setTab] = useState<TabId>("layers");
-  const [best, setBest] = useState<VqBest>(loadBest);
-  const bump = (patch: Partial<VqBest>) => setBest((prev) => {
-    const next = { ...prev, ...patch };
+  const [best, setBest] = useState<VqStore>(loadBest);
+  const bump = (patch: Partial<VqStore> | ((prev: VqStore) => Partial<VqStore>)) => setBest((prev) => {
+    const p = typeof patch === "function" ? patch(prev) : patch;
+    const next = withMaster({ ...prev, ...p });
     saveBest(next);
     return next;
   });
@@ -591,6 +746,12 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
   // layers
   const [layerId, setLayerId] = useState("crust");
   const layer = LAYERS.find((x) => x.id === layerId) ?? LAYERS[0]!;
+  const pickLayer = (id: string) => {
+    setLayerId(id);
+    bump((prev) => (prev.layersSeen.includes(id)
+      ? {}
+      : { layersSeen: [...prev.layersSeen, id] }));
+  };
 
   // plates
   const [boundaryId, setBoundaryId] = useState<BoundaryId>("convergent");
@@ -602,7 +763,8 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
     setPlateTime(0);
     if (!seenRef.current.has(id)) {
       seenRef.current.add(id);
-      bump({ boundariesSeen: Math.max(best.boundariesSeen, seenRef.current.size) });
+      const size = seenRef.current.size;
+      bump((prev) => ({ boundariesSeen: Math.max(prev.boundariesSeen, size) }));
     }
   };
 
@@ -616,11 +778,15 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
   useEffect(() => () => { vTimers.current.forEach((id) => window.clearTimeout(id)); }, []);
   const erupt = () => {
     if (vStage === "rumbling" || vStage === "erupting") return;
+    const vei = eruption.vei;
     setVStage("rumbling");
     vTimers.current.push(window.setTimeout(() => setVStage("erupting"), 1400));
     vTimers.current.push(window.setTimeout(() => {
       setVStage("done");
-      bump({ eruptions: best.eruptions + 1 });
+      bump((prev) => ({
+        eruptions: prev.eruptions + 1,
+        eruptionVeis: prev.eruptionVeis.includes(vei) ? prev.eruptionVeis : [...prev.eruptionVeis, vei],
+      }));
     }, 3400));
   };
   const resetVolcano = () => {
@@ -641,17 +807,53 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
   const triggerQuake = () => {
     if (shaking) return;
     setShaking(true);
-    bump({ quakes: best.quakes + 1 });
+    bump((prev) => ({ quakes: prev.quakes + 1, tsunamiSeen: prev.tsunamiSeen || tsunamiRisk }));
     if (qTimer.current) window.clearTimeout(qTimer.current);
     qTimer.current = window.setTimeout(() => setShaking(false), 3600);
   };
   useEffect(() => () => { if (qTimer.current) window.clearTimeout(qTimer.current); }, []);
 
-  // quiz
+  // learn cards
+  const [openCard, setOpenCard] = useState<string | null>(null);
+  const challengesDone = challengesOf(best);
+  const badgeChecks = [
+    challengesDone.length >= CHALLENGES.length,
+    best.cardsRead.length >= CARDS.length,
+    best.bestQuiz >= 5,
+  ];
+  const progressPct = Math.round((badgeChecks.filter(Boolean).length / badgeChecks.length) * 100);
+
+  // quiz — the final quiz pays real points (kind "volcano").
+  const queryClient = useQueryClient();
   const [qIdx, setQIdx] = useState(0);
   const [qPicked, setQPicked] = useState<number | null>(null);
   const [qScore, setQScore] = useState(0);
   const [qDone, setQDone] = useState(false);
+  const [awarded, setAwarded] = useState<number | null>(null);
+  // Quiz duration is a ticking seconds counter (the same pattern as
+  // every other feature lab — StarMap, FractionsGame, MagnetLab…):
+  // it counts the seconds the quiz tab is actually open, which the
+  // server's ≥10-second anti-farming floor is checked against. A
+  // Date.now() wall-clock difference proved unreliable in embedded
+  // webviews whose page clock can be frozen or skewed while timers
+  // keep running — two full 8/8 probe runs measured ~0s that way and
+  // paid nothing — so the counter, never the wall clock, is the
+  // duration of record here.
+  const quizElapsedRef = useRef(0);
+  useEffect(() => {
+    if (tab !== "quiz" || qDone) return;
+    const id = setInterval(() => { quizElapsedRef.current += 1; }, 1000);
+    return () => clearInterval(id);
+  }, [tab, qDone]);
+  const recordM = useMutation({
+    mutationFn: async (args: { correct: number; durationSec: number }) =>
+      await api.recordChallengeResult({ token: token ?? undefined, kind: "volcano", correct: args.correct, total: QUIZ.length, durationSec: args.durationSec, localDate: localToday() }),
+    onSuccess: (res) => {
+      setAwarded(res.pointsAwarded);
+      void queryClient.invalidateQueries({ queryKey: ["gameStats"] });
+    },
+    onError: () => setAwarded(0),
+  });
   const quizQ = QUIZ[qIdx]!;
   const answerQuiz = (i: number) => {
     if (qPicked !== null) return;
@@ -661,19 +863,25 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
   const nextQuiz = () => {
     if (qIdx + 1 >= QUIZ.length) {
       setQDone(true);
-      bump({ bestQuiz: Math.max(best.bestQuiz, qScore) });
+      bump((prev) => ({ bestQuiz: Math.max(prev.bestQuiz, qScore) }));
+      const dur = Math.max(1, quizElapsedRef.current);
+      if (token && qScore > 0) recordM.mutate({ correct: qScore, durationSec: dur });
     } else {
       setQIdx(qIdx + 1);
       setQPicked(null);
     }
   };
-  const restartQuiz = () => { setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); };
+  const restartQuiz = () => {
+    setQIdx(0); setQPicked(null); setQScore(0); setQDone(false); setAwarded(null);
+    quizElapsedRef.current = 0;
+  };
 
   const tabs: { id: TabId; icon: typeof Layers; ar: string; en: string }[] = [
     { id: "layers", icon: Layers, ar: "طبقات الأرض", en: "Earth Layers" },
     { id: "plates", icon: ArrowLeftRight, ar: "الصفائح", en: "Plates" },
     { id: "volcano", icon: Flame, ar: "البركان", en: "Volcano" },
     { id: "quake", icon: Activity, ar: "الزلزال", en: "Earthquake" },
+    { id: "learn", icon: ListChecks, ar: "التحديات والبطاقات", en: "Challenges & Cards" },
     { id: "quiz", icon: BookOpen, ar: "اختبار", en: "Quiz" },
   ];
 
@@ -702,7 +910,7 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
         </button>
         <h1 className="flex min-w-0 flex-1 items-center gap-2 font-display text-lg font-bold">
           <Mountain className="h-5 w-5 shrink-0 text-accent" />
-          <span className="truncate">{L(lang, "محاكاة البراكين والزلازل", "Volcano & Earthquake Simulation")}</span>
+          <span className="truncate">{L(lang, "محاكاة البراكين والزلازل المتقدمة", "Advanced Volcano & Earthquake Simulation")}</span>
         </h1>
         <button type="button" onClick={onToggleTheme}
           aria-label={theme === "dark" ? t(lang, "switchToLight") : t(lang, "switchToDark")}
@@ -714,8 +922,8 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
       <div className="mb-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
         <p className="text-sm leading-relaxed text-ink">
           {L(lang,
-            "الأرض تحت رجليك مش ساكتة أبدًا: صفائح ضخمة بتتحرك فوق وشاح ساخن، بتصطدم وتبتعد وتنزلق — فتبني الجبال وتفجّر البراكين وتحرّر الزلازل. في المحاكاة دي هتستكشف طبقات الأرض، وتحرّك الصفائح بنفسك عبر ملايين السنين، وتفجّر بركان بتركيبتك الخاصة، وتجرّب زلازل بقوى مختلفة وتشاهد نتائجها الحقيقية.",
-            "The ground under your feet is never still: huge plates ride on a hot mantle, colliding, separating and sliding — building mountains, erupting volcanoes and releasing earthquakes. In this simulation you will explore Earth's layers, move the plates yourself across millions of years, erupt a volcano with your own recipe, and trigger earthquakes of different strengths to watch their real results.")}
+            "الأرض تحت رجليك مش ساكتة أبدًا: صفائح ضخمة بتتحرك فوق وشاح ساخن، بتصطدم وتبتعد وتنزلق — فتبني الجبال وتفجّر البراكين وتحرّر الزلازل. في المحاكاة المتقدمة دي هتستكشف طبقات الأرض، وتحرّك الصفائح بنفسك عبر ملايين السنين، وتفجّر بركان بتركيبتك الخاصة، وتجرّب زلازل بقوى مختلفة وتشاهد نتائجها الحقيقية — وبعدين ستة تحديات عملية وست بطاقات تعلّم واختبار ختامي من ٨ أسئلة بنقاط حقيقية، وخلّص كل المحطات واكسب شارة «خبير البراكين والزلازل».",
+            "The ground under your feet is never still: huge plates ride on a hot mantle, colliding, separating and sliding — building mountains, erupting volcanoes and releasing earthquakes. In this advanced simulation you will explore Earth's layers, move the plates yourself across millions of years, erupt a volcano with your own recipe, and trigger earthquakes of different strengths to watch their real results — then six hands-on challenges, six learn cards and an 8-question final quiz paying real points. Finish every station and earn the “Volcano & Quake Expert” badge.")}
         </p>
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm font-bold text-dim">
           <span className="flex items-center gap-1.5 rounded-full bg-accentsoft px-3 py-1 text-accent">
@@ -723,6 +931,9 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
           </span>
           <span className="flex items-center gap-1.5 rounded-full bg-accentsoft px-3 py-1 text-accent">
             <Activity className="h-4 w-4" /> {L(lang, `${num(best.quakes, lang)} زلزال`, `${best.quakes} quakes`)}
+          </span>
+          <span className="flex items-center gap-1.5 rounded-full bg-accentsoft px-3 py-1 text-accent">
+            <ListChecks className="h-4 w-4" /> {L(lang, `التحديات: ${num(challengesDone.length, lang)}/${num(CHALLENGES.length, lang)}`, `Challenges: ${challengesDone.length}/${CHALLENGES.length}`)}
           </span>
           <span className="flex items-center gap-1.5 rounded-full bg-goldsoft px-3 py-1" style={{ color: "var(--gold)" }}>
             <Trophy className="h-4 w-4" /> {L(lang, `أحسن اختبار: ${num(best.bestQuiz, lang)}/${num(QUIZ.length, lang)}`, `Best quiz: ${best.bestQuiz}/${QUIZ.length}`)}
@@ -750,12 +961,12 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
       {tab === "layers" && (
         <div role="tabpanel">
           <div className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
-            <EarthDrawing selected={layerId} onSelect={setLayerId} />
+            <EarthDrawing selected={layerId} onSelect={pickLayer} />
             <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={L(lang, "اختر طبقة", "Choose a layer")}>
               {LAYERS.map((ly, i) => {
                 const on = ly.id === layerId;
                 return (
-                  <button key={ly.id} type="button" role="radio" aria-checked={on} onClick={() => setLayerId(ly.id)}
+                  <button key={ly.id} type="button" role="radio" aria-checked={on} onClick={() => pickLayer(ly.id)}
                     className="rounded-2xl border-2 p-3 text-start transition active:scale-[0.99]"
                     style={{ borderColor: on ? "var(--accent)" : "var(--border)", background: on ? "var(--accent-soft)" : "var(--surface)" }}>
                     <span className="flex items-center gap-2">
@@ -1014,14 +1225,110 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
               </ul>
             </div>
           </div>
-          <button type="button" onClick={() => setTab("quiz")}
+          <button type="button" onClick={() => setTab("learn")}
             className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-display text-base font-bold text-white shadow-sm transition active:scale-[0.99]">
-            {L(lang, "المحطة الأخيرة: الاختبار السريع", "Final station: the quick quiz")} <ArrowRight className="h-5 w-5 rtl:rotate-180" />
+            {L(lang, "المحطة الجاية: التحديات وبطاقات التعلّم", "Next station: challenges & learn cards")} <ArrowRight className="h-5 w-5 rtl:rotate-180" />
           </button>
         </div>
       )}
 
-      {/* ================= 5) QUIZ ================= */}
+      {/* ================= 5) CHALLENGES & LEARN CARDS ================= */}
+      {tab === "learn" && (
+        <div role="tabpanel" className="flex flex-col gap-4">
+          <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2 text-sm font-bold">
+              <span className="flex items-center gap-1.5 text-ink">
+                {best.master
+                  ? <><BadgeCheck className="h-5 w-5" style={{ color: "var(--gold)" }} /> {L(lang, "شارة خبير البراكين والزلازل — كسبتها!", "Volcano & Quake Expert badge — earned!")}</>
+                  : <><Sparkles className="h-5 w-5 text-accent" /> {L(lang, "طريقك لشارة خبير البراكين والزلازل", "Your road to the Volcano & Quake Expert badge")}</>}
+              </span>
+              <span className="text-dim">{num(progressPct, lang)}٪</span>
+            </div>
+            <div className="mt-1.5 h-3 rounded-full" style={{ background: "var(--surface-2)" }} role="progressbar"
+              aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}
+              aria-label={L(lang, "تقدم شارة خبير البراكين والزلازل", "Volcano & Quake Expert badge progress")}>
+              <div className="h-3 rounded-full transition-all duration-500" style={{ width: `${progressPct}%`, background: best.master ? "var(--gold)" : "var(--accent)" }} />
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-dim">
+              {L(lang, `التحديات: ${num(challengesDone.length, lang)}/${num(CHALLENGES.length, lang)} · بطاقات التعلّم: ${num(best.cardsRead.length, lang)}/${num(CARDS.length, lang)} · أحسن اختبار: ${num(best.bestQuiz, lang)}/${num(QUIZ.length, lang)} (الشارة عند ٥ أو أكثر)`,
+                `Challenges: ${challengesDone.length}/${CHALLENGES.length} · learn cards: ${best.cardsRead.length}/${CARDS.length} · best quiz: ${best.bestQuiz}/${QUIZ.length} (the badge needs 5 or more)`)}
+            </p>
+          </section>
+
+          <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-ink">
+              <Trophy className="h-5 w-5 text-accent" />
+              {L(lang, "تحديات خبير البراكين والزلازل", "Volcano & Quake Expert Challenges")}
+            </h2>
+            <div className="mt-3 flex flex-col gap-2">
+              {CHALLENGES.map((ch) => {
+                const done = challengesDone.includes(ch.id);
+                return (
+                  <p key={ch.id} className="flex items-center gap-2.5 rounded-2xl border border-line bg-bg px-3.5 py-2.5 text-sm font-bold"
+                    style={{ color: done ? "var(--good)" : "var(--text)" }}>
+                    {done
+                      ? <Check className="h-5 w-5 shrink-0" />
+                      : <Mountain className="h-5 w-5 shrink-0 text-dim" />}
+                    {L(lang, ch.titleAr, ch.titleEn)}
+                  </p>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-xs font-bold leading-relaxed text-dim">
+              {L(lang, "التحديات بتتحقق من تجاربك في المحطات اللي فاتت: افتح الطبقات، جرّب الحدود، فجّر بأنواع مختلفة، واعمل زلزالًا قويًا وضحلًا تحت البحر عشان يظهر خطر التسونامي.",
+                "The challenges are checked against your experiments in the stations before: open the layers, try the boundaries, erupt with different recipes, and trigger a powerful shallow undersea quake to raise the tsunami risk.")}
+            </p>
+          </section>
+
+          <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-ink">
+              <BookOpen className="h-5 w-5 text-accent" />
+              {L(lang, "بطاقات تعلّم البراكين والزلازل", "Volcano & Quake Learn Cards")}
+            </h2>
+            <div className="mt-3 flex flex-col gap-2.5">
+              {CARDS.map((card) => {
+                const open = openCard === card.id;
+                const read = best.cardsRead.includes(card.id);
+                const Icon = card.icon;
+                return (
+                  <article key={card.id} className="rounded-2xl border border-line bg-bg">
+                    <button type="button" onClick={() => {
+                      setOpenCard(open ? null : card.id);
+                      if (!read) bump((prev) => ({ cardsRead: [...prev.cardsRead, card.id] }));
+                    }}
+                      aria-expanded={open}
+                      className="flex min-h-12 w-full items-center gap-2.5 px-3.5 py-2.5 text-start">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accentsoft text-accent">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0 flex-1 font-display text-sm font-bold text-ink">{L(lang, card.titleAr, card.titleEn)}</span>
+                      {read && <Check className="h-5 w-5 shrink-0" style={{ color: "var(--good)" }} aria-label={L(lang, "اتقرأت", "Read")} />}
+                      {open ? <ChevronLeft className="h-5 w-5 shrink-0 rotate-90 text-dim" /> : <ChevronLeft className="h-5 w-5 shrink-0 -rotate-90 text-dim" />}
+                    </button>
+                    {open && (
+                      <div className="pop-in px-3.5 pb-3.5">
+                        <p className="text-sm leading-relaxed text-ink">{L(lang, card.bodyAr, card.bodyEn)}</p>
+                        <p className="mt-2 flex items-start gap-1.5 rounded-xl px-3 py-2 text-sm font-bold leading-relaxed"
+                          style={{ background: "var(--gold-soft)", color: "var(--gold)" }}>
+                          <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
+                          {L(lang, card.ruleAr, card.ruleEn)}
+                        </p>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          <button type="button" onClick={() => setTab("quiz")}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-4 font-display text-base font-bold text-white shadow-sm transition active:scale-[0.99]">
+            {L(lang, "المحطة الأخيرة: الاختبار الختامي", "Final station: the final quiz")} <ArrowRight className="h-5 w-5 rtl:rotate-180" />
+          </button>
+        </div>
+      )}
+
+      {/* ================= 6) QUIZ ================= */}
       {tab === "quiz" && (
         <div role="tabpanel">
           {qDone ? (
@@ -1035,12 +1342,21 @@ export function VolcanoQuakeScreen({ lang, theme, onToggleTheme, onClose }: {
               <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-dim">
                 {qScore === QUIZ.length
                   ? L(lang, "علامة كاملة! انت كده فاهم الأرض من قشرتها لقلبها — الصفائح والبراكين والزلازل بقت لعبتك.", "A perfect score! You now understand Earth from its crust to its heart — plates, volcanoes and earthquakes are your game.")
-                  : qScore >= 4
+                  : qScore >= 6
                     ? L(lang, "شغل قوي! راجع المحطات اللي غلطت في أسئلتها وهتلاقي الإجابة بتتشرح هناك بنفسك في التجربة.", "Strong work! Revisit the stations whose questions you missed — the experiments there explain the answers themselves.")
                     : L(lang, "بداية كويسة! ارجع جرّب محطات الطبقات والصفائح والبركان والزلزال بتركيز، وبعدين حاول الاختبار تاني.", "A good start! Go back and try the layers, plates, volcano and quake stations with focus, then retake the quiz.")}
               </p>
               <p className="mt-2 text-xs font-bold text-dim">
                 {L(lang, `أحسن نتيجة محفوظة: ${num(Math.max(best.bestQuiz, qScore), lang)}/${num(QUIZ.length, lang)}`, `Saved best: ${Math.max(best.bestQuiz, qScore)}/${QUIZ.length}`)}
+              </p>
+              <p className="mt-2 text-sm font-bold" role="status" style={{ color: awarded !== null && awarded > 0 ? "var(--good)" : "var(--dim)" }}>
+                {token
+                  ? awarded !== null
+                    ? awarded > 0
+                      ? L(lang, `كسبت ${num(awarded, lang)} نقطة انضافت لنقاطك.`, `You earned ${awarded} points, added to your total.`)
+                      : L(lang, "الاختبار كان سريع أو مفيش إجابات صح — مفيش نقاط المرة دي.", "The quiz was too quick or had no correct answers — no points this time.")
+                    : L(lang, "بنحفظ نتيجتك…", "Saving your result…")
+                  : L(lang, "سجّل دخولك عشان الإجابات الصحيحة تتحول لنقاط.", "Sign in so correct answers turn into points.")}
               </p>
               <div className="mt-5 flex flex-col gap-2">
                 <button type="button" onClick={restartQuiz}
