@@ -762,7 +762,7 @@ function shiftLocalDate(d: string, delta: number): string {
 
 const gameResultSummarySchema = z.object({
   id: z.number(),
-  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile"]),
+  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet"]),
   subject: z.string(),
   grade: z.string(),
   points: z.number(),
@@ -2542,11 +2542,11 @@ async function insertPoolRow(
     ref: opts.ref ?? null,
   });
   // The Supabase mirror's game enum predates "studyroom", "speedread",
-  // "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric" and
-  // "projectile" —
+  // "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric",
+  // "projectile" and "magnet" —
   // those types stay local-only (the local row above is the source
   // of truth).
-  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace" && opts.gameType !== "cyber" && opts.gameType !== "rhetoric" && opts.gameType !== "projectile") {
+  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace" && opts.gameType !== "cyber" && opts.gameType !== "rhetoric" && opts.gameType !== "projectile" && opts.gameType !== "magnet") {
     try {
       await ctx.executePrivileged(PrivilegedContracts.supabaseSyncGameResult, {
         supabaseUserId: user.supabaseId,
@@ -2830,6 +2830,7 @@ const PLAYED_ROUND_TYPES: readonly string[] = [
   "cyber",
   "rhetoric",
   "projectile",
+  "magnet",
 ];
 // Pool rows that are payouts, not play: they never count as "points
 // earned by playing" or as rounds played inside quest progress.
@@ -13053,10 +13054,10 @@ export const Actions = {
 
   recordChallengeResult: defineAction({
     description:
-      "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, a solved educational chess puzzle, a finished multiplication-tables race, the cyber-safety final quiz, the Arabic rhetoric workshop's final quiz, or the projectile-motion simulation's final quiz — and awards its points server-side into the shared pool: mental math, dictation, speed reading, word building, the multiplication race, the cyber-safety quiz, the rhetoric quiz and the projectile quiz pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
+      "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, a solved educational chess puzzle, a finished multiplication-tables race, the cyber-safety final quiz, the Arabic rhetoric workshop's final quiz, or the projectile-motion simulation's final quiz, or the magnet & compass lab's final quiz — and awards its points server-side into the shared pool: mental math, dictation, speed reading, word building, the multiplication race, the cyber-safety quiz, the rhetoric quiz, the projectile quiz and the magnet quiz pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
     request: z.object({
       token: tokenField,
-      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile"]),
+      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet"]),
       correct: z.number().int().min(0).max(200),
       total: z.number().int().min(1).max(200),
       durationSec: z.number().int().min(0).max(86400),
