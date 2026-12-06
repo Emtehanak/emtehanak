@@ -34,8 +34,8 @@
 // other timed challenges). Progress persists on the device;
 // finishing every station earns the Fraction Champion badge.
 // (Fifth of the seven newly chosen features, 2026-12-06; the
-// star map and the poetry & rhyme workshop land one by one in
-// later edits.)
+// star map has since landed as the sixth, and the poetry &
+// rhyme workshop lands in a later edit.)
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

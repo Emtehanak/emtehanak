@@ -167,6 +167,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Sprout, title: lang === "ar" ? "اختبار محاكاة البناء الضوئي" : "Photosynthesis simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "fractions":
       return { Icon: Pizza, title: lang === "ar" ? "اختبار لعبة الكسور البصرية" : "Visual fractions game quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "starmap":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار خريطة النجوم والكوكبات" : "Star map & constellations quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":
