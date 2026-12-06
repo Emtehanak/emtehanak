@@ -175,6 +175,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Mountain, title: lang === "ar" ? "اختبار محاكاة البراكين والزلازل المتقدمة" : "Advanced volcano & earthquake simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "soundwaves":
       return { Icon: Volume2, title: lang === "ar" ? "اختبار مختبر الصوت والموجات المتقدم" : "Advanced sound & waves lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "energycity":
+      return { Icon: Zap, title: lang === "ar" ? "اختبار مدينة الطاقة" : "Energy city quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":

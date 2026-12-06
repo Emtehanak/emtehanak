@@ -15,7 +15,7 @@ CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, D
 Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, Speech, SpellCheck, Star, Sun, Timer,
-Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, Waves, X,
+Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, Waves, X, Zap,
 } from "lucide-react";
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
 import { QuestsScreen, SocialScreen, TournamentScreen } from "./Social";
@@ -59,6 +59,7 @@ import { EscapeRoomScreen } from "./EscapeRoom";
 import { PlantSimScreen } from "./PlantSim";
 import { WaterCycleScreen } from "./WaterCycle";
 import { SoundLabScreen } from "./SoundLab";
+import { EnergyCityScreen } from "./EnergyCity";
 import { OpticsLabScreen } from "./OpticsLab";
 import { FuncGraphScreen } from "./FuncGraph";
 import { SeasonsScreen } from "./SeasonsSim";
@@ -3433,6 +3434,7 @@ export function App() {
   const [rhetoricOpen, setRhetoricOpen] = useState(false);
   const [poetryOpen, setPoetryOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
+  const [energyCityOpen, setEnergyCityOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
   const [funcGraphOpen, setFuncGraphOpen] = useState(false);
   const [seasonsOpen, setSeasonsOpen] = useState(false);
@@ -4868,6 +4870,31 @@ export function App() {
     );
   }
 
+  // Energy city (مدينة الطاقة): a power-grid simulation — with a
+  // building grant of 8,000 coins the student builds solar farms
+  // (following the sun factor, asleep at night), wind farms
+  // (following the wind factor), a dispatchable hydro dam, gas
+  // plants (dispatchable, ≈0.49 t CO₂ per MWh) and battery stores
+  // (120 MWh, 90% efficiency), then runs the city through a
+  // 24-hour playback against the real demand curve (28 MW night
+  // low, 95 MW evening peak at 19:00): renewables dispatch first,
+  // surplus charges the batteries, then batteries, dam and gas —
+  // whatever is left unmet is a blackout hour and the houses go
+  // dark. Three graduated missions, six challenges measured
+  // against the sim's own runs, six learn cards, and an
+  // 8-question final quiz paying real points server-side through
+  // recordChallengeResult (kind "energycity"). Opened from the
+  // lab folder's engineering & city building sub-folder.
+  if (energyCityOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <EnergyCityScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setEnergyCityOpen(false)} />
+      </div>
+    );
+  }
+
   // Light, lenses & mirrors lab (مختبر الضوء والعدسات والمرايا): four
   // optics stations — convex lens, concave lens, concave mirror,
   // convex mirror — where the student drags the object distance, the
@@ -5827,9 +5854,10 @@ export function App() {
           {
             id: "lab-build", icon: Building2,
             title: lang === "ar" ? "الهندسة وبناء المدن" : "Engineering & City Building",
-            desc: lang === "ar" ? "ابنِ مدينة هندسية كاملة بميزانية وكهرباء ومياه وطرق — واتعلم المساحة والمحيط والموازنة وانت بتبني" : "Build a full engineering city with a budget, electricity, water and roads — and learn area, perimeter and balancing as you build",
+            desc: lang === "ar" ? "ابنِ مدينة هندسية كاملة بميزانية وكهرباء ومياه وطرق — واتعلم المساحة والمحيط والموازنة وانت بتبني — وشغّل مدينة طاقة كاملة: محطات شمسية ورياح وسد مائي وغاز وبطاريات قدام طلب يوم كامل وذروة مساء وانقطاعات" : "Build a full engineering city with a budget, electricity, water and roads — and learn area, perimeter and balancing as you build — and run a whole energy city: solar, wind, a hydro dam, gas and batteries against a full day's demand, an evening peak and blackouts",
             cards: [
           { icon: Building2, title: lang === "ar" ? "بناء مدينة هندسية" : "Engineering City Builder", desc: lang === "ar" ? "انت مهندس المدينة: معاك ميزانية ١٥٠٠٠٠ وأرض ٦×٥ قطع (كل قطعة ٢٠م×٢٠م = ٤٠٠م²) وطريق رئيسي جاهز هدية في النص — ابنِ بيوت وعمارات سكنية ومدرسة ومستشفى وحديقة وسوق ومحطة طاقة شمسية وتوربين رياح ومحطة مياه ومصنع، وكل مبنى ليه تكلفة حقيقية واستهلاك أو إنتاج كهرباء ومياه وعدد سكان وتأثير على السعادة، ولوحة أرقام حية بتحسب الميزانية الباقية وميزان الكهرباء وميزان المياه والسكان والسعادة لحظة بلحظة — والمبنى مش بيشتغل ولا بيسكّن حد إلا لو طريق بيوصله (قاعدة الاتصال الحقيقية في تخطيط المدن)، وعجز الكهرباء أو المياه بيخصم ٢٥ من السعادة لكل واحد. خلّص ٣ مهام متدرجة (قرية صغيرة: ٥٠ ساكن وسعادة ٦٠٪ وموازنة كهرباء ومياه — بلدة نامية: ١٥٠ ساكن ومدرسة وحديقة — مدينة ذكية: ٣٠٠ ساكن وسعادة ٨٠٪ وفائض كهرباء ١٠ وفائض مياه ٨ ومستشفى وسوق وطاقة متجددة)، مع أرقام مدينتك الهندسية الحية (طول الطرق بالمتر ومساحة البناء ومساحة الأرض)، و٥ تحديات حسابية تطبيقية (مساحة ومحيط وسور وميزانية وميزان كهرباء وأطوال طرق)، و٦ بطاقات تعلّم هندسة (المساحة والمحيط والميزانية وميزان الكهرباء وميزان المياه وشبكات الطرق والسعادة والمفاضلات) بأمثلة محلولة، واختبار سريع من ٦ أسئلة — وهدم أي مبنى بيرجّع نص تكلفته" : "You are the city's engineer: a budget of 150,000, a 6×5 land of plots (each 20 m × 20 m = 400 m²) and a free ready main road across the middle — build houses, apartment blocks, a school, a hospital, a park, a market, a solar plant, a wind turbine, a water station and a factory, every building with a real cost and electricity/water consumption or production, a population and a happiness effect, and a live dashboard computing the remaining budget, the power balance, the water balance, the population and happiness moment by moment — and a building only works and houses people when a road reaches it (the real connectivity rule of city planning), while a power or water deficit subtracts 25 happiness each. Complete 3 graduated missions (Small Village: 50 people, 60% happiness, balanced power & water — Growing Town: 150 people with a school and a park — Smart City: 300 people, 80% happiness, a power surplus of 10, a water surplus of 8, a hospital, a market and renewable power), with your city's live engineering numbers (road length in metres, built area and total land), 5 applied maths challenges (area, perimeter & fencing, budget, power balance and road lengths), 6 engineering concept cards (area & perimeter, budget, power balance, water balance, road networks, and happiness & trade-offs) with worked examples, and a quick 6-question quiz — demolishing any building refunds half its cost", open: () => setEngineeringCityOpen(true) },
+          { icon: Zap, title: lang === "ar" ? "مدينة الطاقة" : "The Energy City", desc: lang === "ar" ? "انت مهندس شبكة الكهرباء لمدينة كاملة: معاك منحة بناء ٨٠٠٠ عملة تبني بيها محطات طاقة شمسية (٤٠ ميجاوات بتتبع الشمس ساعة بساعة وبتنام بالليل خالص) ومزارع رياح (٣٥ ميجاوات على قدّ قوة الهوا — أهدى الصبح وأقوى العصر والليل) وسدًّا مائيًّا (٦٠ ميجاوات بيشتغل وقت ما تطلب منه بالضبط زي السد العالي) ومحطات غاز (٨٠ ميجاوات قوية وموثوقة لكن كل ميجاوات ساعة منها بـ٠٫٤٩ طن CO₂) وبطاريات تخزين (١٢٠ ميجاوات ساعة بتشحن من الفائض وبتفرّغ في الذروة وبكفاءة ٩٠٪) — وبعدين بتشغّل المدينة يومًا كاملًا ٢٤ ساعة قدام منحنى طلب حقيقي (هادي بالليل ٢٨ ميجاوات وبيعلى الظهر وذروته ٩٥ ميجاوات الساعة ٧ مساءً ومجموعه ١٤٩٢ ميجاوات ساعة)، والشبكة بتوازن بترتيبها الحقيقي: المتجددة الأول، والفائض يشحّن البطاريات، وبعدين البطاريات والسد والغاز — وأي طلب يفضل من غير تغطية بيبقى ساعة انقطاع والبيوت بتضلم قدامك في المشهد والرسم البياني. مع مشهد مدينة مرسوم بيتغيّر مع الساعة (شمس وقمر وشبابيك منوّرة أو مظلمة وقت الانقطاع)، ومنزلق ساعة معاينة يورّيك إنتاج الشمس والرياح في أي وقت قبل ما تصرف عملة واحدة، و٣ مهام متدرجة (أول إضاءة بلا انقطاع — مدينة نظيفة بانبعاثات ٢٠٠ طن وطاقة نظيفة ٦٠٪ على الأقل — مدينة الطاقة الخضراء بانبعاثات ٦٠ طن وبطاريات اشتغلت وميزانية متبقية)، و٦ تحديات عملية (يوم مضيء كامل وبطارية ممتلئة وذروة بلا غاز ويوم نظيف مضيء والمزيج الكامل ومهندس مقتصد)، و٦ بطاقات تعلّم (المتجددة وغير المتجددة، الشمسية والليل، الرياح والماء، الغاز وCO₂، التخزين والبطاريات، الشبكة والطلب والانقطاع) بمعلومات مصرية حقيقية (بنبان والسد العالي والزعفرانة)، واختبار ختامي من ٨ أسئلة بنقاط حقيقية وشارة «مهندس مدينة الطاقة» — وهدم أي منشأة بيرجّع نص تكلفتها" : "You are the electricity-grid engineer of a whole city: with a building grant of 8,000 coins you build solar farms (40 MW following the sun hour by hour and fast asleep at night), wind farms (35 MW with the wind's strength — calmer in the morning, stronger in the afternoon and night), a hydro dam (60 MW that runs exactly when you ask, like the High Dam), gas plants (80 MW, strong and reliable, but every MWh costs 0.49 t of CO₂) and battery stores (120 MWh charging from surplus and discharging at the peak, at 90% efficiency) — then you run the city for a full 24-hour day against a real demand curve (quiet 28 MW at night, rising at noon, peaking at 95 MW at 7 PM, 1,492 MWh in total), and the grid balances in its real order: renewables first, surplus charges the batteries, then the batteries, the dam and gas — and any demand left uncovered is a blackout hour and the houses go dark in front of you in the scene and the chart. With a drawn city scene that changes with the hour (sun and moon, windows lit or dark in a blackout), a preview-hour slider showing the sun and wind output at any time before you spend a single coin, 3 graduated missions (First Light with no blackout — a Clean City at 200 t of emissions and at least 60% clean energy — the Green Energy City at 60 t with the batteries working and budget to spare), 6 hands-on challenges (a fully lit day, a full battery, a peak without gas, a clean lit day, the full mix and a thrifty engineer), 6 learn cards (renewable & non-renewable, solar & the night, wind & water, gas & CO₂, storage & batteries, the grid, demand & blackouts) with real Egyptian facts (Benban, the High Dam and Zafarana), an 8-question final quiz paying real points and the “Energy City Engineer” badge — demolishing any facility refunds half its cost", open: () => setEnergyCityOpen(true) },
             ],
           },
         ],
