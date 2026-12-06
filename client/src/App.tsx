@@ -13,7 +13,7 @@ import {
 Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
 CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
 Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
-Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Plane, Sigma, Sprout,
+Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, Speech, SpellCheck, Star, Sun, Timer,
 Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, Waves, X,
 } from "lucide-react";
@@ -82,6 +82,7 @@ import { ProjectileLabScreen } from "./ProjectileLab";
 import { MagnetLabScreen } from "./MagnetLab";
 import { BridgeLabScreen } from "./BridgeLab";
 import { PhotosynthesisLabScreen } from "./PhotosynthesisLab";
+import { FractionsGameScreen } from "./FractionsGame";
 import { CyberSafetyScreen } from "./CyberSafety";
 import { RhetoricWorkshopScreen } from "./RhetoricWorkshop";
 import { WeatherStationScreen } from "./WeatherStation";
@@ -3424,6 +3425,7 @@ export function App() {
   const [magnetOpen, setMagnetOpen] = useState(false);
   const [bridgeOpen, setBridgeOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [fractionsOpen, setFractionsOpen] = useState(false);
   const [cyberOpen, setCyberOpen] = useState(false);
   const [rhetoricOpen, setRhetoricOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
@@ -3483,7 +3485,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || cyberOpen || rhetoricOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || cyberOpen || rhetoricOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4702,6 +4704,33 @@ export function App() {
     );
   }
 
+  // Visual fractions game (لعبة الكسور البصرية): fractions you
+  // can see and touch on the two classic school models — a pizza
+  // (circle) cut into real SVG wedges and a divided bar. A free
+  // playground (numerator/denominator steppers redrawing both
+  // models at once, with the simplified form, the percentage,
+  // equivalent ×2/×3 costumes and a second pizza past one whole),
+  // five generated challenge levels (read the picture, equivalent
+  // fractions, compare — equivalence in disguise included, add &
+  // subtract with unlike denominators through real LCM steps,
+  // and a champions' mix), seven learn cards, six challenges and
+  // a 6-question final quiz paying real points through
+  // recordChallengeResult (kind "fractions"). Progress persists
+  // on the device; finishing every station earns the Fraction
+  // Champion badge. Opened from the competitions folder's
+  // quick-challenges sub-folder, beside the multiplication race.
+  // (Fifth of the seven newly chosen features, 2026-12-06; the
+  // remaining two land one by one in later edits.)
+  if (fractionsOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <FractionsGameScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setFractionsOpen(false)} />
+      </div>
+    );
+  }
+
   // Cyber safety for kids (الأمن السيبراني للأطفال): six short
   // safety lessons (strong passwords, suspicious links, personal
   // information, strangers online, privacy & app permissions,
@@ -5748,10 +5777,11 @@ export function App() {
           {
             id: "comp-quick", icon: Timer,
             title: lang === "ar" ? "تحديات سريعة وألعاب ذهنية" : "Quick Challenges & Mind Games",
-            desc: lang === "ar" ? "تحديات سريعة بمؤقّت وسباق جداول الضرب وغرفة الهروب والكلمات المتقاطعة وتخمين الدولة وبناء الكلمات وألغاز الشطرنج وألغاز المنطق والأنماط" : "Timed quick challenges, the multiplication tables race, the escape room, crosswords, guess-the-country, word building, chess puzzles and logic & pattern puzzles",
+            desc: lang === "ar" ? "تحديات سريعة بمؤقّت وسباق جداول الضرب ولعبة الكسور البصرية وغرفة الهروب والكلمات المتقاطعة وتخمين الدولة وبناء الكلمات وألغاز الشطرنج وألغاز المنطق والأنماط" : "Timed quick challenges, the multiplication tables race, the visual fractions game, the escape room, crosswords, guess-the-country, word building, chess puzzles and logic & pattern puzzles",
             cards: [
           { icon: Timer, title: lang === "ar" ? "تحديات سريعة" : "Quick Challenges", desc: lang === "ar" ? "حساب ذهني وإملاء عربي وإنجليزي بمؤقّت — السرعة والدقة بنقاط حقيقية" : "Timed mental math and Arabic/English dictation — speed and accuracy earn real points", open: () => setSpeedOpen(true) },
           { icon: Rocket, title: lang === "ar" ? "سباق جداول الضرب" : "Multiplication Tables Race", desc: lang === "ar" ? "سباق ٦٠ ثانية على مضمار مرسوم: كل إجابة صحيحة بتقرّب صاروخك من خط النهاية وبتعدّي نجوم المضمار الثلاثة عند أعدادهم الحقيقية — ٥ مستويات متدرجة بتوسّع الجداول من ٢–٥ وبعدين ٤–٧ وبعدين ٦–٩، وبعدها أسئلة العامل المفقود (؟ × ٨ = ٥٦) على جداول ٧–١٢، ومستوى أسطورة أخير على جداول ١١–١٥ مع ضرب عدد من رقمين × رقم واحد. سلسلة الإجابات الصح المتتالية بتولّع شارة اللهب، والغلط بيوريك الناتج الصح قبل السؤال اللي بعده، وكل إجابة صح بنقطتين حقيقيتين على حسابك، والنجمة الأولى في أي مستوى بتفتح اللي بعده — ونجومك وأحسن نتائجك محفوظة على جهازك" : "A 60-second race on a drawn track: every correct answer drives your rocket toward the finish line past the track's three stars at their real counts — 5 graduated levels widening the tables from 2–5 to 4–7 to 6–9, then missing-factor questions (? × 8 = 56) over tables 7–12, and a final legend level over tables 11–15 with two-digit × one-digit sprints. A correct streak lights the flame badge, a miss shows the right product before the next question, every correct answer earns 2 real account points, and the first star in a level unlocks the next — with your stars and best scores saved on your device", open: () => setMultRaceOpen(true) },
+          { icon: Pizza, title: lang === "ar" ? "لعبة الكسور البصرية" : "Visual Fractions Game", desc: lang === "ar" ? "الكسور في صورتين بتلمسهم بعينك: بيتزا بتتقطع شرائح حقيقية وشريط بيتقسّم خلايا — ملعب حر بتصنع فيه كسرك بالبسط والمقام وتشاهد التكافؤ بيحصل قدامك (٤/٨ هي ١/٢ بنفس المساحة المظللة) والصورة المبسطة والنسبة المئوية والعدد الكسري لما تعدّي الواحد الصحيح وبيتزا تانية بتظهر، وبعده ٥ مستويات تحديات بتتفتح ورا بعض وأسئلتها بتتولّد لحظتها من حساب كسور حقيقي: قراءة الصورة، والكسور المتكافئة، والمقارنة (والمساواة في صورة مختلفة من ضمنها)، والجمع والطرح بمقامات مختلفة بخطوات المضاعف المشترك الأصغر الحقيقية، ومستوى أبطال بمقامات لحد ١٢ — و٧ بطاقات تعلّم (البسط والمقام، التكافؤ، التبسيط، المقارنة، الجمع بنفس المقام، توحيد المقامات، الكسور الأكبر من الواحد) و٦ تحديات واختبار ختامي من ٦ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك ونجومك محفوظين على جهازك وخلّص المحطات واكسب شارة «بطل الكسور»" : "Fractions in two pictures you can see: a pizza sliced into real wedges and a bar divided into cells — a free playground where you build your own fraction with the numerator and denominator and watch equivalence happen in front of you (4/8 IS 1/2 with the very same shaded area), plus the simplified form, the percentage, the mixed number past one whole and a second pizza appearing — then 5 challenge levels unlocking in turn, their questions generated on the spot from real fraction arithmetic: reading the picture, equivalent fractions, comparing (equality in disguise included), adding and subtracting with unlike denominators through the real least-common-multiple steps, and a champions' level with denominators to 12 — with 7 learn cards (numerator & denominator, equivalence, simplifying, comparing, adding with one denominator, unifying denominators, fractions past one whole), 6 challenges and a 6-question final quiz paying 2 real points per correct answer, with your progress and stars saved on your device and the “Fraction Champion” badge for finishing the stations", open: () => setFractionsOpen(true) },
           { icon: KeyRound, title: lang === "ar" ? "غرفة هروب تعليمية" : "Educational Escape Room", desc: lang === "ar" ? "اتحبس جوه مكتبة الأسرار أو معمل العلوم أو مقبرة الفرعون: ٥ أبواب مقفولة، وكل باب لغز أو سؤال من دروسك — الإجابة الصح تفتح الباب لحد ما تهرب، بمؤقّت ونقاط وتلميحات وشرح لكل باب" : "Get locked inside the Library of Secrets, the Science Lab or the Pharaoh's Tomb: 5 locked doors, each with a puzzle or question from your lessons — the correct answer opens the door until you escape, with a timer, points, hints and an explanation per door", open: () => setEscapeOpen(true) },
           { icon: LayoutGrid, title: lang === "ar" ? "كلمات متقاطعة تعليمية" : "Educational Crossword", desc: lang === "ar" ? "شبكات كلمات متقاطعة من مصطلحات دروسك: علوم ونحو ولغة إنجليزية — كل تلميح هو تعريف الكلمة من الدرس، وكل حرف صح بنقاط، وكل كلمة بتخلصها بتفتح معلومة جديدة عنها" : "Crossword grids built from your lesson terms — science, grammar and English: every clue is the term's definition from the lesson, every correct letter earns points, and every solved word unlocks a new fact about it", open: () => setCrosswordOpen(true) },
           { icon: Globe, title: lang === "ar" ? "لعبة تخمين الدولة" : "Guess the Country", desc: lang === "ar" ? "خمّن الدولة من علمها أو عاصمتها أو مكانها على خريطة العالم (قارتها وجيرانها وبحارها): ١٠ جولات، وكل جولة ٢٠ ثانية — السرعة والسلسلة الصح بيزوّدوا نقاطك، وبعد كل جولة معلومة حقيقية عن الدولة، في ٤ أوضاع: علم وعاصمة وموقع وتحدي شامل" : "Guess the country from its flag, its capital, or its place on the world map (continent, neighbours and seas): 10 rounds at 20 seconds each — speed and correct streaks raise your score, with a real fact after every round, in 4 modes: flag, capital, location and a mixed challenge", open: () => setCountryGuessOpen(true) },
