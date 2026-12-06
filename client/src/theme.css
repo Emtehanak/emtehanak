@@ -650,6 +650,18 @@ body {
   .anim-boat-bob { animation: none; }
 }
 
+/* ---- cell journey: the travelling protein (رحلة داخل الخلية) ----
+   The protein traveller on the protein-journey route breathes
+   gently at its station so the eye finds it on the busy drawing. */
+@keyframes protein-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+.anim-protein-pulse { animation: protein-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-protein-pulse { animation: none; }
+}
+
 /* ---- photosynthesis simulation (محاكاة البناء الضوئي) ----
    Oxygen bubbles rising off the leaf inside the plant tank;
    each bubble's position, size, delay and duration are inline,

@@ -302,6 +302,7 @@ const dict = {
   publishCopyRls: { ar: "انسخ سكربت RLS", en: "Copy the RLS script" },
   publishCopyGuide: { ar: "انسخ دليل النشر", en: "Copy the launch guide" },
   publishCopyAvatar: { ar: "انسخ SQL مزامنة الصور", en: "Copy the avatar-sync SQL" },
+  publishCopyDaily: { ar: "انسخ SQL المكافأة اليومية", en: "Copy the daily-reward SQL" },
   publishCopied: { ar: "اتنسخ ✓ الصقه في المكان المطلوب.", en: "Copied ✓ paste it where needed." },
   publishCopyFail: { ar: "النسخ التلقائي ما نفعش — افتح النص وانسخه يدوياً.", en: "Automatic copy failed — open the text and copy it manually." },
   publishShowText: { ar: "اعرض النص", en: "Show the text" },

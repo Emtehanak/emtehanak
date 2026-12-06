@@ -12,15 +12,26 @@
 // challenge hides the names and asks the student to tap the named
 // organelle on the drawing itself, and a 6-question quiz closes
 // the screen. All content is standard school-biology curriculum
-// reference data written for the platform; nothing is fetched,
-// no server action, no points — the same client-only pattern as
-// the plant simulation and the water cycle.
+// reference data written for the platform; nothing is fetched.
+//
+// Protein journey + points (queue #11 completion, 2026-12-06): a
+// fourth tab follows ONE protein on its real route through the
+// cell — the recipe in the nucleus → built by a ribosome → folded
+// and shipped by the rough ER → packed by the Golgi → delivered
+// by a vesicle to the membrane — with the protein drawn travelling
+// station to station on the cell drawing itself. And the final
+// quiz now pays REAL points (2 per correct answer) through
+// recordChallengeResult (kind "celljourney"), exactly like the
+// other labs' quizzes, in both editions.
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Bug, Check, ChevronLeft, ChevronRight, Dna, Eye, Leaf, Lightbulb,
-  Moon, Play, RotateCcw, Sparkles, Sun, Target, Trophy, X, Zap,
+  Moon, Package, Play, RotateCcw, Route, Sparkles, Sun, Target, Trophy, X, Zap,
 } from "lucide-react";
+import { api } from "./api";
+import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
@@ -172,6 +183,74 @@ const orgOf = (id: string): Organelle => ORGANELLES.find((o) => o.id === id) ?? 
 const TOUR_ORDER = ["membrane", "cytoplasm", "nucleus", "mitochondria", "ribosome", "er", "golgi", "lysosome", "vacuole", "wall", "chloroplast"];
 
 // ------------------------------------------------------------------
+// The protein journey (رحلة البروتين) — follow ONE protein from
+// the recipe that describes it to the moment it leaves the cell.
+// Each step parks the protein on its station in the drawing (the
+// coordinates match the CellScene layout for each cell kind) and
+// tells that station's part of the story.
+// ------------------------------------------------------------------
+interface ProteinStep {
+  organelle: string;
+  titleAr: string; titleEn: string;
+  textAr: string; textEn: string;
+}
+const PROTEIN_STEPS: ProteinStep[] = [
+  {
+    organelle: "nucleus",
+    titleAr: "المحطة ١: الوصفة في النواة",
+    titleEn: "Station 1: The recipe in the nucleus",
+    textAr: "كل بروتين يبدأ كـ«وصفة» مكتوبة على الـDNA جوه النواة. النواة ما تقدرش تبني البروتين بنفسها، فبتنسخ الوصفة على رسول صغير (mRNA) يخرج من مسام الغشاء النووي ويشيل التعليمات لمصانع الخلية.",
+    textEn: "Every protein starts as a “recipe” written on the DNA inside the nucleus. The nucleus cannot build the protein itself, so it copies the recipe onto a tiny messenger (mRNA) that slips out through the nuclear pores, carrying the instructions to the cell's factories.",
+  },
+  {
+    organelle: "ribosome",
+    titleAr: "المحطة ٢: الريبوسوم يبني",
+    titleEn: "Station 2: The ribosome builds",
+    textAr: "الريبوسوم بيقرأ الوصفة حرف حرف، ويربط الأحماض الأمينية اللي بتوصله من السيتوبلازم واحد ورا التاني زي خرز في عقد، لحد ما تتكوّن سلسلة البروتين كاملة. خلّيك فاكر: سلسلة لسه سايبة، محتاجة تتظبط!",
+    textEn: "The ribosome reads the recipe letter by letter and links the amino acids delivered from the cytoplasm one after another, like beads on a string, until the whole protein chain is built. Remember: the chain is still loose — it needs finishing!",
+  },
+  {
+    organelle: "er",
+    titleAr: "المحطة ٣: الشبكة الإندوبلازمية تطوي وتنقل",
+    titleEn: "Station 3: The ER folds and ships",
+    textAr: "السلسلة بتدخل الشبكة الإندوبلازمية الخشنة (اللي عليها الريبوسومات)، وهناك بتتطوى وتتظبط على شكلها الثلاثي الصحيح — لأن شكل البروتين هو سر وظيفته — وبعدين تتركب في حويصلة نقل صغيرة وتسافر بيها.",
+    textEn: "The chain enters the rough endoplasmic reticulum (the one studded with ribosomes), where it is folded and finished into its correct 3D shape — a protein's shape is the secret of its job — then it boards a tiny transport vesicle and travels on.",
+  },
+  {
+    organelle: "golgi",
+    titleAr: "المحطة ٤: جهاز جولجي يغلّف ويعنوِن",
+    titleEn: "Station 4: The Golgi packs and addresses",
+    textAr: "الحويصلة توصل لجهاز جولجي — مكتب بريد الخلية. هناك البروتين بياخد لمسات أخيرة، ويتغلّف في حويصلة جديدة مكتوب عليها «العنوان»: بروتين هيخرج بره الخلية؟ ولا هيشتغل جواها؟ العنوان هو اللي بيقرر.",
+    textEn: "The vesicle reaches the Golgi apparatus — the cell's post office. There the protein gets its final touches and is packed into a fresh vesicle labelled with its “address”: will it leave the cell, or work inside it? The address decides.",
+  },
+  {
+    organelle: "membrane",
+    titleAr: "المحطة ٥: التسليم عند الغشاء",
+    titleEn: "Station 5: Delivery at the membrane",
+    textAr: "الحويصلة بتوصل للغشاء الخلوي وتندمج فيه، فينطلق البروتين لبره الخلية عشان يبدأ شغله الحقيقي: ممكن يكون إنزيم يهضم الأكل، أو هرمون يشيل رسالة لجسمك كله، أو جزء من جيش المناعة. رحلة كاملة من وصفة مكتوبة لبطل شغال!",
+    textEn: "The vesicle reaches the cell membrane and merges with it, releasing the protein outside the cell to start its real work: it might be an enzyme digesting food, a hormone carrying a message to your whole body, or a soldier of the immune system. A full journey — from a written recipe to a working hero!",
+  },
+];
+// Where each journey station sits on the drawing, per cell kind
+// (matches the CellScene organelle placements).
+const PJ_POINTS: Record<CellKind, Record<string, { x: number; y: number }>> = {
+  animal: {
+    nucleus: { x: 138, y: 138 },
+    ribosome: { x: 120, y: 66 },
+    er: { x: 196, y: 108 },
+    golgi: { x: 238, y: 146 },
+    membrane: { x: 322, y: 196 },
+  },
+  plant: {
+    nucleus: { x: 96, y: 92 },
+    ribosome: { x: 238, y: 240 },
+    er: { x: 96, y: 140 },
+    golgi: { x: 168, y: 244 },
+    membrane: { x: 316, y: 150 },
+  },
+};
+
+// ------------------------------------------------------------------
 // Quiz — curriculum questions tied to the organelles above.
 // ------------------------------------------------------------------
 interface QuizQ { qAr: string; qEn: string; optionsAr: string[]; optionsEn: string[]; answer: number; whyAr: string; whyEn: string }
@@ -188,18 +267,19 @@ const QUIZ: QuizQ[] = [
 // Device-local progress (visited organelles + best scores).
 // ------------------------------------------------------------------
 const LS_KEY = "emtehanak-celljourney-v1";
-interface Progress { visited: string[]; bestChallenge: number; bestQuiz: number }
+interface Progress { visited: string[]; bestChallenge: number; bestQuiz: number; journeyDone: boolean }
 function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return { visited: [], bestChallenge: 0, bestQuiz: 0 };
+    if (!raw) return { visited: [], bestChallenge: 0, bestQuiz: 0, journeyDone: false };
     const p = JSON.parse(raw) as Partial<Progress>;
     return {
       visited: Array.isArray(p.visited) ? p.visited.filter((x): x is string => typeof x === "string") : [],
       bestChallenge: typeof p.bestChallenge === "number" ? p.bestChallenge : 0,
       bestQuiz: typeof p.bestQuiz === "number" ? p.bestQuiz : 0,
+      journeyDone: p.journeyDone === true,
     };
-  } catch { return { visited: [], bestChallenge: 0, bestQuiz: 0 }; }
+  } catch { return { visited: [], bestChallenge: 0, bestQuiz: 0, journeyDone: false }; }
 }
 function saveProgress(p: Progress) {
   try { localStorage.setItem(LS_KEY, JSON.stringify(p)); } catch { /* private mode */ }
@@ -221,9 +301,13 @@ interface SceneProps {
   showLabels: boolean;
   lang: Lang;
   theme: "light" | "dark";
+  // Protein journey overlay: the stations up to the current step,
+  // joined by a dashed route, with the travelling protein drawn at
+  // the current station. Null outside the journey tab.
+  protein?: { step: number } | null;
 }
 
-function CellScene({ kind, selected, onTap, showLabels, lang, theme }: SceneProps) {
+function CellScene({ kind, selected, onTap, showLabels, lang, theme, protein }: SceneProps) {
   const plant = kind === "plant";
   const labelFill = theme === "dark" ? "#d7e6dc" : "#33503f";
   const hit = { fill: "transparent", stroke: "none" } as const;
@@ -408,6 +492,32 @@ function CellScene({ kind, selected, onTap, showLabels, lang, theme }: SceneProp
       )}
       {/* Cytoplasm label sits on an empty corner of the jelly */}
       {label("cytoplasm", plant ? 60 : 58, plant ? 62 : 96)}
+      {/* Protein journey overlay: dashed route through the stations
+          visited so far + the travelling protein itself (a pulsing
+          gold traveller that glides between stations). */}
+      {protein && (() => {
+        const pts = PROTEIN_STEPS.map((s) => PJ_POINTS[kind][s.organelle]).filter((p): p is { x: number; y: number } => Boolean(p));
+        const upto = pts.slice(0, protein.step + 1);
+        const cur = upto[upto.length - 1];
+        if (!cur) return null;
+        return (
+          <g pointerEvents="none" aria-hidden="true">
+            {upto.length > 1 && (
+              <polyline points={upto.map((p) => `${p.x},${p.y}`).join(" ")} fill="none"
+                stroke="var(--gold)" strokeWidth={2.4} strokeDasharray="5 5" opacity={0.75} strokeLinecap="round" />
+            )}
+            {upto.slice(0, -1).map((p, i) => (
+              <circle key={i} cx={p.x} cy={p.y} r={4.5} fill="var(--gold)" opacity={0.55} />
+            ))}
+            <g className="anim-protein-pulse" style={{ transformOrigin: `${cur.x}px ${cur.y}px` }}>
+              <circle cx={cur.x} cy={cur.y} r={11} fill="var(--gold)" opacity={0.28} />
+              <circle cx={cur.x} cy={cur.y} r={7} fill="var(--gold)" stroke="#fff" strokeWidth={2}
+                style={{ transition: "cx 700ms ease, cy 700ms ease" }} />
+              <circle cx={cur.x - 2} cy={cur.y - 2} r={2} fill="#fff" opacity={0.9} />
+            </g>
+          </g>
+        );
+      })()}
     </svg>
   );
 }
@@ -415,15 +525,17 @@ function CellScene({ kind, selected, onTap, showLabels, lang, theme }: SceneProp
 // ------------------------------------------------------------------
 // Screen
 // ------------------------------------------------------------------
-export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
+export function CellJourneyScreen({ lang, theme, onToggleTheme, token, onClose }: {
   lang: Lang;
   theme: "light" | "dark";
   onToggleTheme: () => void;
+  token: string | null;
   onClose: () => void;
 }) {
   const BackIcon = lang === "ar" ? ChevronRight : ChevronLeft;
+  const queryClient = useQueryClient();
   const [kind, setKind] = useState<CellKind>("animal");
-  const [tab, setTab] = useState<"explore" | "challenge" | "quiz">("explore");
+  const [tab, setTab] = useState<"explore" | "journey" | "challenge" | "quiz">("explore");
   const [selected, setSelected] = useState<string | null>(null);
   const [tour, setTour] = useState(false);
   const [progress, setProgress] = useState<Progress>(loadProgress);
@@ -443,8 +555,32 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
 
   const pickOrganelle = (id: string) => {
     if (tab === "challenge") { answerChallenge(id); return; }
+    if (tab === "journey") return; // the journey controls drive the scene
     setSelected(id);
     markVisited(id);
+  };
+
+  // ---- protein journey state ----
+  const [pjStep, setPjStep] = useState(0);
+  const [pjFinished, setPjFinished] = useState(false);
+  const pjCurrent = PROTEIN_STEPS[pjStep] ?? PROTEIN_STEPS[0]!;
+
+  const goJourneyStep = (n: number) => {
+    const clamped = Math.min(PROTEIN_STEPS.length - 1, Math.max(0, n));
+    setPjStep(clamped);
+    setPjFinished(false);
+    const org = PROTEIN_STEPS[clamped]?.organelle;
+    if (org) { setSelected(org); markVisited(org); }
+  };
+
+  const finishJourney = () => {
+    setPjFinished(true);
+    setProgress((p) => {
+      if (p.journeyDone) return p;
+      const next = { ...p, journeyDone: true };
+      saveProgress(next);
+      return next;
+    });
   };
 
   // ---- challenge state ----
@@ -494,12 +630,28 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
     }
   };
 
-  // ---- quiz state ----
+  // ---- quiz state (pays real points, kind "celljourney") ----
   const [quizPicks, setQuizPicks] = useState<Record<number, number>>({});
+  const [awarded, setAwarded] = useState<number | null>(null);
+  const quizStartRef = useRef<number | null>(null);
+  const quizRecordedRef = useRef(false);
   const quizAnswered = Object.keys(quizPicks).length;
   const quizScore = QUIZ.reduce((n, q, i) => n + (quizPicks[i] === q.answer ? 1 : 0), 0);
+
+  const recordQuizM = useMutation({
+    mutationFn: async (args: { correct: number; durationSec: number }) =>
+      await api.recordChallengeResult({ token: token ?? undefined, kind: "celljourney", correct: args.correct, total: QUIZ.length, durationSec: args.durationSec, localDate: localToday() }),
+    onSuccess: (res) => {
+      setAwarded(res.pointsAwarded);
+      void queryClient.invalidateQueries({ queryKey: ["gameStats"] });
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+    onError: () => setAwarded(0),
+  });
+
   const pickQuiz = (qi: number, oi: number) => {
     if (quizPicks[qi] !== undefined) return;
+    if (quizStartRef.current === null) quizStartRef.current = Date.now();
     const next = { ...quizPicks, [qi]: oi };
     setQuizPicks(next);
     if (Object.keys(next).length === QUIZ.length) {
@@ -509,7 +661,24 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
         saveProgress(np);
         return np;
       });
+      // Pay the round's points once, when the last answer lands.
+      if (!quizRecordedRef.current) {
+        quizRecordedRef.current = true;
+        if (token && score > 0) {
+          const dur = quizStartRef.current ? Math.max(1, Math.round((Date.now() - quizStartRef.current) / 1000)) : 0;
+          recordQuizM.mutate({ correct: score, durationSec: dur });
+        } else {
+          setAwarded(0);
+        }
+      }
     }
+  };
+
+  const resetQuiz = () => {
+    setQuizPicks({});
+    setAwarded(null);
+    quizStartRef.current = null;
+    quizRecordedRef.current = false;
   };
 
   const tourStep = (dir: 1 | -1) => {
@@ -523,6 +692,12 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
     setKind(k);
     setSelected(null);
     setTour(false);
+    setPjStep(0);
+    setPjFinished(false);
+    if (tab === "journey") {
+      const org = PROTEIN_STEPS[0]?.organelle;
+      if (org) setSelected(org);
+    }
     if (tab === "challenge") { setChDone(false); setChOrder([]); setChRound(0); setChScore(0); setChFeedback(null); }
   };
 
@@ -547,8 +722,8 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
       <div className="mb-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
         <p className="text-sm leading-relaxed text-ink">
           {L(lang,
-            "تخيّل إنك صغرت لحد ما بقيت أصغر من الخلية نفسها ودخلت تعيش جواها! الخلية هي وحدة بناء كل كائن حي — وجواها «عضيات» صغيرة، كل واحدة ليها شغلانة زي أعضاء جسمك بالظبط. اضغط على أي عضية في الرسم عشان تتعرف عليها، وجرّب الجولة الموجّهة وتحدي التسمية.",
-            "Imagine shrinking smaller than a cell and stepping inside to live there! The cell is the building unit of every living thing — and inside it sit tiny “organelles”, each with its own job, just like your body's organs. Tap any organelle in the drawing to meet it, then try the guided tour and the label challenge.")}
+            "تخيّل إنك صغرت لحد ما بقيت أصغر من الخلية نفسها ودخلت تعيش جواها! الخلية هي وحدة بناء كل كائن حي — وجواها «عضيات» صغيرة، كل واحدة ليها شغلانة زي أعضاء جسمك بالظبط. اضغط على أي عضية في الرسم عشان تتعرف عليها، وجرّب الجولة الموجّهة وتحدي التسمية، وسافر مع «رحلة البروتين» من الوصفة في النواة لحد باب الخلية — والاختبار السريع بيديك نقط حقيقية على حسابك.",
+            "Imagine shrinking smaller than a cell and stepping inside to live there! The cell is the building unit of every living thing — and inside it sit tiny “organelles”, each with its own job, just like your body's organs. Tap any organelle in the drawing to meet it, try the guided tour and the label challenge, travel the “Protein Journey” from the recipe in the nucleus to the cell's door — and the quick quiz pays real points into your account.")}
         </p>
         <div className="mt-3 flex items-center gap-2 text-sm font-bold text-dim">
           <span className="flex items-center gap-1.5 rounded-full bg-accentsoft px-3 py-1 text-accent">
@@ -559,6 +734,12 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
             <span className="flex items-center gap-1.5 rounded-full bg-goldsoft px-3 py-1" style={{ color: "var(--gold)" }}>
               <Trophy className="h-4 w-4" />
               {L(lang, `أفضل تحدي: ${progress.bestChallenge}`, `Best challenge: ${progress.bestChallenge}`)}
+            </span>
+          )}
+          {progress.journeyDone && (
+            <span className="flex items-center gap-1.5 rounded-full bg-goldsoft px-3 py-1" style={{ color: "var(--gold)" }}>
+              <Route className="h-4 w-4" />
+              {L(lang, "رحلة البروتين: اكتملت", "Protein journey: complete")}
             </span>
           )}
         </div>
@@ -584,15 +765,21 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
       </div>
 
       {/* Tabs */}
-      <div className="mb-3 grid grid-cols-3 gap-2" role="tablist" aria-label={L(lang, "أقسام الرحلة", "Journey sections")}>
+      <div className="mb-3 grid grid-cols-4 gap-2" role="tablist" aria-label={L(lang, "أقسام الرحلة", "Journey sections")}>
         {([
           { id: "explore" as const, ar: "استكشف", en: "Explore", icon: Eye },
+          { id: "journey" as const, ar: "رحلة البروتين", en: "Protein Journey", icon: Route },
           { id: "challenge" as const, ar: "تحدي التسمية", en: "Label Challenge", icon: Target },
           { id: "quiz" as const, ar: "اختبار سريع", en: "Quick Quiz", icon: Lightbulb },
         ]).map((tb) => (
           <button key={tb.id} type="button" role="tab" aria-selected={tab === tb.id}
-            onClick={() => { setTab(tb.id); setSelected(null); if (tb.id === "challenge" && chOrder.length === 0 && !chDone) startChallenge(); }}
-            className="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl px-2 text-sm font-bold"
+            onClick={() => {
+              setTab(tb.id);
+              if (tb.id === "challenge") { setSelected(null); if (chOrder.length === 0 && !chDone) startChallenge(); }
+              else if (tb.id === "journey") { const org = PROTEIN_STEPS[pjStep]?.organelle; if (org) { setSelected(org); markVisited(org); } }
+              else setSelected(null);
+            }}
+            className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[11px] font-bold leading-tight"
             style={tab === tb.id ? { background: "var(--gold)", color: "#fff" } : { border: "2px solid var(--border)", color: "var(--ink)", background: "var(--surface)" }}>
             <tb.icon className="h-4.5 w-4.5 shrink-0" /> {L(lang, tb.ar, tb.en)}
           </button>
@@ -623,13 +810,17 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
           {chFeedback && tab === "challenge" && (
             <p className="mb-2 rounded-xl px-3.5 py-2.5 text-center text-sm font-bold" style={{ background: "var(--gold-soft)", color: "var(--gold)" }} role="status">{chFeedback}</p>
           )}
-          <CellScene kind={kind} selected={selected} onTap={pickOrganelle} showLabels={tab === "explore"} lang={lang} theme={theme} />
+          <CellScene kind={kind} selected={selected} onTap={pickOrganelle} showLabels={tab === "explore" || tab === "journey"} lang={lang} theme={theme}
+            protein={tab === "journey" ? { step: pjStep } : null} />
           <p className="mt-1 text-center text-xs leading-relaxed text-dim">
             {tab === "challenge"
               ? L(lang, "الأسماء مخفية — اعتمد على شكل كل عضية ومكانها!", "Names are hidden — go by each organelle's shape and place!")
-              : L(lang, "اضغط على أي عضية في الرسم — أو على اسمها تحت — عشان تفتح بطاقتها.", "Tap any organelle in the drawing — or its name below — to open its card.")}
+              : tab === "journey"
+                ? L(lang, "النقطة الذهبية هي البروتين المسافر — تابعها من محطة لمحطة بأزرار «التالي» و«السابق» تحت.", "The gold dot is the travelling protein — follow it station to station with the Next / Previous buttons below.")
+                : L(lang, "اضغط على أي عضية في الرسم — أو على اسمها تحت — عشان تفتح بطاقتها.", "Tap any organelle in the drawing — or its name below — to open its card.")}
           </p>
           {/* Chip mirror of the hotspots (small screens / precise taps) */}
+          {tab !== "journey" && (
           <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={L(lang, "عضيات الخلية", "Cell organelles")}>
             {cellOrganelles.map((o) => (
               <button key={o.id} type="button" onClick={() => pickOrganelle(o.id)}
@@ -644,6 +835,78 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
               </button>
             ))}
           </div>
+          )}
+        </section>
+      )}
+
+      {tab === "journey" && (
+        <section className="mt-3" aria-label={L(lang, "رحلة البروتين", "The protein journey")}>
+          {!pjFinished ? (
+            <article className="pop-in rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-live="polite">
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "var(--gold)", color: "#fff" }}>
+                  <Package className="h-5 w-5" />
+                </span>
+                {L(lang, pjCurrent.titleAr, pjCurrent.titleEn)}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink">{L(lang, pjCurrent.textAr, pjCurrent.textEn)}</p>
+              {/* Station dots */}
+              <div className="mt-3 flex items-center justify-center gap-1.5" role="progressbar"
+                aria-valuenow={pjStep + 1} aria-valuemin={1} aria-valuemax={PROTEIN_STEPS.length}
+                aria-label={L(lang, "محطات رحلة البروتين", "Protein journey stations")}>
+                {PROTEIN_STEPS.map((s, i) => (
+                  <button key={s.organelle} type="button" onClick={() => goJourneyStep(i)}
+                    aria-label={L(lang, orgOf(s.organelle).nameAr, orgOf(s.organelle).nameEn)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-black"
+                    style={i === pjStep
+                      ? { background: "var(--gold)", color: "#fff" }
+                      : i < pjStep
+                        ? { background: "var(--good-soft)", color: "var(--good)" }
+                        : { background: "var(--surface-2)", color: "var(--dim)" }}>
+                    {i < pjStep ? <Check className="h-4 w-4" /> : i + 1}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex gap-2">
+                <button type="button" onClick={() => goJourneyStep(pjStep - 1)} disabled={pjStep <= 0}
+                  className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl font-bold disabled:opacity-40"
+                  style={{ border: "2px solid var(--border)", background: "var(--surface)", color: "var(--ink)" }}>
+                  <BackIcon className="h-4.5 w-4.5" /> {L(lang, "السابق", "Previous")}
+                </button>
+                {pjStep < PROTEIN_STEPS.length - 1 ? (
+                  <button type="button" onClick={() => goJourneyStep(pjStep + 1)}
+                    className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl font-bold text-white" style={{ background: "var(--accent)" }}>
+                    {L(lang, "التالي", "Next")} <span className="inline-block -scale-x-100"><BackIcon className="h-4.5 w-4.5" /></span>
+                  </button>
+                ) : (
+                  <button type="button" onClick={finishJourney}
+                    className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl font-bold text-white" style={{ background: "var(--gold)" }}>
+                    <Trophy className="h-4.5 w-4.5" /> {L(lang, "أنهِ الرحلة", "Finish the journey")}
+                  </button>
+                )}
+              </div>
+            </article>
+          ) : (
+            <article className="pop-in rounded-3xl border border-line bg-surface p-4 text-center shadow-sm" role="status">
+              <p className="font-display text-lg font-bold text-ink">
+                {L(lang, "الرحلة اكتملت! البروتين وصل لشغله 🎉", "Journey complete! The protein reached its job 🎉")}
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-dim">
+                {L(lang, "راجع الطريق كله: الوصفة اتكتبت في النواة، والريبوسوم بنى السلسلة، والشبكة الإندوبلازمية طوتها ونقلتها، وجهاز جولجي غلّفها وكتب عنوانها، والحويصلة سلّمتها عند الغشاء الخلوي.", "Review the whole route: the recipe was written in the nucleus, the ribosome built the chain, the endoplasmic reticulum folded and shipped it, the Golgi packed and addressed it, and the vesicle delivered it at the cell membrane.")}
+              </p>
+              <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                {PROTEIN_STEPS.map((s, i) => (
+                  <span key={s.organelle} className="flex items-center gap-1 rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
+                    {i + 1}. {L(lang, orgOf(s.organelle).nameAr, orgOf(s.organelle).nameEn)}
+                  </span>
+                ))}
+              </div>
+              <button type="button" onClick={() => goJourneyStep(0)}
+                className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-5 font-bold text-white" style={{ background: "var(--accent)" }}>
+                <RotateCcw className="h-4.5 w-4.5" /> {L(lang, "إعادة الرحلة", "Replay the journey")}
+              </button>
+            </article>
+          )}
         </section>
       )}
 
@@ -722,6 +985,9 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
 
       {tab === "quiz" && (
         <section aria-label={L(lang, "اختبار الخلية السريع", "The quick cell quiz")}>
+          <p className="mb-3 rounded-2xl bg-accentsoft px-4 py-3 text-center text-sm font-bold text-ink">
+            {L(lang, "٦ أسئلة من كل اللي شفته هنا — وكل إجابة صحيحة بنقطتين حقيقيتين على حسابك.", "6 questions from everything you met here — and every correct answer earns 2 real points on your account.")}
+          </p>
           <div className="mb-3 flex items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
             <span className="text-sm font-bold text-ink">
               {L(lang, `أجبت ${quizAnswered} من ${QUIZ.length}`, `Answered ${quizAnswered} of ${QUIZ.length}`)}
@@ -779,7 +1045,13 @@ export function CellJourneyScreen({ lang, theme, onToggleTheme, onClose }: {
                     ? L(lang, `أحسنت! ${quizScore} من ${QUIZ.length} — رحلة موفقة جوه الخلية`, `Well done! ${quizScore} of ${QUIZ.length} — a great trip inside the cell`)
                     : L(lang, `${quizScore} من ${QUIZ.length} — ارجع استكشف العضيات وحاول تاني`, `${quizScore} of ${QUIZ.length} — go explore the organelles and try again`)}
               </p>
-              <button type="button" onClick={() => setQuizPicks({})}
+              {awarded !== null && awarded > 0 && (
+                <p className="mt-2 flex items-center justify-center gap-1.5 font-display text-base font-bold" style={{ color: "var(--gold)" }} role="status">
+                  <Sparkles className="h-5 w-5" />
+                  {L(lang, `حصلت على ${awarded} نقطة على حسابك!`, `You earned ${awarded} points on your account!`)}
+                </p>
+              )}
+              <button type="button" onClick={resetQuiz}
                 className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-5 font-bold text-white" style={{ background: "var(--accent)" }}>
                 <RotateCcw className="h-4.5 w-4.5" /> {L(lang, "إعادة الاختبار", "Retake the quiz")}
               </button>

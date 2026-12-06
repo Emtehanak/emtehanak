@@ -20,7 +20,7 @@ Trash2, TrendingUp, Trophy, Type, Upload, UserRound, Users, Volume2, Waves, X, Z
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
 import { QuestsScreen, SocialScreen, TournamentScreen } from "./Social";
 import { NotificationsScreen } from "./Notifications";
-import { PUBLISH_AVATAR_SQL, PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
+import { PUBLISH_AVATAR_SQL, PUBLISH_DAILY_SQL, PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
 import { CompanionCard, CompanionStudio } from "./Companion";
 import { ExploreScreen } from "./Explore";
 import { CodingScreen } from "./Coding";
@@ -1874,10 +1874,10 @@ function AdminPanel({
   });
   // Launch kit (مواد النشر): which embedded text is expanded, and the
   // copy-feedback line. The texts themselves live in ./publishKit.
-  const [kitOpen, setKitOpen] = useState<"rls" | "guide" | "avatar" | null>(null);
+  const [kitOpen, setKitOpen] = useState<"rls" | "guide" | "avatar" | "daily" | null>(null);
   const [kitMsg, setKitMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const copyKitText = (kind: "rls" | "guide" | "avatar") => {
-    const text = kind === "rls" ? PUBLISH_RLS_SQL : kind === "avatar" ? PUBLISH_AVATAR_SQL : PUBLISH_GUIDE_MD;
+  const copyKitText = (kind: "rls" | "guide" | "avatar" | "daily") => {
+    const text = kind === "rls" ? PUBLISH_RLS_SQL : kind === "avatar" ? PUBLISH_AVATAR_SQL : kind === "daily" ? PUBLISH_DAILY_SQL : PUBLISH_GUIDE_MD;
     void navigator.clipboard?.writeText(text).then(
       () => setKitMsg({ ok: true, text: t(lang, "publishCopied") }),
       () => {
@@ -2422,6 +2422,10 @@ function AdminPanel({
                 className="rounded-xl bg-accent px-3.5 py-2 text-sm font-bold text-white">
                 {t(lang, "publishCopyAvatar")}
               </button>
+              <button type="button" onClick={() => copyKitText("daily")}
+                className="rounded-xl bg-accent px-3.5 py-2 text-sm font-bold text-white">
+                {t(lang, "publishCopyDaily")}
+              </button>
               <button type="button" aria-expanded={kitOpen === "rls"}
                 onClick={() => setKitOpen(kitOpen === "rls" ? null : "rls")}
                 className="rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-bold">
@@ -2437,6 +2441,11 @@ function AdminPanel({
                 className="rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-bold">
                 {kitOpen === "avatar" ? t(lang, "publishHideText") : `${t(lang, "publishShowText")} — Avatar SQL`}
               </button>
+              <button type="button" aria-expanded={kitOpen === "daily"}
+                onClick={() => setKitOpen(kitOpen === "daily" ? null : "daily")}
+                className="rounded-xl border border-line bg-surface px-3.5 py-2 text-sm font-bold">
+                {kitOpen === "daily" ? t(lang, "publishHideText") : `${t(lang, "publishShowText")} — Daily SQL`}
+              </button>
             </div>
             {kitMsg && (
               <p className="mt-2 text-xs font-bold" style={{ color: kitMsg.ok ? "var(--good)" : "var(--bad)" }} role="status">
@@ -2445,7 +2454,7 @@ function AdminPanel({
             )}
             {kitOpen && (
               <pre dir="ltr" className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-surface2 p-3 text-left font-mono text-[11px] leading-relaxed">
-                {kitOpen === "rls" ? PUBLISH_RLS_SQL : kitOpen === "avatar" ? PUBLISH_AVATAR_SQL : PUBLISH_GUIDE_MD}
+                {kitOpen === "rls" ? PUBLISH_RLS_SQL : kitOpen === "avatar" ? PUBLISH_AVATAR_SQL : kitOpen === "daily" ? PUBLISH_DAILY_SQL : PUBLISH_GUIDE_MD}
               </pre>
             )}
           </>
@@ -5014,12 +5023,15 @@ export function App() {
   // the drawing itself and a quick quiz. Opened from the lab
   // folder's nature & earth simulations sub-folder. (Second of
   // the seven newly chosen features, 2026-12-03; the other five
-  // land one by one in later edits.)
+  // land one by one in later edits. Queue #11 completion,
+  // 2026-12-06: a protein journey tab — one protein travelling
+  // nucleus → ribosome → ER → Golgi → membrane on the drawing —
+  // and the final quiz paying real points, kind "celljourney".)
   if (cellOpen) {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
-        <CellJourneyScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+        <CellJourneyScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
           onClose={() => setCellOpen(false)} />
       </div>
     );
@@ -5796,7 +5808,7 @@ export function App() {
             title: lang === "ar" ? "محاكاة الطبيعة والأرض" : "Nature & Earth Simulations",
             desc: lang === "ar" ? "رحلة داخل الخلية الحية ومحاكاة القلب والنبض وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحطة الطقس" : "A journey inside the living cell, the heart & pulse simulation, plant growing, volcanoes & earthquakes, the water cycle and the weather station",
             cards: [
-          { icon: Dna, title: lang === "ar" ? "رحلة داخل الخلية الحية" : "Journey Inside the Living Cell", desc: lang === "ar" ? "ادخل جوه الخلية الحية نفسها: خلية حيوانية ونباتية مرسومة قدامك، وكل عضية فيها (النواة والميتوكوندريا والريبوسومات وجهاز جولجي والبلاستيدات الخضراء…) بتضغط عليها في مكانها فتتعرف على وظيفتها ولقبها ومعلومة عنها و«ماذا لو غابت؟» — مع جولة موجّهة عضية عضية، وعدّاد اكتشاف لـ١١ عضية في الخليتين، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط العضية الصح على الرسم، واختبار سريع من ٦ أسئلة" : "Step inside the living cell itself: a drawn animal and plant cell in front of you, and every organelle in it (the nucleus, mitochondria, ribosomes, Golgi apparatus, chloroplasts…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided organelle-by-organelle tour, a discovery counter for 11 organelles across both cells, a label challenge that hides the names and asks you to tap the right organelle on the drawing, and a quick 6-question quiz", open: () => setCellOpen(true) },
+          { icon: Dna, title: lang === "ar" ? "رحلة داخل الخلية الحية" : "Journey Inside the Living Cell", desc: lang === "ar" ? "ادخل جوه الخلية الحية نفسها: خلية حيوانية ونباتية مرسومة قدامك، وكل عضية فيها (النواة والميتوكوندريا والريبوسومات وجهاز جولجي والبلاستيدات الخضراء…) بتضغط عليها في مكانها فتتعرف على وظيفتها ولقبها ومعلومة عنها و«ماذا لو غابت؟» — مع جولة موجّهة عضية عضية، وعدّاد اكتشاف لـ١١ عضية في الخليتين، و«رحلة البروتين» اللي بتسافر بيك مع بروتين واحد من الوصفة في النواة لحد باب الخلية، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط العضية الصح على الرسم، واختبار سريع من ٦ أسئلة بيديك نقط حقيقية" : "Step inside the living cell itself: a drawn animal and plant cell in front of you, and every organelle in it (the nucleus, mitochondria, ribosomes, Golgi apparatus, chloroplasts…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided organelle-by-organelle tour, a discovery counter for 11 organelles across both cells, a “Protein Journey” that travels with one protein from the recipe in the nucleus to the cell's door, a label challenge that hides the names and asks you to tap the right organelle on the drawing, and a quick 6-question quiz that pays real points", open: () => setCellOpen(true) },
           { icon: Heart, title: lang === "ar" ? "محاكاة القلب والنبض" : "Heart & Pulse Simulation", desc: lang === "ar" ? "شغّل قلبًا حيًا بينبض قدامك بسرعته الحقيقية: قلب نابض ورسم تخطيط قلب (ECG) حي بموجات P وQRS وT بيتحرك بسرعة نبضك، ولوحة علامات حيوية كاملة (النبض وأكسجين الدم SpO₂ والتنفس وضخّ القلب والضغط) — غيّر مجهودك بين ٦ مستويات (نوم عميق ٥٢ نبضة، راحة ٧٢، مشي ٩٦، جري خفيف ١٢٨، جري سريع ١٥٨، مجهود أقصى ١٨٢) أو حرّك منزلق المجهود بنفسك وشاهد القلب والرسم والأكسجين والتنفس بيتغيروا مع بعض لحظيًا بفيزيولوجيا حقيقية، مع صوت نبض اختياري وعدّاد نبضات، ومقطع قلب تفاعلي من ٨ أجزاء (الأذينان والبطينان والأورطي والشريان الرئوي والصمامات ومنظّم النبض)، ورحلة دم متحركة في الدورتين الصغرى والكبرى، واختبار سريع من ٦ أسئلة" : "Run a living heart beating in front of you at its true rate: a beating heart and a live ECG trace with real P, QRS and T waves moving at your pulse speed, and a full vitals board (rate, blood oxygen SpO2, breathing, cardiac output and pressure) — switch your effort across 6 levels (deep sleep 52 bpm, rest 72, walking 96, jogging 128, fast running 158, maximum effort 182) or drag the effort slider yourself and watch the heart, the trace, oxygen and breathing all change together live with real physiology, with an optional heartbeat sound and a beat counter, a tappable 8-part heart cross-section (both atria, both ventricles, aorta, pulmonary artery, valves and the pacemaker node), an animated blood journey through both circuits, and a quick 6-question quiz", open: () => setHeartPulseOpen(true) },
           { icon: Sprout, title: lang === "ar" ? "محاكاة زراعة ونمو النبات" : "Plant Growing Simulation", desc: lang === "ar" ? "ازرع طماطم أو عبّاد شمس أو نعناع وربّيه يوم بيوم: اتحكم في ماء الري وساعات الشمس ونوع التربة (طميية أو رملية أو طينية) وشاهد النبات بيكبر من بذرة لزهرة لثمرة — أو بيذبل ويموت لو أهملته أو غرّقته، مع يوميات علمية تشرح كل يوم" : "Plant tomato, sunflower or mint and raise it day by day: control watering, sun hours and soil type (loam, sand or clay) and watch the plant grow from seed to flower to fruit — or wilt and die if neglected or drowned, with a daily science diary", open: () => setPlantOpen(true) },
           { icon: Mountain, title: lang === "ar" ? "محاكاة البراكين والزلازل المتقدمة" : "Advanced Volcano & Earthquake Simulation", desc: lang === "ar" ? "استكشف طبقات الأرض من القشرة لقلبها، وحرّك الصفائح التكتونية بنفسك (تقاربي وتباعدي وانزلاقي) عبر ملايين السنين وشاهد الجبال والخنادق والفوالق وهي بتتكوّن، وبعدين فجّر بركان بتركيبتك (سيليكا وغازات وضغط) وجرّب زلازل بريختر لحد ٩.٥ في مدينة أو بحر أو صحراء — بنتائجها الحقيقية وخطر التسونامي وخطوات الأمان، وبعدين ستة تحديات عملية وست بطاقات تعلّم واختبار ختامي من ٨ أسئلة بنقاط حقيقية وشارة «خبير البراكين والزلازل»" : "Explore Earth's layers from crust to core, move the tectonic plates yourself (convergent, divergent and transform) across millions of years and watch mountains, trenches and faults form, then erupt a volcano with your own recipe (silica, gases and pressure) and trigger earthquakes up to Richter 9.5 in a city, at sea or in a desert — with their real effects, tsunami risk and safety steps, then six hands-on challenges, six learn cards, an 8-question final quiz paying real points and the “Volcano & Quake Expert” badge", open: () => setVolcanoOpen(true) },

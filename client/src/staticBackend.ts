@@ -5089,7 +5089,7 @@ const PLAYED_ROUND_TYPES_LOCAL: readonly string[] = [
   "speed", "truefalse", "order", "match", "classify", "memory",
   "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots",
   "breakthrough", "ultimate", "quoridor", "snakes",
-  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity",
+  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney",
 ];
 const PAYOUT_TYPES_LOCAL: readonly string[] = ["quest", "rewardbox", "friend", "admin", "season"];
 
@@ -5172,35 +5172,49 @@ function saveRewardClaims(userId: string, rows: LocalRewardClaim[]): void {
 // The double-claim bug (owner's report, 2026-12-06): the claim
 // calendar above lives in THIS device's storage, so a student signed
 // in on two devices saw an unclaimed box on both and was paid twice.
-// But every claim already writes a SHARED record: its points are
-// mirrored to the account's Supabase `game_results` as a `rewardbox`
-// row, like every other game result (the hosted edition's claims
-// land there too, through its own mirror). The fix reads that shared
-// record back and merges it into the local calendar before the box
-// is shown or claimed:
+// The fix has TWO layers, because the shared store offers two
+// different strengths of record:
 //
-//   • getDailyReward merges (throttled) — a box claimed on the other
-//     device shows as claimed here.
-//   • claimDailyReward merges FORCED (a fresh read) and refuses to
-//     decide while the shared record is unreadable
-//     ('sync_unavailable'): an exactly-once grant cannot be decided
-//     from one device's memory alone. The claim's own mirror write
-//     is awaited and verified, so by the time a claim reports
-//     success, the shared record the other device checks is there.
-//   • A merged day keeps the points its shared row carries; its
-//     streak is rebuilt from the calendar (consecutive day →
-//     previous streak + 1; a two-day gap whose points match the
+//   LAYER 1 — the atomic claim table (`daily_reward_claims`,
+//   supabase/daily-reward-claims.sql): a table whose UNIQUE
+//   (user_id, local_date) constraint is enforced by Postgres itself.
+//   When it exists, the claim IS a single insert into it: the first
+//   device in wins, and a second device — even tapping in the very
+//   same second — gets the unique violation and is answered
+//   'already_claimed'. There is no read-then-write window at all.
+//   The platform probes for the table and uses it automatically;
+//   the owner creates it once from the Admin publishing kit.
+//
+//   LAYER 2 — the shared rewardbox rows: every claim's points are
+//   mirrored to the account's Supabase `game_results` as a
+//   `rewardbox` row, like every other game result (the hosted
+//   edition's claims land there too, through its own mirror). While
+//   the claim table does not exist yet, claims are decided from
+//   these rows instead: getDailyReward merges them (throttled) so a
+//   box claimed on the other device shows as claimed here, and
+//   claimDailyReward merges FORCED (a fresh read) and refuses to
+//   decide while the shared record is unreadable
+//   ('sync_unavailable') — an exactly-once grant is never decided
+//   from one device's memory alone. The claim's own mirror write is
+//   awaited and verified, so by the time a claim reports success,
+//   the shared record the other device checks is there.
+//
+//   • Whichever layer recorded a day, it is folded into the local
+//     calendar before the box is shown or claimed. A merged day
+//     keeps the points its shared row carries; a streak the row
+//     does not carry is rebuilt from the calendar (consecutive day
+//     → previous streak + 1; a two-day gap whose points match the
 //     continued streak's reward → the streak-shield case, also + 1;
 //     anything else restarts at 1), so the streak continues across
 //     devices exactly like on one device.
 //
-// Honest limits: two devices tapping claim in the very same seconds
-// can still both pass the read before either write lands (the
-// shared table offers the client no uniqueness constraint to lean
-// on), and a claim whose mirror write is still queued in the outbox
-// is invisible to the other device until this one reconnects. The
-// reported case — claim on one device, then open the other — is
-// closed.
+// Honest limits: layer 2 alone cannot stop two devices tapping
+// claim in the very same seconds (both reads pass before either
+// write lands — the table offers no uniqueness constraint to lean
+// on); layer 1 exists precisely to close that last window, and
+// takes over the moment the owner runs its script. A claim whose
+// mirror write is still queued in the outbox is invisible to the
+// other device until this one reconnects.
 
 /** The device-local calendar day a shared row was written on — the
  *  same local-day basis the `today` arg uses. */
@@ -5230,14 +5244,141 @@ async function fetchRemoteRewardRows(session: SbSession): Promise<Record<string,
   }
 }
 
+// ---------- daily reward layer 1: the atomic claim table ----------
+//
+// `daily_reward_claims` (supabase/daily-reward-claims.sql) is the
+// exactly-once gate: its UNIQUE (user_id, local_date) constraint is
+// enforced by Postgres, so the claim is a single INSERT and the
+// second device — even in the same second — is refused by the
+// database itself. The table is the owner's one-time setup step, so
+// its existence is probed and remembered: while it is missing,
+// claims use the rewardbox flow (layer 2) exactly as before.
+type ClaimTableState = "unknown" | "ready" | "missing";
+let claimTableState: ClaimTableState = "unknown";
+/** Fresh read of the probe state (the fetch/insert helpers mutate
+ *  it as a side effect, which the type checker's narrowing cannot
+ *  see across an await). */
+function claimTableStateNow(): ClaimTableState {
+  return claimTableState;
+}
+
+/** True when a PostgREST answer means "the table is not there":
+ *  a 404, the schema-cache miss code (PGRST205), an undefined-table
+ *  code (42P01), or an error body naming the table. */
+function isMissingClaimTable(res: SbResult): boolean {
+  if (res.status === 404) return true;
+  const body = res.body as { code?: unknown; message?: unknown } | null;
+  const code = typeof body?.code === "string" ? body.code : "";
+  const message = typeof body?.message === "string" ? body.message : "";
+  return code === "PGRST205" || code === "42P01" || message.includes("daily_reward_claims");
+}
+
+/** The account's atomic claim rows, oldest first — [] when the
+ *  table does not exist yet, or null when the read itself failed
+ *  (offline / refused), which callers must never mistake for
+ *  "no claims". Rows carry the exact streak and points the winning
+ *  device recorded; backfilled rows carry streak 0 and get their
+ *  streak rebuilt by the calendar merge, like rewardbox rows. */
+async function fetchRemoteClaimRows(session: SbSession): Promise<LocalRewardClaim[] | null> {
+  if (claimTableState === "missing") return [];
+  try {
+    const res = await sbFetch(
+      `/rest/v1/daily_reward_claims?select=local_date,streak,points&user_id=eq.${session.userId}&order=local_date.asc&limit=1000`,
+      { method: "GET" },
+      session.accessToken,
+    );
+    if (isMissingClaimTable(res)) {
+      claimTableState = "missing";
+      return [];
+    }
+    if (!sbOk(res) || !Array.isArray(res.body)) return null;
+    claimTableState = "ready";
+    return (res.body as Record<string, unknown>[])
+      .map((r) => ({
+        localDate: typeof r.local_date === "string" ? r.local_date : "",
+        streak: num(r.streak),
+        points: num(r.points),
+      }))
+      .filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.localDate) && c.points > 0);
+  } catch {
+    return null;
+  }
+}
+
+type AtomicClaimOutcome = "claimed" | "already" | "unavailable" | "no_table";
+
+/** ONE insert into the atomic claim table — the exactly-once gate
+ *  itself. 'claimed' = this device won the day; 'already' = another
+ *  device holds it (the unique constraint answered, or a re-read
+ *  after a lost response found the day's row); 'no_table' = the
+ *  table does not exist yet, so the caller falls back to layer 2;
+ *  'unavailable' = the outcome could not be settled, so nothing may
+ *  be awarded. */
+async function insertAtomicClaim(
+  session: SbSession,
+  claim: { localDate: string; streak: number; points: number },
+): Promise<AtomicClaimOutcome> {
+  if (claimTableState === "missing") return "no_table";
+  let res: SbResult;
+  try {
+    res = await sbFetch(
+      "/rest/v1/daily_reward_claims",
+      {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          user_id: session.userId,
+          local_date: claim.localDate,
+          streak: claim.streak,
+          points: claim.points,
+        }),
+      },
+      session.accessToken,
+    );
+  } catch {
+    // The request may still have landed — a connection cut after
+    // the server committed looks exactly like a failure here.
+    // Re-read the table: a row for today, whosever it is, settles
+    // the day as claimed; no row and a readable table means the
+    // insert truly failed, so the claim stays undecided.
+    const rows = await fetchRemoteClaimRows(session);
+    if (claimTableStateNow() === "missing") return "no_table";
+    if (rows && rows.some((c) => c.localDate === claim.localDate)) return "already";
+    return "unavailable";
+  }
+  if (sbOk(res)) {
+    claimTableState = "ready";
+    return "claimed";
+  }
+  if (isMissingClaimTable(res)) {
+    claimTableState = "missing";
+    return "no_table";
+  }
+  const body = res.body as { code?: unknown } | null;
+  if (res.status === 409 || body?.code === "23505") return "already";
+  return "unavailable";
+}
+
 /** Folds shared rewardbox rows into the local claim calendar: days
  *  this device never recorded are added with the row's points and a
  *  streak rebuilt from the calendar (see the section note). Days
  *  already recorded locally keep their exact local streak/points. */
-function mergeRemoteRewardClaims(session: SbSession, rows: Record<string, unknown>[]): LocalRewardClaim[] {
+function mergeRemoteRewardClaims(
+  session: SbSession,
+  rows: Record<string, unknown>[],
+  claimRows: LocalRewardClaim[] = [],
+): LocalRewardClaim[] {
   const local = loadRewardClaims(session.userId);
   const byDay = new Map(local.map((c) => [c.localDate, c]));
   let changed = false;
+  // The atomic claim table first: its rows carry the exact streak
+  // and points the winning device recorded, so they outrank the
+  // rewardbox reconstruction for the same day.
+  for (const c of claimRows) {
+    if (byDay.has(c.localDate)) continue;
+    byDay.set(c.localDate, { localDate: c.localDate, streak: c.streak, points: c.points });
+    changed = true;
+  }
   for (const r of rows) {
     const day = localDayOfTimestamp(r.created_at);
     const pts = num(r.points);
@@ -5284,10 +5425,13 @@ async function syncRewardClaims(
   const running = rewardSyncInflight.get(session.userId);
   if (running) return running;
   const run = (async (): Promise<{ claims: LocalRewardClaim[]; remoteOk: boolean }> => {
-    const rows = await fetchRemoteRewardRows(session);
-    if (!rows) return { claims: loadRewardClaims(session.userId), remoteOk: false };
+    const [rows, claimRows] = await Promise.all([
+      fetchRemoteRewardRows(session),
+      fetchRemoteClaimRows(session),
+    ]);
+    if (!rows || !claimRows) return { claims: loadRewardClaims(session.userId), remoteOk: false };
     rewardSyncAt.set(session.userId, Date.now());
-    return { claims: mergeRemoteRewardClaims(session, rows), remoteOk: true };
+    return { claims: mergeRemoteRewardClaims(session, rows, claimRows), remoteOk: true };
   })();
   rewardSyncInflight.set(session.userId, run);
   try {
@@ -5561,18 +5705,51 @@ Object.assign(handlers, {
       return { ok: false, error: "already_claimed", pointsAwarded: 0, streak: last.streak, shieldUsed: false };
     }
     let streak = last && last.localDate === shiftLocalDate(today, -1) ? last.streak + 1 : 1;
+    // A held streak shield would keep the streak going over exactly
+    // one missed day. The shield is only PEEKED here — it is
+    // consumed below, after the claim is safely recorded, so a
+    // claim that loses the two-device race never burns a shield
+    // for nothing (the hosted edition's rule).
     let shieldUsed = false;
     if (streak === 1 && last && last.localDate === shiftLocalDate(today, -2)) {
       const purchases = loadPurchases(session.userId);
-      const idx = purchases.findIndex((p) => p.itemId === "streak_shield" && !p.used);
-      if (idx >= 0) {
-        purchases[idx] = { ...purchases[idx]!, used: true };
-        savePurchases(session.userId, purchases);
+      if (purchases.some((p) => p.itemId === "streak_shield" && !p.used)) {
         streak = last.streak + 1;
         shieldUsed = true;
       }
     }
     const points = rewardPointsForStreakLocal(streak);
+    // THE EXACTLY-ONCE GATE. When the atomic claim table exists,
+    // the claim IS this one insert: Postgres' unique (user_id,
+    // local_date) constraint lets exactly one device in — a second
+    // device tapping in the same second is refused by the database
+    // itself and answered 'already_claimed', and an insert whose
+    // outcome cannot be settled awards nothing. While the table
+    // does not exist yet ('no_table'), the claim falls through to
+    // the layer-2 record: the forced merge above plus the awaited,
+    // verified mirror write below.
+    if (claimTableState !== "missing") {
+      const outcome = await insertAtomicClaim(session, { localDate: today, streak, points });
+      if (outcome === "already") {
+        const fresh = await syncRewardClaims(session, true);
+        const winner = fresh.claims.find((c) => c.localDate === today);
+        return { ok: false, error: "already_claimed", pointsAwarded: 0, streak: winner?.streak ?? streak, shieldUsed: false };
+      }
+      if (outcome === "unavailable") {
+        return { ok: false, error: "sync_unavailable", pointsAwarded: 0, streak: 0, shieldUsed: false };
+      }
+    }
+    // The day is this device's — recorded atomically above, or
+    // about to be mirrored below. Only now is the peeked shield
+    // consumed and the day written into the local calendar.
+    if (shieldUsed) {
+      const purchases = loadPurchases(session.userId);
+      const idx = purchases.findIndex((p) => p.itemId === "streak_shield" && !p.used);
+      if (idx >= 0) {
+        purchases[idx] = { ...purchases[idx]!, used: true };
+        savePurchases(session.userId, purchases);
+      }
+    }
     claims.push({ localDate: today, streak, points });
     saveRewardClaims(session.userId, claims);
     // Awaited, verified shared write (see awardRewardClaimPoints):
