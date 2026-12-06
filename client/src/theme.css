@@ -650,6 +650,21 @@ body {
   .anim-boat-bob { animation: none; }
 }
 
+/* ---- photosynthesis simulation (محاكاة البناء الضوئي) ----
+   Oxygen bubbles rising off the leaf inside the plant tank;
+   each bubble's position, size, delay and duration are inline,
+   and the rise distance matches the tank scene's height. */
+@keyframes photo-bubble-rise {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  12% { opacity: 0.95; }
+  82% { opacity: 0.85; }
+  100% { transform: translateY(-104px) scale(1.05); opacity: 0; }
+}
+.anim-photo-bubble { animation: photo-bubble-rise 3s ease-in infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-photo-bubble { animation: none; }
+}
+
 /* ---- sound & waves lab (مختبر الصوت والموجات) ----
    A ring that keeps expanding out of the speaker badge while a
    tone is playing, so the sound you hear has a visible pulse. */
