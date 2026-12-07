@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 BadgeCheck, Bomb, Bone, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
 Crown, Feather, Flame, Gamepad2, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
-Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, Sparkles, Sprout, Star, Sun, Swords, Target, Timer, Trophy, Type,
+Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, Trophy, Type,
 Users, Volume2, VolumeX, Waves, X, Zap,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
@@ -193,6 +193,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Waves, title: lang === "ar" ? "اختبار رحلة أعماق المحيط" : "Ocean depths journey quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "pendulum":
       return { Icon: Timer, title: lang === "ar" ? "اختبار مختبر البندول" : "Pendulum lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "greenhouse":
+      return { Icon: ThermometerSun, title: lang === "ar" ? "اختبار محاكاة الاحتباس الحراري" : "Greenhouse effect simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":
