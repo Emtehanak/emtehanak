@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
-Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
+Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Blocks, Bone, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
 CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
 Gauge, Hand, Heart, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Sigma, Sprout,
@@ -92,6 +92,7 @@ import { WeatherStationScreen } from "./WeatherStation";
 import { CalligraphyWorkshopScreen } from "./CalligraphyWorkshop";
 import { PrimeNumbersScreen } from "./PrimeNumbers";
 import { GeneticsLabScreen } from "./GeneticsLab";
+import { FossilDigScreen } from "./FossilDig";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
 import { ColorMixLabScreen } from "./ColorMixLab";
@@ -3448,6 +3449,7 @@ export function App() {
   const [calligraphyOpen, setCalligraphyOpen] = useState(false);
   const [primesOpen, setPrimesOpen] = useState(false);
   const [geneticsOpen, setGeneticsOpen] = useState(false);
+  const [fossilsOpen, setFossilsOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [energyCityOpen, setEnergyCityOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
@@ -3506,7 +3508,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || fossilsOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4940,6 +4942,32 @@ export function App() {
     );
   }
 
+  // Fossils & dinosaurs dig (رحلة الحفريات والديناصورات): six real
+  // geological layers stacked youngest-on-top (Pleistocene ice age
+  // down to the Cambrian), each a 4x3 excavation grid hiding two
+  // fossils in three bone parts apiece among plain rock. The first
+  // part out reveals the evidence clue; with all three parts the
+  // student identifies the species, then its age/period, before it
+  // joins the 12-fossil collection (mammoth, Smilodon, Egypt's
+  // Spinosaurus, T. rex, Brachiosaurus, Archaeopteryx, Eoraptor,
+  // Coelophysis, Tiktaalik, Dunkleosteus, trilobite,
+  // Anomalocaris). Six learn cards, six challenges and an
+  // 8-question final quiz paying real points server-side through
+  // recordChallengeResult (kind "fossils"). Progress persists on
+  // the device; finishing all six challenges earns the
+  // Paleontologist badge. Opened from the nature & earth folder
+  // beside the genetics lab. (Second of the newly chosen
+  // features, 2026-12-07.)
+  if (fossilsOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <FossilDigScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setFossilsOpen(false)} />
+      </div>
+    );
+  }
+
   // Advanced sound & waves lab (مختبر الصوت والموجات المتقدم): the
   // wave bench (frequency / amplitude / waveform on an oscilloscope
   // with real sound, pitch & loudness readouts, the hearing-range
@@ -5895,9 +5923,10 @@ export function App() {
           {
             id: "lab-nature", icon: Sprout,
             title: lang === "ar" ? "محاكاة الطبيعة والأرض" : "Nature & Earth Simulations",
-            desc: lang === "ar" ? "مختبر الوراثة والجينات بمربع بانيت ورحلة داخل الخلية الحية ومحاكاة القلب والنبض وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحاكاة الطقس المتقدمة والجبهات الهوائية" : "The genetics & heredity lab with its Punnett square, a journey inside the living cell, the heart & pulse simulation, plant growing, volcanoes & earthquakes, the water cycle and the advanced weather simulation with pressure fronts",
+            desc: lang === "ar" ? "رحلة الحفريات والديناصورات في طبقات الأرض ومختبر الوراثة والجينات بمربع بانيت ورحلة داخل الخلية الحية ومحاكاة القلب والنبض وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحاكاة الطقس المتقدمة والجبهات الهوائية" : "The fossils & dinosaurs dig through Earth's layers, the genetics & heredity lab with its Punnett square, a journey inside the living cell, the heart & pulse simulation, plant growing, volcanoes & earthquakes, the water cycle and the advanced weather simulation with pressure fronts",
             cards: [
           { icon: Dna, title: lang === "ar" ? "مختبر الوراثة والجينات" : "Genetics & Heredity Lab", desc: lang === "ar" ? "ليه ابن أبوين عيونهم بنية ممكن يطلع عيونه زرقاء؟ ست صفات (لون بذرة البازلاء وزهرتها وطولها عند مندل، وشحمة الأذن ولف اللسان ولون العين بنموذج مبسط) بتختار تركيب كل أب فيها (نقي سائد أو هجين حامل أو نقي متنحٍّ) ومربع بانيت بيتحسب خانة خانة قدامك بنسب التركيب الجيني والشكل الظاهري — ومحاكاة نسل بتولّد ١٠ أو ٥٠ أو ١٠٠ ابن من نفس التزاوج، كل ابن بياخد أليل عشوائي من كل أب، فتشوف النسب الحقيقية وهي بتقرب من توقع المربع كل ما العيلة تكبر. ٦ بطاقات تعلّم (مندل والبازلاء، الجين والأليل والكروموسوم، السائد والمتنحي، التركيب الجيني والشكل الظاهري، قراءة مربع بانيت، الحاملون والاحتمالات وحدود النموذج) و٦ تحديات واختبار ختامي من ٨ أسئلة بتتولّد من تزاوجات حقيقية، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير الجينات»" : "Why can two brown-eyed parents have a blue-eyed child? Six traits (Mendel's pea seed colour, flower colour and height, plus earlobe, tongue rolling and eye colour in the simplified model): set each parent's genotype (pure dominant, hybrid carrier or pure recessive) and the Punnett square is computed box by box in front of you with genotype and phenotype ratios — plus an offspring simulation breeding 10, 50 or 100 children from the same cross, each drawing a random allele from each parent, so you watch the real ratios close in on the square's prediction as the family grows. Six learn cards (Mendel and the peas, gene, allele and chromosome, dominant and recessive, genotype and phenotype, reading a Punnett square, carriers, probability and the model's limits), 6 challenges and an 8-question final quiz generated from real crosses, with 2 real account points per correct answer, your progress saved on your device and the 'Gene Expert' badge for finishing all six challenges", open: () => setGeneticsOpen(true) },
+          { icon: Bone, title: lang === "ar" ? "رحلة الحفريات والديناصورات" : "Fossils & Dinosaurs Dig", desc: lang === "ar" ? "تحت رجليك كتاب تاريخ: ٦ طبقات صخرية من العصر الجليدي (قبل ٢٫٦ مليون سنة) للكمبري (قبل ٥٤١ مليون سنة) — الأحدث فوق والأقدم تحت. اختار طبقة واحفر مربعاتها بالفرشاة والمجرفة: حفريتين مدفونين في كل طبقة، كل واحدة ٣ أجزاء عظمية بين الصخور، وأول جزء يطلع بيكشف أدلة صاحبها. طلّع الأجزاء الثلاثة وحدّد النوع من الأدلة وبعدين العصر من الطبقة، فتنضم الحفرية لمجموعتك: ١٢ حفرية حقيقية من الماموث والنمر سيفي الأسنان لسبينوصورس مصر من الواحات البحرية والتي ريكس وبراكيوصورس والأركيوبتركس وأوائل الديناصورات وتيكتاليك والتريلوبيت. ٦ بطاقات تعلّم (تكوّن الحفرية، مبدأ التراكب، التأريخ بالكربون-١٤ وحدوده، ديناصورات مصر ومنصوراصورس، انقراض الـ٦٦ مليون سنة، الحفريات الدالة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك ومجموعتك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «عالم الحفريات»" : "Beneath your feet lies a history book: 6 rock layers from the Ice Age (2.6 million years ago) to the Cambrian (541 million years ago) — youngest on top, oldest below. Pick a layer and dig its squares with brush and shovel: two fossils buried in each layer, three bone parts each among the rocks, and the first part out reveals its owner's evidence. Unearth all three parts, identify the species from the clues and then the age from the layer, and the fossil joins your collection: 12 real fossils from the mammoth and sabre-toothed cat to Egypt's Spinosaurus from Bahariya, T. rex, Brachiosaurus, Archaeopteryx, the first dinosaurs, Tiktaalik and the trilobite. Six learn cards (how fossils form, superposition, carbon-14 dating and its limits, Egypt's dinosaurs and Mansourasaurus, the 66-million-year extinction, index fossils), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress and collection saved on your device and the 'Paleontologist' badge for finishing all six challenges", open: () => setFossilsOpen(true) },
           { icon: Dna, title: lang === "ar" ? "رحلة داخل الخلية الحية" : "Journey Inside the Living Cell", desc: lang === "ar" ? "ادخل جوه الخلية الحية نفسها: خلية حيوانية ونباتية مرسومة قدامك، وكل عضية فيها (النواة والميتوكوندريا والريبوسومات وجهاز جولجي والبلاستيدات الخضراء…) بتضغط عليها في مكانها فتتعرف على وظيفتها ولقبها ومعلومة عنها و«ماذا لو غابت؟» — مع جولة موجّهة عضية عضية، وعدّاد اكتشاف لـ١١ عضية في الخليتين، و«رحلة البروتين» اللي بتسافر بيك مع بروتين واحد من الوصفة في النواة لحد باب الخلية، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط العضية الصح على الرسم، واختبار سريع من ٦ أسئلة بيديك نقط حقيقية" : "Step inside the living cell itself: a drawn animal and plant cell in front of you, and every organelle in it (the nucleus, mitochondria, ribosomes, Golgi apparatus, chloroplasts…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided organelle-by-organelle tour, a discovery counter for 11 organelles across both cells, a “Protein Journey” that travels with one protein from the recipe in the nucleus to the cell's door, a label challenge that hides the names and asks you to tap the right organelle on the drawing, and a quick 6-question quiz that pays real points", open: () => setCellOpen(true) },
           { icon: Heart, title: lang === "ar" ? "محاكاة القلب والنبض" : "Heart & Pulse Simulation", desc: lang === "ar" ? "شغّل قلبًا حيًا بينبض قدامك بسرعته الحقيقية: قلب نابض ورسم تخطيط قلب (ECG) حي بموجات P وQRS وT بيتحرك بسرعة نبضك، ولوحة علامات حيوية كاملة (النبض وأكسجين الدم SpO₂ والتنفس وضخّ القلب والضغط) — غيّر مجهودك بين ٦ مستويات (نوم عميق ٥٢ نبضة، راحة ٧٢، مشي ٩٦، جري خفيف ١٢٨، جري سريع ١٥٨، مجهود أقصى ١٨٢) أو حرّك منزلق المجهود بنفسك وشاهد القلب والرسم والأكسجين والتنفس بيتغيروا مع بعض لحظيًا بفيزيولوجيا حقيقية، مع صوت نبض اختياري وعدّاد نبضات، ومقطع قلب تفاعلي من ٨ أجزاء (الأذينان والبطينان والأورطي والشريان الرئوي والصمامات ومنظّم النبض)، ورحلة دم متحركة في الدورتين الصغرى والكبرى، واختبار سريع من ٦ أسئلة" : "Run a living heart beating in front of you at its true rate: a beating heart and a live ECG trace with real P, QRS and T waves moving at your pulse speed, and a full vitals board (rate, blood oxygen SpO2, breathing, cardiac output and pressure) — switch your effort across 6 levels (deep sleep 52 bpm, rest 72, walking 96, jogging 128, fast running 158, maximum effort 182) or drag the effort slider yourself and watch the heart, the trace, oxygen and breathing all change together live with real physiology, with an optional heartbeat sound and a beat counter, a tappable 8-part heart cross-section (both atria, both ventricles, aorta, pulmonary artery, valves and the pacemaker node), an animated blood journey through both circuits, and a quick 6-question quiz", open: () => setHeartPulseOpen(true) },
           { icon: Sprout, title: lang === "ar" ? "محاكاة زراعة ونمو النبات" : "Plant Growing Simulation", desc: lang === "ar" ? "ازرع طماطم أو عبّاد شمس أو نعناع وربّيه يوم بيوم: اتحكم في ماء الري وساعات الشمس ونوع التربة (طميية أو رملية أو طينية) وشاهد النبات بيكبر من بذرة لزهرة لثمرة — أو بيذبل ويموت لو أهملته أو غرّقته، مع يوميات علمية تشرح كل يوم" : "Plant tomato, sunflower or mint and raise it day by day: control watering, sun hours and soil type (loam, sand or clay) and watch the plant grow from seed to flower to fruit — or wilt and die if neglected or drowned, with a daily science diary", open: () => setPlantOpen(true) },

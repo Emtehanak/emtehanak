@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-BadgeCheck, Bomb, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
+BadgeCheck, Bomb, Bone, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
 Crown, Feather, Flame, Gamepad2, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
 Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, Sparkles, Sprout, Star, Sun, Swords, Target, Timer, Trophy, Type,
 Users, Volume2, VolumeX, X, Zap,
@@ -187,6 +187,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Sigma, title: lang === "ar" ? "مغامرة الأعداد الأولية" : "Prime numbers adventure", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "genetics":
       return { Icon: Dna, title: lang === "ar" ? "اختبار مختبر الوراثة والجينات" : "Genetics & heredity lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "fossils":
+      return { Icon: Bone, title: lang === "ar" ? "اختبار رحلة الحفريات والديناصورات" : "Fossils & dinosaurs dig quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":
