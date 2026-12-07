@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 BadgeCheck, Bomb, Bone, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
 Crown, Feather, Flame, Gamepad2, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
-Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, TrainFront, Triangle, Trophy, Type,
+Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, SpellCheck, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, TrainFront, Triangle, Trophy, Type,
 Users, Volume2, VolumeX, Waves, X, Zap,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
@@ -205,6 +205,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: TrainFront, title: lang === "ar" ? "اختبار رحلة قطار مصر التاريخي" : "Historic Egypt train journey quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "tides":
       return { Icon: Waves, title: lang === "ar" ? "اختبار محاكاة المد والجزر" : "Tides simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "hamza":
+      return { Icon: SpellCheck, title: lang === "ar" ? "اختبار ورشة الهمزات والإملاء" : "Hamza & spelling workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":

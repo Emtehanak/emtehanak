@@ -101,6 +101,7 @@ import { PopulationSimScreen } from "./PopulationSim";
 import { FrictionLabScreen } from "./FrictionLab";
 import { EgyptTrainScreen } from "./EgyptTrain";
 import { TidesSimScreen } from "./TidesSim";
+import { HamzaWorkshopScreen } from "./HamzaWorkshop";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
 import { ColorMixLabScreen } from "./ColorMixLab";
@@ -3466,6 +3467,7 @@ export function App() {
   const [frictionOpen, setFrictionOpen] = useState(false);
   const [egyptTrainOpen, setEgyptTrainOpen] = useState(false);
   const [tidesOpen, setTidesOpen] = useState(false);
+  const [hamzaOpen, setHamzaOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [energyCityOpen, setEnergyCityOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
@@ -5190,6 +5192,31 @@ export function App() {
     );
   }
 
+  // Hamza & spelling workshop (ورشة الهمزات والإملاء): the seat
+  // lab computing the hamza's seat live by the classical rules —
+  // initial qat'/wasl lists, the middle hamza by the strongest of
+  // the two vowels (kasra > damma > fatha > sukun, seats
+  // nabra/waw/alif/line) with a real example per combination and
+  // the alif-madd exceptions, the final hamza by the preceding
+  // vowel only; the correction game (8 sentences a round from a
+  // 16-sentence bank, إن شاء الله vs إنشاء and friends, each with
+  // its rule explained); six learn cards, six challenges and an
+  // 8-question final quiz paying real points server-side through
+  // recordChallengeResult (kind "hamza"). Progress persists on the
+  // device; finishing all six challenges earns the Hamza Champion
+  // badge. Opened from the writing & handwriting folder beside the
+  // calligraphy workshop. (Eleventh of the newly chosen features,
+  // 2026-12-07.)
+  if (hamzaOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <HamzaWorkshopScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setHamzaOpen(false)} />
+      </div>
+    );
+  }
+
   // Advanced sound & waves lab (مختبر الصوت والموجات المتقدم): the
   // wave bench (frequency / amplitude / waveform on an oscilloscope
   // with real sound, pitch & loudness readouts, the hearing-range
@@ -6031,6 +6058,7 @@ export function App() {
           { icon: Pencil, title: t(lang, "essayTitle"), desc: t(lang, "essayCardDesc"), open: () => setEssayOpen(true) },
           { icon: PenLine, title: t(lang, "handTitle"), desc: t(lang, "handCardDesc"), open: () => setHandwritingOpen(true) },
           { icon: NotebookPen, title: lang === "ar" ? "ورشة الخط العربي" : "Arabic Calligraphy Workshop", desc: lang === "ar" ? "ورشة خط كاملة بأربعة خطوط عظيمة: معرض يقارن «العلم نور» مكتوبة بالنسخ والرقعة والثلث والديواني مع قصة كل خط وأعلامه وخصائصه — ومحطة ترتيب حركات بتفكك ١٠ حروف حركةً حركة بترتيب القلم الحقيقي (الجسم أولًا والنقط آخرًا) بجولة متحركة وشرح لكل حركة — ولوحة تتبّع حقيقية على ورق تدريب مسطّر: اختار الخط والحرف أو الكلمة واكتب بإصبعك فوق الدليل الباهت، والدرجة بتتقاس فعليًا (كام من الحرف غطّاه حبرك وكام طلع برّه) — ولعبة «خمّن الخط» على ٨ جمل — و٦ بطاقات تعلّم (نظام النسب بالنقطة والألف لابن مقلة، والخطوط الأربعة، وأدوات الخطاط وقواعد تدريبه) و٦ تحديات واختبار ختامي من ٨ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «الخطّاط الصغير»" : "A complete calligraphy workshop in four great scripts: a gallery comparing “Knowledge is light” written in naskh, ruqaa, thuluth and diwani with each script's story, masters and features — a stroke-order station taking 10 letters apart stroke by stroke in the pen's real order (body first, dots last) with an animated tour and an instruction per stroke — a real tracing board on ruled practice paper: pick the script and the letter or word, write with your finger over the faint guide, and get a truly measured grade (how much of the letter your ink covered and how much strayed outside) — a Guess-the-Script game over 8 phrases — 6 learn cards (Ibn Muqla's dot & alif proportion system, the four scripts, and the calligrapher's tools and training rules), 6 challenges and an 8-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Young Calligrapher” badge for finishing all six challenges", open: () => setCalligraphyOpen(true) },
+          { icon: SpellCheck, title: lang === "ar" ? "ورشة الهمزات والإملاء" : "Hamza & Spelling Workshop", desc: lang === "ar" ? "الهمزة أكتر حرف بيتلخبط فيه الطلاب، وقواعدها أبسط مما تبدو: مختبر مقعد بيحسب كتابة الهمزة قدامك بالقاعدة الحقيقية — في أول الكلمة قطع أو وصل بقوائم مواضع كل واحدة وأمثلتها واختبار الواو السريع، وفي وسطها قاعدة أقوى الحركتين (كسرة ثم ضمة ثم فتحة ثم سكون) اختار حركة الهمزة وحركة ما قبلها وشوف مقعدها على نبرة أو واو أو ألف أو السطر مع مثال حقيقي لكل تركيبة واستثناءات ألف المد (قراءة على السطر وتفاؤل على واو وقائل على نبرة)، وفي آخرها حركة ما قبلها بس (نبأ ويجرؤ وشاطئ وسماء). ولعبة «صحّح الهمزة»: ٨ جمل في الجولة من بنك ١٦ جملة تختار فيها الكتابة الصحيحة وتقرأ سببها — إن شاء الله ولا إنشاء الله، وسُئِل وبئر وشاطئ ومؤمن واستخرج وامرأة — و٦ بطاقات تعلّم (القطع والوصل، أقوى الحركتين، المتطرفة، المدّة آ، استثناءات المد، أخطاء مشهورة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «بطل الهمزات»" : "The hamza is the letter students stumble over most, and its rules are simpler than they look: a seat lab that computes the hamza's spelling in front of you by the real rule — initial qat' or wasl with each one's positions, examples and the quick waw test; the middle hamza by the strongest of the two vowels (kasra, then damma, then fatha, then sukun), picking the hamza's vowel and the one before it to see its seat on nabra, waw, alif or the line with a real example for every combination and the alif-madd exceptions (قراءة on the line, تفاؤل on waw, قائل on nabra); and the final hamza by the preceding vowel alone (نبأ، يجرؤ، شاطئ، سماء). The Fix the Hamza game: 8 sentences a round from a 16-sentence bank, choosing the correct spelling and reading why — إن شاء الله or إنشاء الله, سُئِل, بئر, شاطئ, مؤمن, استخرج, امرأة — plus six learn cards (qat' and wasl, the strongest-vowel rule, the final hamza, the madda, madd exceptions, famous traps), six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the 'Hamza Champion' badge for finishing all six challenges", open: () => setHamzaOpen(true) },
             ],
           },
           {
