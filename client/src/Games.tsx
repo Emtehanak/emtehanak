@@ -203,6 +203,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Triangle, title: lang === "ar" ? "اختبار مختبر الاحتكاك والمنحدرات" : "Friction & inclines lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "egypttrain":
       return { Icon: TrainFront, title: lang === "ar" ? "اختبار رحلة قطار مصر التاريخي" : "Historic Egypt train journey quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "tides":
+      return { Icon: Waves, title: lang === "ar" ? "اختبار محاكاة المد والجزر" : "Tides simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":
