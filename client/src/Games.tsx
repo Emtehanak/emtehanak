@@ -14,9 +14,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-BadgeCheck, Bomb, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Compass, Dna,
+BadgeCheck, Bomb, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
 Crown, Feather, Flame, Gamepad2, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
-Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sparkles, Sprout, Star, Sun, Swords, Target, Timer, Trophy, Type,
+Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, Sparkles, Sprout, Star, Sun, Swords, Target, Timer, Trophy, Type,
 Users, Volume2, VolumeX, X, Zap,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
@@ -179,6 +179,12 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Zap, title: lang === "ar" ? "اختبار مدينة الطاقة" : "Energy city quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "celljourney":
       return { Icon: Dna, title: lang === "ar" ? "اختبار رحلة داخل الخلية الحية" : "Journey inside the living cell quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "weathersim":
+      return { Icon: CloudSun, title: lang === "ar" ? "اختبار محاكاة الطقس المتقدمة" : "Advanced weather simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "calligraphy":
+      return { Icon: Feather, title: lang === "ar" ? "اختبار ورشة الخط العربي" : "Arabic calligraphy workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "primes":
+      return { Icon: Sigma, title: lang === "ar" ? "مغامرة الأعداد الأولية" : "Prime numbers adventure", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@500;600;700;800;900&family=Mirza:wght@400;500;600;700&family=Rakkas&family=Tajawal:wght@400;500;700;800&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
 
@@ -687,4 +687,23 @@ body {
 .anim-sound-ring { animation: sound-ring 1.1s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .anim-sound-ring { animation: none; }
+}
+
+/* ---- Arabic calligraphy workshop (ورشة الخط العربي) ----
+   The stroke-order station draws the current stroke of a letter
+   with a dash sweep (paths carry pathLength=100), and the letter's
+   dots pop in when their step arrives. */
+@keyframes draw-stroke {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+.anim-draw-stroke { stroke-dasharray: 100; animation: draw-stroke 900ms ease-out forwards; }
+@keyframes dot-pop {
+  0% { transform: scale(0.2); opacity: 0; }
+  60% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.anim-dot-pop { animation: dot-pop 420ms ease-out both; transform-origin: center; transform-box: fill-box; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-draw-stroke, .anim-dot-pop { animation: none; }
 }

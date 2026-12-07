@@ -89,6 +89,8 @@ import { CyberSafetyScreen } from "./CyberSafety";
 import { RhetoricWorkshopScreen } from "./RhetoricWorkshop";
 import { PoetryWorkshopScreen } from "./PoetryWorkshop";
 import { WeatherStationScreen } from "./WeatherStation";
+import { CalligraphyWorkshopScreen } from "./CalligraphyWorkshop";
+import { PrimeNumbersScreen } from "./PrimeNumbers";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
 import { ColorMixLabScreen } from "./ColorMixLab";
@@ -3442,6 +3444,8 @@ export function App() {
   const [cyberOpen, setCyberOpen] = useState(false);
   const [rhetoricOpen, setRhetoricOpen] = useState(false);
   const [poetryOpen, setPoetryOpen] = useState(false);
+  const [calligraphyOpen, setCalligraphyOpen] = useState(false);
+  const [primesOpen, setPrimesOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [energyCityOpen, setEnergyCityOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
@@ -3500,7 +3504,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4859,6 +4863,57 @@ export function App() {
     );
   }
 
+  // Arabic calligraphy workshop (ورشة الخط العربي): the same
+  // phrase «العلم نور» written in the four great scripts —
+  // naskh, ruqaa, thuluth and diwani — in a comparison gallery
+  // with each script's story, master and features; a stroke-
+  // order station that builds ten letters in the pen's real
+  // order (body first, dots last) with a playable tour; a real
+  // tracing canvas on ruled practice paper whose grade measures
+  // guide coverage against stray ink; a guess-the-script game
+  // over eight phrases; six learn cards (Ibn Muqla's dot & alif
+  // proportion system, the four scripts, the calligrapher's
+  // tools); six challenges and an 8-question final quiz paying
+  // real points through recordChallengeResult (kind
+  // "calligraphy"). Progress persists on the device; finishing
+  // all six challenges earns the Young Calligrapher badge.
+  // Opened from the homework folder's writing & handwriting
+  // sub-folder, beside the handwriting trainer. (Thirteenth of
+  // the fourteen newly chosen features, 2026-12-07.)
+  if (calligraphyOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <CalligraphyWorkshopScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setCalligraphyOpen(false)} />
+      </div>
+    );
+  }
+
+  // Prime numbers adventure (مغامرة الأعداد الأولية): the sieve of
+  // Eratosthenes stepped by hand over a 1–100 grid (cross the
+  // multiples of 2, 3, 5 and 7 and watch the 25 primes survive), a
+  // 60-second prime-or-composite classification game (the number 1
+  // is the "neither" trap), an interactive factorisation tree whose
+  // prime leaves always agree however you split, six learn cards
+  // (why 1 is neither, twin primes, Goldbach, divisibility tricks),
+  // six challenges and an 8-question generated final quiz — the
+  // game and the quiz pay real points server-side through
+  // recordChallengeResult (kind "primes"). Progress persists on the
+  // device; finishing all six challenges earns the Prime Hunter
+  // badge. Opened from the quick-challenges folder beside the
+  // fractions game. (Fourteenth of the fourteen newly chosen
+  // features, 2026-12-07 — closing the round of fourteen.)
+  if (primesOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <PrimeNumbersScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setPrimesOpen(false)} />
+      </div>
+    );
+  }
+
   // Advanced sound & waves lab (مختبر الصوت والموجات المتقدم): the
   // wave bench (frequency / amplitude / waveform on an oscilloscope
   // with real sound, pitch & loudness readouts, the hearing-range
@@ -5282,25 +5337,32 @@ export function App() {
     );
   }
 
-  // Weather station (محطة الطقس): the student runs a complete
-  // weather station — temperature, wind, rain, humidity, cloud
-  // cover and pressure sliders drive one animated sky scene and
-  // the full instrument readouts (feels-like, Beaufort force,
-  // pressure state), the station names the resulting condition by
-  // a forecaster's logic, six real Egyptian preset days load
-  // (Cairo summer noon, a khamsin dust wind, an Alexandria winter
-  // storm, Delta fog, a Giza spring day, snow over Saint
-  // Catherine), a forecast challenge shows only a hidden day's
-  // instruments and asks for its weather, the five instruments
-  // are explained, and a quick quiz closes the screen. Opened
-  // from the lab folder's nature & earth simulations sub-folder.
-  // (Fourth of the seven newly chosen features, 2026-12-03; the
-  // other three land one by one in later edits.)
+  // Advanced weather simulation (محاكاة الطقس المتقدمة): the
+  // student runs a complete weather station — temperature, wind,
+  // rain, humidity, cloud cover and pressure sliders drive one
+  // animated sky scene and the full instrument readouts
+  // (feels-like, Beaufort force, pressure state), the station
+  // names the resulting condition by a forecaster's logic, six
+  // real Egyptian preset days load (Cairo summer noon, a khamsin
+  // dust wind, an Alexandria winter storm, Delta fog, a Giza
+  // spring day, snow over Saint Catherine), a pressure-front
+  // station sweeps a cold or warm front across the map over the
+  // student's city (warm sector, squall line, the temperature
+  // drop behind it), a forecast challenge shows only a hidden
+  // day's instruments and asks for its weather, six expert
+  // challenges and six learn cards lead to the «خبير الطقس»
+  // badge, the five instruments are explained, and an 8-question
+  // final quiz paying real points (kind "weathersim") closes the
+  // screen. Opened from the lab folder's nature & earth
+  // simulations sub-folder. (The station landed 2026-12-03 as the
+  // fourth of that week's seven features; the advanced upgrade —
+  // fronts, challenges, cards, badge and real points — is queue
+  // #12 of 14, 2026-12-06.)
   if (weatherOpen) {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
-        <WeatherStationScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+        <WeatherStationScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
           onClose={() => setWeatherOpen(false)} />
       </div>
     );
@@ -5673,7 +5735,7 @@ export function App() {
       {
         id: "homework", icon: ClipboardList,
         title: lang === "ar" ? "الواجب والكتابة" : "Homework & Writing",
-        desc: lang === "ar" ? "مساعدة في الواجب والمسائل اللفظية والكتابة والإعراب وورشة البلاغة العربية وورشة الشعر والقافية وبناء الجمل الإنجليزية والترجمة بالصور" : "Help with homework, word problems, writing, i'rab parsing, the Arabic rhetoric workshop, the poetry & rhyme workshop, English sentence building and photo translation",
+        desc: lang === "ar" ? "مساعدة في الواجب والمسائل اللفظية والكتابة وورشة الخط العربي والإعراب وورشة البلاغة العربية وورشة الشعر والقافية وبناء الجمل الإنجليزية والترجمة بالصور" : "Help with homework, word problems, writing, the Arabic calligraphy workshop, i'rab parsing, the Arabic rhetoric workshop, the poetry & rhyme workshop, English sentence building and photo translation",
         cards: [],
         subfolders: [
           {
@@ -5688,10 +5750,11 @@ export function App() {
           {
             id: "hw-writing", icon: PenLine,
             title: lang === "ar" ? "الكتابة والخط" : "Writing & Handwriting",
-            desc: lang === "ar" ? "تصحيح التعبير الإنجليزي وتدريب خط اليد والإملاء من صور كراستك" : "English essay correction and handwriting & dictation training from photos of your notebook",
+            desc: lang === "ar" ? "تصحيح التعبير الإنجليزي وتدريب خط اليد والإملاء من صور كراستك وورشة الخط العربي بالخطوط الأربعة" : "English essay correction, handwriting & dictation training from photos of your notebook, and the Arabic calligraphy workshop in the four scripts",
             cards: [
           { icon: Pencil, title: t(lang, "essayTitle"), desc: t(lang, "essayCardDesc"), open: () => setEssayOpen(true) },
           { icon: PenLine, title: t(lang, "handTitle"), desc: t(lang, "handCardDesc"), open: () => setHandwritingOpen(true) },
+          { icon: NotebookPen, title: lang === "ar" ? "ورشة الخط العربي" : "Arabic Calligraphy Workshop", desc: lang === "ar" ? "ورشة خط كاملة بأربعة خطوط عظيمة: معرض يقارن «العلم نور» مكتوبة بالنسخ والرقعة والثلث والديواني مع قصة كل خط وأعلامه وخصائصه — ومحطة ترتيب حركات بتفكك ١٠ حروف حركةً حركة بترتيب القلم الحقيقي (الجسم أولًا والنقط آخرًا) بجولة متحركة وشرح لكل حركة — ولوحة تتبّع حقيقية على ورق تدريب مسطّر: اختار الخط والحرف أو الكلمة واكتب بإصبعك فوق الدليل الباهت، والدرجة بتتقاس فعليًا (كام من الحرف غطّاه حبرك وكام طلع برّه) — ولعبة «خمّن الخط» على ٨ جمل — و٦ بطاقات تعلّم (نظام النسب بالنقطة والألف لابن مقلة، والخطوط الأربعة، وأدوات الخطاط وقواعد تدريبه) و٦ تحديات واختبار ختامي من ٨ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «الخطّاط الصغير»" : "A complete calligraphy workshop in four great scripts: a gallery comparing “Knowledge is light” written in naskh, ruqaa, thuluth and diwani with each script's story, masters and features — a stroke-order station taking 10 letters apart stroke by stroke in the pen's real order (body first, dots last) with an animated tour and an instruction per stroke — a real tracing board on ruled practice paper: pick the script and the letter or word, write with your finger over the faint guide, and get a truly measured grade (how much of the letter your ink covered and how much strayed outside) — a Guess-the-Script game over 8 phrases — 6 learn cards (Ibn Muqla's dot & alif proportion system, the four scripts, and the calligrapher's tools and training rules), 6 challenges and an 8-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Young Calligrapher” badge for finishing all six challenges", open: () => setCalligraphyOpen(true) },
             ],
           },
           {
@@ -5806,14 +5869,14 @@ export function App() {
           {
             id: "lab-nature", icon: Sprout,
             title: lang === "ar" ? "محاكاة الطبيعة والأرض" : "Nature & Earth Simulations",
-            desc: lang === "ar" ? "رحلة داخل الخلية الحية ومحاكاة القلب والنبض وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحطة الطقس" : "A journey inside the living cell, the heart & pulse simulation, plant growing, volcanoes & earthquakes, the water cycle and the weather station",
+            desc: lang === "ar" ? "رحلة داخل الخلية الحية ومحاكاة القلب والنبض وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحاكاة الطقس المتقدمة والجبهات الهوائية" : "A journey inside the living cell, the heart & pulse simulation, plant growing, volcanoes & earthquakes, the water cycle and the advanced weather simulation with pressure fronts",
             cards: [
           { icon: Dna, title: lang === "ar" ? "رحلة داخل الخلية الحية" : "Journey Inside the Living Cell", desc: lang === "ar" ? "ادخل جوه الخلية الحية نفسها: خلية حيوانية ونباتية مرسومة قدامك، وكل عضية فيها (النواة والميتوكوندريا والريبوسومات وجهاز جولجي والبلاستيدات الخضراء…) بتضغط عليها في مكانها فتتعرف على وظيفتها ولقبها ومعلومة عنها و«ماذا لو غابت؟» — مع جولة موجّهة عضية عضية، وعدّاد اكتشاف لـ١١ عضية في الخليتين، و«رحلة البروتين» اللي بتسافر بيك مع بروتين واحد من الوصفة في النواة لحد باب الخلية، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط العضية الصح على الرسم، واختبار سريع من ٦ أسئلة بيديك نقط حقيقية" : "Step inside the living cell itself: a drawn animal and plant cell in front of you, and every organelle in it (the nucleus, mitochondria, ribosomes, Golgi apparatus, chloroplasts…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided organelle-by-organelle tour, a discovery counter for 11 organelles across both cells, a “Protein Journey” that travels with one protein from the recipe in the nucleus to the cell's door, a label challenge that hides the names and asks you to tap the right organelle on the drawing, and a quick 6-question quiz that pays real points", open: () => setCellOpen(true) },
           { icon: Heart, title: lang === "ar" ? "محاكاة القلب والنبض" : "Heart & Pulse Simulation", desc: lang === "ar" ? "شغّل قلبًا حيًا بينبض قدامك بسرعته الحقيقية: قلب نابض ورسم تخطيط قلب (ECG) حي بموجات P وQRS وT بيتحرك بسرعة نبضك، ولوحة علامات حيوية كاملة (النبض وأكسجين الدم SpO₂ والتنفس وضخّ القلب والضغط) — غيّر مجهودك بين ٦ مستويات (نوم عميق ٥٢ نبضة، راحة ٧٢، مشي ٩٦، جري خفيف ١٢٨، جري سريع ١٥٨، مجهود أقصى ١٨٢) أو حرّك منزلق المجهود بنفسك وشاهد القلب والرسم والأكسجين والتنفس بيتغيروا مع بعض لحظيًا بفيزيولوجيا حقيقية، مع صوت نبض اختياري وعدّاد نبضات، ومقطع قلب تفاعلي من ٨ أجزاء (الأذينان والبطينان والأورطي والشريان الرئوي والصمامات ومنظّم النبض)، ورحلة دم متحركة في الدورتين الصغرى والكبرى، واختبار سريع من ٦ أسئلة" : "Run a living heart beating in front of you at its true rate: a beating heart and a live ECG trace with real P, QRS and T waves moving at your pulse speed, and a full vitals board (rate, blood oxygen SpO2, breathing, cardiac output and pressure) — switch your effort across 6 levels (deep sleep 52 bpm, rest 72, walking 96, jogging 128, fast running 158, maximum effort 182) or drag the effort slider yourself and watch the heart, the trace, oxygen and breathing all change together live with real physiology, with an optional heartbeat sound and a beat counter, a tappable 8-part heart cross-section (both atria, both ventricles, aorta, pulmonary artery, valves and the pacemaker node), an animated blood journey through both circuits, and a quick 6-question quiz", open: () => setHeartPulseOpen(true) },
           { icon: Sprout, title: lang === "ar" ? "محاكاة زراعة ونمو النبات" : "Plant Growing Simulation", desc: lang === "ar" ? "ازرع طماطم أو عبّاد شمس أو نعناع وربّيه يوم بيوم: اتحكم في ماء الري وساعات الشمس ونوع التربة (طميية أو رملية أو طينية) وشاهد النبات بيكبر من بذرة لزهرة لثمرة — أو بيذبل ويموت لو أهملته أو غرّقته، مع يوميات علمية تشرح كل يوم" : "Plant tomato, sunflower or mint and raise it day by day: control watering, sun hours and soil type (loam, sand or clay) and watch the plant grow from seed to flower to fruit — or wilt and die if neglected or drowned, with a daily science diary", open: () => setPlantOpen(true) },
           { icon: Mountain, title: lang === "ar" ? "محاكاة البراكين والزلازل المتقدمة" : "Advanced Volcano & Earthquake Simulation", desc: lang === "ar" ? "استكشف طبقات الأرض من القشرة لقلبها، وحرّك الصفائح التكتونية بنفسك (تقاربي وتباعدي وانزلاقي) عبر ملايين السنين وشاهد الجبال والخنادق والفوالق وهي بتتكوّن، وبعدين فجّر بركان بتركيبتك (سيليكا وغازات وضغط) وجرّب زلازل بريختر لحد ٩.٥ في مدينة أو بحر أو صحراء — بنتائجها الحقيقية وخطر التسونامي وخطوات الأمان، وبعدين ستة تحديات عملية وست بطاقات تعلّم واختبار ختامي من ٨ أسئلة بنقاط حقيقية وشارة «خبير البراكين والزلازل»" : "Explore Earth's layers from crust to core, move the tectonic plates yourself (convergent, divergent and transform) across millions of years and watch mountains, trenches and faults form, then erupt a volcano with your own recipe (silica, gases and pressure) and trigger earthquakes up to Richter 9.5 in a city, at sea or in a desert — with their real effects, tsunami risk and safety steps, then six hands-on challenges, six learn cards, an 8-question final quiz paying real points and the “Volcano & Quake Expert” badge", open: () => setVolcanoOpen(true) },
           { icon: Droplets, title: lang === "ar" ? "محاكاة دورة الماء في الطبيعة" : "The Water Cycle Simulation", desc: lang === "ar" ? "شاهد دورة الماء وهي بتلف قدامك بشكل متحرك: الشمس تبخّر ماء البحر، والبخار يتكاثف سحابة، والرياح توديها فوق الجبل فتمطر — أو تتلج لو الجو بارد — والماء يتجمّع في النهر والمياه الجوفية وراجع للبحر. اتحكم في حرارة الشمس وسرعة الرياح وعدّ الدورات الكاملة واختبر نفسك" : "Watch the water cycle turn in front of you, fully animated: the sun evaporates the sea, the vapour condenses into a cloud, the wind carries it over the mountain to rain — or snow when the air is cold — and the water collects in the river and groundwater back to the sea. Control the sun's heat and the wind, count the full cycles and quiz yourself", open: () => setWaterCycleOpen(true) },
-          { icon: CloudSun, title: lang === "ar" ? "محطة الطقس" : "The Weather Station", desc: lang === "ar" ? "شغّل محطة أرصاد كاملة بنفسك: غيّر الحرارة (من −٥ لـ٤٥°) والرياح (لحد ٧٠ كم/س) والمطر والرطوبة وغطاء الغيوم والضغط الجوي، وشاهد السما المتحركة وهي بتتغيّر قدامك — شمس وغيوم بتجري مع الريح ومطر وثلج وبرق وشبورة وشجر بيتمايل — والمحطة بتقرأ أجهزتها الخمسة (ترمومتر وأنيمومتر ومقياس مطر وبارومتر وهيجرومتر) وبتحسب الإحساس بالحرارة وقوة بوفورت وبتسمّي حالة الجو زي خبير الأرصاد (مشمس أو غائم أو ممطر أو عاصفة أو ثلجي…) مع نصيحة اليوم، و٦ أيام حقيقية من طقس مصر جاهزة (حر القاهرة وخماسين متربة وعاصفة إسكندرية وشبورة الدلتا وربيع الجيزة وثلج سانت كاترين)، وتحدي تنبؤ من ٦ أيام مخفية بتقرأ أجهزتها بس وتخمّن جوها، واختبار سريع" : "Run a complete weather station yourself: change the temperature (−5° to 45°), the wind (up to 70 km/h), the rain, humidity, cloud cover and air pressure, and watch the animated sky change in front of you — sun, clouds racing with the wind, rain, snow, lightning, fog and bending trees — while the station reads its five instruments (thermometer, anemometer, rain gauge, barometer and hygrometer), computes the feels-like temperature and the Beaufort force, and names the weather like a forecaster (sunny, cloudy, rainy, stormy, snowy…) with the day's advice; six real Egyptian weather days ready to load (Cairo heat, a dusty khamsin, an Alexandria storm, Delta fog, a Giza spring day and Saint Catherine snow), a 6-day forecast challenge where you read only a hidden day's instruments and guess its weather, and a quick quiz", open: () => setWeatherOpen(true) },
+          { icon: CloudSun, title: lang === "ar" ? "محاكاة الطقس المتقدمة" : "Advanced Weather Simulation", desc: lang === "ar" ? "شغّل محطة أرصاد كاملة بنفسك: غيّر الحرارة (من −٥ لـ٤٥°) والرياح (لحد ٧٠ كم/س) والمطر والرطوبة وغطاء الغيوم والضغط الجوي، وشاهد السما المتحركة وهي بتتغيّر قدامك — شمس وغيوم بتجري مع الريح ومطر وثلج وبرق وشبورة وشجر بيتمايل — والمحطة بتقرأ أجهزتها الخمسة (ترمومتر وأنيمومتر ومقياس مطر وبارومتر وهيجرومتر) وبتحسب الإحساس بالحرارة وقوة بوفورت وبتسمّي حالة الجو زي خبير الأرصاد (مشمس أو غائم أو ممطر أو عاصفة أو ثلجي…) مع نصيحة اليوم، و٦ أيام حقيقية من طقس مصر جاهزة (حر القاهرة وخماسين متربة وعاصفة إسكندرية وشبورة الدلتا وربيع الجيزة وثلج سانت كاترين)، ومحطة جبهات هوائية: مرّر جبهة باردة أو دافئة على الخريطة فوق مدينتك وشاهد القطاع الدافئ وخط العاصفة وسقوط الحرارة ١٣ درجة بعد عبور الجبهة الباردة، وتحدي تنبؤ من ٦ أيام مخفية بتقرأ أجهزتها بس وتخمّن جوها، و٦ تحديات خبير و٦ بطاقات تعلّم (الجبهات والمرتفع والمنخفض وأنواع الغيوم ونقطة الندى والنوات والخماسين) واختبار ختامي من ٨ أسئلة بنقاط حقيقية وشارة «خبير الطقس»" : "Run a complete weather station yourself: change the temperature (−5° to 45°), the wind (up to 70 km/h), the rain, humidity, cloud cover and air pressure, and watch the animated sky change in front of you — sun, clouds racing with the wind, rain, snow, lightning, fog and bending trees — while the station reads its five instruments (thermometer, anemometer, rain gauge, barometer and hygrometer), computes the feels-like temperature and the Beaufort force, and names the weather like a forecaster (sunny, cloudy, rainy, stormy, snowy…) with the day's advice; six real Egyptian weather days ready to load (Cairo heat, a dusty khamsin, an Alexandria storm, Delta fog, a Giza spring day and Saint Catherine snow), a pressure-front station that sweeps a cold or warm front across the map over your city — the warm sector, the squall line and the 13° temperature drop behind a cold front — a 6-day forecast challenge where you read only a hidden day's instruments and guess its weather, 6 expert challenges, 6 learn cards (fronts, highs & lows, cloud families, the dew point, nawwas & the khamsin), an 8-question final quiz paying real points and the “Weather Expert” badge", open: () => setWeatherOpen(true) },
             ],
           },
           {
@@ -5894,11 +5957,12 @@ export function App() {
           {
             id: "comp-quick", icon: Timer,
             title: lang === "ar" ? "تحديات سريعة وألعاب ذهنية" : "Quick Challenges & Mind Games",
-            desc: lang === "ar" ? "تحديات سريعة بمؤقّت وسباق جداول الضرب ولعبة الكسور البصرية وغرفة الهروب والكلمات المتقاطعة وتخمين الدولة وبناء الكلمات وألغاز الشطرنج وألغاز المنطق والأنماط" : "Timed quick challenges, the multiplication tables race, the visual fractions game, the escape room, crosswords, guess-the-country, word building, chess puzzles and logic & pattern puzzles",
+            desc: lang === "ar" ? "تحديات سريعة بمؤقّت وسباق جداول الضرب ولعبة الكسور البصرية ومغامرة الأعداد الأولية وغرفة الهروب والكلمات المتقاطعة وتخمين الدولة وبناء الكلمات وألغاز الشطرنج وألغاز المنطق والأنماط" : "Timed quick challenges, the multiplication tables race, the visual fractions game, the escape room, crosswords, guess-the-country, word building, chess puzzles and logic & pattern puzzles",
             cards: [
           { icon: Timer, title: lang === "ar" ? "تحديات سريعة" : "Quick Challenges", desc: lang === "ar" ? "حساب ذهني وإملاء عربي وإنجليزي بمؤقّت — السرعة والدقة بنقاط حقيقية" : "Timed mental math and Arabic/English dictation — speed and accuracy earn real points", open: () => setSpeedOpen(true) },
           { icon: Rocket, title: lang === "ar" ? "سباق جداول الضرب" : "Multiplication Tables Race", desc: lang === "ar" ? "سباق ٦٠ ثانية على مضمار مرسوم: كل إجابة صحيحة بتقرّب صاروخك من خط النهاية وبتعدّي نجوم المضمار الثلاثة عند أعدادهم الحقيقية — ٥ مستويات متدرجة بتوسّع الجداول من ٢–٥ وبعدين ٤–٧ وبعدين ٦–٩، وبعدها أسئلة العامل المفقود (؟ × ٨ = ٥٦) على جداول ٧–١٢، ومستوى أسطورة أخير على جداول ١١–١٥ مع ضرب عدد من رقمين × رقم واحد. سلسلة الإجابات الصح المتتالية بتولّع شارة اللهب، والغلط بيوريك الناتج الصح قبل السؤال اللي بعده، وكل إجابة صح بنقطتين حقيقيتين على حسابك، والنجمة الأولى في أي مستوى بتفتح اللي بعده — ونجومك وأحسن نتائجك محفوظة على جهازك" : "A 60-second race on a drawn track: every correct answer drives your rocket toward the finish line past the track's three stars at their real counts — 5 graduated levels widening the tables from 2–5 to 4–7 to 6–9, then missing-factor questions (? × 8 = 56) over tables 7–12, and a final legend level over tables 11–15 with two-digit × one-digit sprints. A correct streak lights the flame badge, a miss shows the right product before the next question, every correct answer earns 2 real account points, and the first star in a level unlocks the next — with your stars and best scores saved on your device", open: () => setMultRaceOpen(true) },
           { icon: Pizza, title: lang === "ar" ? "لعبة الكسور البصرية" : "Visual Fractions Game", desc: lang === "ar" ? "الكسور في صورتين بتلمسهم بعينك: بيتزا بتتقطع شرائح حقيقية وشريط بيتقسّم خلايا — ملعب حر بتصنع فيه كسرك بالبسط والمقام وتشاهد التكافؤ بيحصل قدامك (٤/٨ هي ١/٢ بنفس المساحة المظللة) والصورة المبسطة والنسبة المئوية والعدد الكسري لما تعدّي الواحد الصحيح وبيتزا تانية بتظهر، وبعده ٥ مستويات تحديات بتتفتح ورا بعض وأسئلتها بتتولّد لحظتها من حساب كسور حقيقي: قراءة الصورة، والكسور المتكافئة، والمقارنة (والمساواة في صورة مختلفة من ضمنها)، والجمع والطرح بمقامات مختلفة بخطوات المضاعف المشترك الأصغر الحقيقية، ومستوى أبطال بمقامات لحد ١٢ — و٧ بطاقات تعلّم (البسط والمقام، التكافؤ، التبسيط، المقارنة، الجمع بنفس المقام، توحيد المقامات، الكسور الأكبر من الواحد) و٦ تحديات واختبار ختامي من ٦ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك ونجومك محفوظين على جهازك وخلّص المحطات واكسب شارة «بطل الكسور»" : "Fractions in two pictures you can see: a pizza sliced into real wedges and a bar divided into cells — a free playground where you build your own fraction with the numerator and denominator and watch equivalence happen in front of you (4/8 IS 1/2 with the very same shaded area), plus the simplified form, the percentage, the mixed number past one whole and a second pizza appearing — then 5 challenge levels unlocking in turn, their questions generated on the spot from real fraction arithmetic: reading the picture, equivalent fractions, comparing (equality in disguise included), adding and subtracting with unlike denominators through the real least-common-multiple steps, and a champions' level with denominators to 12 — with 7 learn cards (numerator & denominator, equivalence, simplifying, comparing, adding with one denominator, unifying denominators, fractions past one whole), 6 challenges and a 6-question final quiz paying 2 real points per correct answer, with your progress and stars saved on your device and the “Fraction Champion” badge for finishing the stations", open: () => setFractionsOpen(true) },
+          { icon: Sigma, title: lang === "ar" ? "مغامرة الأعداد الأولية" : "Prime Numbers Adventure", desc: lang === "ar" ? "الأعداد اللي مبتتقسمش غير على ١ ونفسها — ومنها بيتبني كل عدد تاني: غربال إراتوستينس تفاعلي على شبكة ١–١٠٠ بتخطو فيه بإيدك (اشطب مضاعفات ٢ وبعدين ٣ وبعدين ٥ وبعدين ٧ وشاهد الأعداد الأولية الـ٢٥ وهي بتفضل واقفة، مع شرح ليه بنبدأ الشطب من مربع العدد وليه أوّليات لحد ١٠ كفاية) — ولعبة «أوّلي أم مركّب؟» ٦٠ ثانية بأعداد بتكبر مع نتيجتك والواحد الصحيح فخ «لا ده ولا ده» وكل غلطة بتوريك التحليل الأولي — وشجرة تحليل تفاعلية بتقسّم فيها العدد المركّب بأزواج عوامل حقيقية لحد ما كل الأوراق تبقى أولية وبتقرأ التحليل بالأسس (٧٢ = ٢³×٣²) وبتكتشف إن الأوراق هي هي مهما اختلفت التقسيمة — و٦ بطاقات تعلّم (ليه ١ مش أوّلي، فكرة الغربال، المبرهنة الأساسية، توائم الأوليات وحدسية جولدباخ، حيل القسمة على ٢ و٣ و٥ و٧ و١١) و٦ تحديات واختبار ختامي من ٨ أسئلة بتتولّد لحظتها، واللعبة والاختبار بيدفعوا نقطتين حقيقيتين لكل إجابة صح على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «صيّاد الأعداد الأولية»" : "The numbers that divide only by 1 and themselves — and every other number is built from them: an interactive Sieve of Eratosthenes on a 1–100 grid you step through by hand (cross the multiples of 2, then 3, then 5, then 7 and watch the 25 primes left standing, with why crossing starts at each prime's square and why primes up to 10 are enough) — a 60-second 'prime or composite?' game over numbers that grow with your score, with 1 as the 'neither' trap and every miss showing the prime factorisation — an interactive factorisation tree where you split a composite by real factor pairs until every leaf is prime, read the factorisation with exponents (72 = 2³ × 3²) and discover the leaves agree however you split — 6 learn cards (why 1 is not prime, the sieve idea, the fundamental theorem, twin primes & Goldbach's conjecture, divisibility tricks for 2, 3, 5, 7 and 11), 6 challenges and an 8-question final quiz generated on the spot, with the game and the quiz paying 2 real account points per correct answer, your progress saved on your device and the 'Prime Hunter' badge for finishing all six challenges", open: () => setPrimesOpen(true) },
           { icon: KeyRound, title: lang === "ar" ? "غرفة هروب تعليمية" : "Educational Escape Room", desc: lang === "ar" ? "اتحبس جوه مكتبة الأسرار أو معمل العلوم أو مقبرة الفرعون: ٥ أبواب مقفولة، وكل باب لغز أو سؤال من دروسك — الإجابة الصح تفتح الباب لحد ما تهرب، بمؤقّت ونقاط وتلميحات وشرح لكل باب" : "Get locked inside the Library of Secrets, the Science Lab or the Pharaoh's Tomb: 5 locked doors, each with a puzzle or question from your lessons — the correct answer opens the door until you escape, with a timer, points, hints and an explanation per door", open: () => setEscapeOpen(true) },
           { icon: LayoutGrid, title: lang === "ar" ? "كلمات متقاطعة تعليمية" : "Educational Crossword", desc: lang === "ar" ? "شبكات كلمات متقاطعة من مصطلحات دروسك: علوم ونحو ولغة إنجليزية — كل تلميح هو تعريف الكلمة من الدرس، وكل حرف صح بنقاط، وكل كلمة بتخلصها بتفتح معلومة جديدة عنها" : "Crossword grids built from your lesson terms — science, grammar and English: every clue is the term's definition from the lesson, every correct letter earns points, and every solved word unlocks a new fact about it", open: () => setCrosswordOpen(true) },
           { icon: Globe, title: lang === "ar" ? "لعبة تخمين الدولة" : "Guess the Country", desc: lang === "ar" ? "خمّن الدولة من علمها أو عاصمتها أو مكانها على خريطة العالم (قارتها وجيرانها وبحارها): ١٠ جولات، وكل جولة ٢٠ ثانية — السرعة والسلسلة الصح بيزوّدوا نقاطك، وبعد كل جولة معلومة حقيقية عن الدولة، في ٤ أوضاع: علم وعاصمة وموقع وتحدي شامل" : "Guess the country from its flag, its capital, or its place on the world map (continent, neighbours and seas): 10 rounds at 20 seconds each — speed and correct streaks raise your score, with a real fact after every round, in 4 modes: flag, capital, location and a mixed challenge", open: () => setCountryGuessOpen(true) },

@@ -14,14 +14,33 @@
 // explained one by one, and a quick quiz closes the screen.
 // Everything is computed locally from the readings; the score and
 // best are kept on the device, like the other labs.
+//
+// Advanced weather simulation (queue #12 completion, 2026-12-06):
+// a fourth station follows a pressure FRONT — cold or warm —
+// sweeping across the map over the student's fixed city, its
+// readings interpolated between measured keyframes of the front's
+// passage (a warm sector ahead, the squall line AT the front, a
+// 13° temperature drop and rising pressure behind a cold front),
+// beside six hands-on expert challenges checked against the
+// simulation's own models, six learn cards (fronts, high & low
+// pressure systems, cloud families, humidity & the dew point, how
+// rain is born, Egypt's nawwas & khamsin), and a final quiz grown
+// to 8 questions that pays REAL points (2 per correct answer)
+// through recordChallengeResult (kind "weathersim"). Finishing
+// the challenges, the cards and a ≥6/8 quiz earns the «خبير
+// الطقس» Weather Expert badge; progress lives in the device
+// store `weatherstation.v2`.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Check, ChevronLeft, ChevronRight, Cloud, CloudDrizzle, CloudFog,
+  BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight, Cloud, CloudDrizzle, CloudFog,
   CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, Eye,
-  Gauge, Lightbulb, Moon, RotateCcw, Snowflake, Sun, Target,
+  Gauge, Lightbulb, ListChecks, Moon, Play, RotateCcw, Snowflake, Sparkles, Sun, Target,
   Thermometer, Trophy, Umbrella, Wind, X,
 } from "lucide-react";
+import { api } from "./api";
+import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
@@ -272,6 +291,206 @@ const SCENARIOS: Scenario[] = [
 const FORECAST_OPTIONS: ConditionId[] = ["sunny", "hot", "partly", "overcast", "fog", "drizzle", "rain", "storm", "snow"];
 
 // ------------------------------------------------------------------
+// Weather fronts — the boundary between two air masses, sweeping
+// across the map over the student's fixed city. The readings at
+// the city are interpolated between keyframes of a real front's
+// passage; `dist` is the front's signed distance from the city in
+// map percent — negative while the front is still approaching,
+// positive once it has passed. The cold front carries the textbook
+// signature: a warm sector ahead (28°), a squall line AT the line
+// itself (rain 4 + wind 48 → the station's own condition logic
+// names it "storm"), then a 13° temperature drop, rising pressure
+// and a clearing sky behind it. The warm front approaches with a
+// long grey drizzle and leaves a gentle warm sector behind.
+// ------------------------------------------------------------------
+type FrontKind = "cold" | "warm";
+interface FrontFrame { dist: number; temp: number; pressure: number; humidity: number; clouds: number; wind: number; rain: number; dirDeg: number }
+const FRONT_FRAMES: Record<FrontKind, FrontFrame[]> = {
+  cold: [
+    { dist: -50, temp: 27, pressure: 1014, humidity: 45, clouds: 20, wind: 18, rain: 0, dirDeg: 180 },
+    { dist: -25, temp: 28, pressure: 1009, humidity: 58, clouds: 45, wind: 24, rain: 0, dirDeg: 180 },
+    { dist: -10, temp: 28, pressure: 1004, humidity: 70, clouds: 70, wind: 32, rain: 1, dirDeg: 200 },
+    { dist: 0, temp: 24, pressure: 1000, humidity: 85, clouds: 100, wind: 48, rain: 4, dirDeg: 250 },
+    { dist: 10, temp: 19, pressure: 1003, humidity: 70, clouds: 75, wind: 42, rain: 2, dirDeg: 300 },
+    { dist: 25, temp: 16, pressure: 1010, humidity: 52, clouds: 35, wind: 30, rain: 0, dirDeg: 315 },
+    { dist: 50, temp: 15, pressure: 1018, humidity: 42, clouds: 12, wind: 20, rain: 0, dirDeg: 315 },
+  ],
+  warm: [
+    { dist: -50, temp: 12, pressure: 1016, humidity: 55, clouds: 30, wind: 14, rain: 0, dirDeg: 135 },
+    { dist: -25, temp: 13, pressure: 1011, humidity: 68, clouds: 60, wind: 16, rain: 1, dirDeg: 135 },
+    { dist: -10, temp: 14, pressure: 1006, humidity: 80, clouds: 85, wind: 18, rain: 1, dirDeg: 160 },
+    { dist: 0, temp: 16, pressure: 1002, humidity: 88, clouds: 95, wind: 20, rain: 2, dirDeg: 180 },
+    { dist: 10, temp: 20, pressure: 1004, humidity: 78, clouds: 60, wind: 22, rain: 1, dirDeg: 180 },
+    { dist: 25, temp: 22, pressure: 1008, humidity: 65, clouds: 35, wind: 20, rain: 0, dirDeg: 200 },
+    { dist: 50, temp: 23, pressure: 1012, humidity: 58, clouds: 20, wind: 18, rain: 0, dirDeg: 200 },
+  ],
+};
+function frontReadings(kind: FrontKind, dist: number): { temp: number; pressure: number; humidity: number; clouds: number; wind: number; rain: number; dirDeg: number } {
+  const frames = FRONT_FRAMES[kind];
+  const d = Math.max(-50, Math.min(50, dist));
+  let a = frames[0]!;
+  let b = frames[frames.length - 1]!;
+  for (let i = 0; i < frames.length - 1; i++) {
+    const f0 = frames[i]!;
+    const f1 = frames[i + 1]!;
+    if (d >= f0.dist && d <= f1.dist) { a = f0; b = f1; break; }
+  }
+  const span = b.dist - a.dist;
+  const k = span === 0 ? 0 : (d - a.dist) / span;
+  const mix = (x: number, y: number) => x + (y - x) * k;
+  return {
+    temp: Math.round(mix(a.temp, b.temp)),
+    pressure: Math.round(mix(a.pressure, b.pressure)),
+    humidity: Math.round(mix(a.humidity, b.humidity)),
+    clouds: Math.round(mix(a.clouds, b.clouds)),
+    wind: Math.round(mix(a.wind, b.wind)),
+    rain: Math.round(mix(a.rain, b.rain)),
+    dirDeg: Math.round(mix(a.dirDeg, b.dirDeg)),
+  };
+}
+
+// ------------------------------------------------------------------
+// Learn cards — six short lessons the fronts station and the quiz
+// draw on, each closing with a golden rule.
+// ------------------------------------------------------------------
+const CARDS: {
+  id: string; icon: typeof Wind;
+  titleAr: string; titleEn: string;
+  bodyAr: string; bodyEn: string;
+  ruleAr: string; ruleEn: string;
+}[] = [
+  {
+    id: "k1", icon: Wind,
+    titleAr: "الجبهات الهوائية: حدود بين جيوش الهواء", titleEn: "Weather fronts: borders between armies of air",
+    bodyAr: "الهواء فوق الأرض مش كتلة واحدة: هو كتل ضخمة (كتل هوائية) لكل واحدة حرارة ورطوبة مختلفة، والحد بين كتلتين هو «الجبهة». الجبهة الباردة بتزق الهواء الدافئ لفوق بسرعة، فتتكوّن غيوم ركامية برجية ومطر غزير وعواصف في شريط ضيق بيعدي بسرعة — ووراها هواء بارد وسما صافية. الجبهة الدافئة بتزحف فوق الهواء البارد على مهلها، فبتجيب غيومًا طبقية ورذاذًا طويلًا لساعات، وبعدين دفئًا هادئًا.",
+    bodyEn: "The air above Earth is not one mass: it is huge blocks (air masses), each with its own temperature and humidity, and the border between two of them is a “front”. A cold front shoves the warm air up fast, building towering cumulus, heavy rain and storms in a narrow band that passes quickly — with cold air and a clear sky behind it. A warm front creeps slowly up over the cold air, bringing layered cloud and long drizzle for hours, then gentle warmth.",
+    ruleAr: "الجبهة هي الحد بين كتلتين هوائيتين مختلفتين — وأعنف الطقس بيحصل عند الحدود.",
+    ruleEn: "A front is the border between two different air masses — and the wildest weather happens at the borders.",
+  },
+  {
+    id: "k2", icon: Gauge,
+    titleAr: "المرتفع والمنخفض الجوي: محرّكا الطقس", titleEn: "Highs and lows: the engines of weather",
+    bodyAr: "في المنخفض الجوي الهواء بيصعد لفوق، فبيبرد وهو بيطلع ويتكاثف بخاره غيومًا ومطرًا، والرياح بتجري ناحية المركز من كل الاتجاهات. في المرتفع الجوي الهواء بينزل لتحت فبيسخن وبيجف وهو نازل، فالغيوم بتتفرق والسما بتصفى والجو بيستقر. مصر في الصيف تحت تأثير مرتفع شبه مداري عشان كده صيفها جاف، وفي الشتا بتعدي عليها منخفضات البحر المتوسط من الغرب للشرق وبتجيب مطر الساحل.",
+    bodyEn: "In a low-pressure system the air rises, cools as it climbs and condenses its vapour into cloud and rain, while winds rush toward the centre from every side. In a high, the air sinks, warming and drying as it descends, so clouds scatter, the sky clears and the weather settles. Egypt sits under a subtropical high in summer — that is why its summers are dry — while in winter Mediterranean lows cross it from west to east and bring the coastal rain.",
+    ruleAr: "منخفض = صعود وغيوم ومطر، ومرتفع = نزول وصفاء واستقرار.",
+    ruleEn: "Low = rising air, cloud and rain; high = sinking air, clear skies and calm.",
+  },
+  {
+    id: "k3", icon: Cloud,
+    titleAr: "أنواع الغيوم ورسائلها", titleEn: "Cloud families and their messages",
+    bodyAr: "الغيوم الركامية البيضاء المنتفخة زي كرات القطن بتيجي من صعود هادي للهواء الدافئ وبتعني جوًا لطيفًا غالبًا. الركام المزني — برج غامق ضخم بيكبر بسرعة — هو سحابة العواصف الرعدية والمطر الغزير والبرق. الغيوم الطبقية الرمادية اللي بتغطي السما كلها زي بطانية بتجيب مطرًا هاديًا طويلًا، والسمحاقية العالية الرفيعة الشفافة بتبشّر غالبًا بجبهة دافئة في الطريق خلال يوم.",
+    bodyEn: "White puffy cumulus, like balls of cotton, come from gently rising warm air and usually mean pleasant weather. Cumulonimbus — a huge dark tower growing fast — is the thunderstorm cloud of heavy rain and lightning. Grey stratus covering the whole sky like a blanket brings long, gentle rain, while the thin, high, transparent cirrus often announces a warm front on its way within a day.",
+    ruleAr: "شكل الغيمة بيحكي قصتها: منتفخة وبرجية = صعود قوي، وطبقة ممتدة = صعود هادي.",
+    ruleEn: "A cloud's shape tells its story: puffy and towering = strong rising air; a spread-out layer = gentle rising.",
+  },
+  {
+    id: "k4", icon: Droplets,
+    titleAr: "الرطوبة ونقطة الندى والشبورة", titleEn: "Humidity, the dew point and fog",
+    bodyAr: "الرطوبة النسبية بتقارن بخار الماء اللي في الهواء دلوقتي بأقصى كمية يقدر الهواء يشيلها عند نفس الحرارة — والهواء الدافئ بيشيل بخارًا أكتر من البارد. لما الهواء يبرد بالليل لحد «نقطة الندى»، البخار الزائد بيتكاثف: لو التكاثف حصل فوق بيبقى سحابة، ولو عند الأرض بيبقى شبورة أو ندى على العشب والزجاج. عشان كده شبورة الدلتا بتتكوّن في ليالي الشتا الصافية الساكنة وبتختفي مع شروق الشمس.",
+    bodyEn: "Relative humidity compares the vapour in the air now with the most that air can hold at the same temperature — and warm air holds more vapour than cold. When air cools at night down to its “dew point”, the extra vapour condenses: up high it becomes cloud, and at the ground it becomes fog, or dew on grass and glass. That is why Delta fog forms on clear, still winter nights and vanishes at sunrise.",
+    ruleAr: "رطوبة عالية + تبريد لحد نقطة الندى = تكاثف: غيوم في السما أو شبورة على الأرض.",
+    ruleEn: "High humidity + cooling to the dew point = condensation: cloud in the sky or fog on the ground.",
+  },
+  {
+    id: "k5", icon: CloudRain,
+    titleAr: "إزاي بييجي المطر؟", titleEn: "How is rain born?",
+    bodyAr: "الشمس بتبخّر ماء البحار والأنهار، والبخار بيصعد مع الهواء الدافئ وبيبرد وهو بيطلع، فيتكاثف على ذرات غبار دقيقة وبيعمل قطرات سحابة صغيرة جدًا — أخف من إن الجاذبية تشدّها. القطرات بتتصادم وتندمج وتكبر جوه السحابة، ولما توصل لحوالي نصف ملليمتر بتبقى تقيلة كفاية فتنزل مطرًا. من غير صعود وتبريد مفيش مطر — عشان كده مرتفع الصيف بيمنع مطر مصر تمامًا تقريبًا.",
+    bodyEn: "The sun evaporates the water of seas and rivers; the vapour rises with the warm air and cools as it climbs, condensing on tiny dust specks into cloud droplets far too light for gravity to pull down. The droplets collide and merge and grow inside the cloud, and at about half a millimetre they become heavy enough to fall as rain. Without rising and cooling there is no rain — which is why the summer high almost completely blocks Egypt's rain.",
+    ruleAr: "المطر محتاج ثلاث خطوات: تبخّر، ثم صعود وتبريد، ثم تكاثف لقطرات ثقيلة كفاية.",
+    ruleEn: "Rain needs three steps: evaporation, then rising and cooling, then condensation into droplets heavy enough to fall.",
+  },
+  {
+    id: "k6", icon: Sun,
+    titleAr: "طقس مصر على الخريطة: النوات والخماسين", titleEn: "Egypt's weather map: nawwas and the khamsin",
+    bodyAr: "في الشتا بتتوالى على ساحل مصر منخفضات البحر المتوسط، وكل موجة مطر ورياح قوية ليها اسم شعبي قديم عند الصيادين: «نوة المكنسة» و«نوة الفيضة الكبيرة» و«نوة الشمس الكبيرة» وغيرها — وكلها جبهات ومنخفضات بتعدي من الغرب للشرق. وفي الربيع بتتكوّن منخفضات صحراوية بتسحب رياحًا جنوبية حارة جافة محمّلة بالرمل (الخماسين) لمدة يوم أو اتنين، لحد ما تعدي جبهتها الباردة فينقلب الجو ويلطّف فجأة.",
+    bodyEn: "In winter, Mediterranean lows roll across Egypt's coast one after another, and every wave of rain and strong wind has an old popular name among the fishermen: the “Broom nawwa”, the “Great Flood nawwa”, the “Great Sun nawwa” and more — all of them fronts and lows crossing from west to east. In spring, desert lows form and drag hot, dry, sand-loaded southerly winds (the khamsin) for a day or two, until their cold front passes and the weather suddenly turns mild.",
+    ruleAr: "شتاء مصر = منخفضات المتوسط من الغرب، وربيعها = منخفضات الصحرا والخماسين.",
+    ruleEn: "Egypt's winter = Mediterranean lows from the west; its spring = desert lows and the khamsin.",
+  },
+];
+
+// ------------------------------------------------------------------
+// Expert challenges — every one is checked against the
+// simulation's own models: the forecast challenge can be answered
+// 6/6 (its answers are the model's own conditions), 6 preset days
+// exist to load, the cold front's squall line IS a storm by the
+// station's condition logic (rain 4 + wind 48), the cold front's
+// keyframes drop the temperature 28° → 15° (a 13° fall), and fog
+// (humidity ≥ 92 + wind ≤ 8 + temp ≤ 18) and snow (precipitation
+// at ≤ 1°) are both reachable on the main station's sliders — the
+// Delta-fog and Saint-Catherine presets land on them directly.
+// ------------------------------------------------------------------
+const CHALLENGES: { id: string; titleAr: string; titleEn: string }[] = [
+  { id: "c1", titleAr: "متنبئ الطقس: اتنبأ صح في ٤ أيام على الأقل من ٦ في تحدي التنبؤ", titleEn: "Weather forecaster: forecast at least 4 of the 6 days right in the forecast challenge" },
+  { id: "c2", titleAr: "مستكشف مصر: حمّل ٤ أيام مختلفة من أيام طقس مصر الجاهزة", titleEn: "Egypt explorer: load 4 different ready Egyptian weather days" },
+  { id: "c3", titleAr: "قلب العاصفة: مرّر جبهة باردة فوق المدينة وهي في حالة عاصفة", titleEn: "Heart of the storm: pass a cold front over the city while it is a storm" },
+  { id: "c4", titleAr: "سقوط الحرارة: سجّل حرارة قبل الجبهة الباردة وحرارة بعدها بفرق ٨ درجات على الأقل", titleEn: "The temperature drop: record a temperature before the cold front and one after it, at least 8° apart" },
+  { id: "c5", titleAr: "صانع الشبورة: اصنع حالة شبورة في محطة الطقس", titleEn: "Fog maker: create a foggy condition at the weather station" },
+  { id: "c6", titleAr: "صانع الثلج: اصنع حالة ثلجية في محطة الطقس", titleEn: "Snow maker: create a snowy condition at the weather station" },
+];
+
+function challengesOf(s: WsStore): string[] {
+  const done: string[] = [];
+  if (s.bestForecast >= 4) done.push("c1");
+  if (s.presetsSeen.length >= 4) done.push("c2");
+  if (s.frontStorm) done.push("c3");
+  if (s.coldBefore !== null && s.coldAfter !== null && s.coldBefore - s.coldAfter >= 8) done.push("c4");
+  if (s.sawFog) done.push("c5");
+  if (s.sawSnow) done.push("c6");
+  return done;
+}
+
+// ------------------------------------------------------------------
+// Persistence — the advanced progress store (v2), kept on the
+// device like the other labs' stores: which preset days were
+// loaded, the best forecast run, the front observations, the
+// cards read and the best final-quiz score.
+// ------------------------------------------------------------------
+const STORE_KEY = "weatherstation.v2";
+interface WsStore {
+  presetsSeen: string[]; bestForecast: number;
+  sawFog: boolean; sawSnow: boolean; frontStorm: boolean;
+  coldBefore: number | null; coldAfter: number | null;
+  cardsRead: string[]; bestQuiz: number; master: boolean;
+}
+const EMPTY_STORE: WsStore = {
+  presetsSeen: [], bestForecast: 0,
+  sawFog: false, sawSnow: false, frontStorm: false,
+  coldBefore: null, coldAfter: null,
+  cardsRead: [], bestQuiz: 0, master: false,
+};
+function withMaster(s: WsStore): WsStore {
+  return {
+    ...s,
+    master: challengesOf(s).length >= CHALLENGES.length
+      && s.cardsRead.length >= CARDS.length
+      && s.bestQuiz >= 6,
+  };
+}
+function loadStore(): WsStore {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return { ...EMPTY_STORE };
+    const p = JSON.parse(raw) as Partial<WsStore>;
+    return withMaster({
+      presetsSeen: Array.isArray(p.presetsSeen) ? p.presetsSeen.filter((x): x is string => typeof x === "string") : [],
+      bestForecast: typeof p.bestForecast === "number" ? p.bestForecast : 0,
+      sawFog: p.sawFog === true,
+      sawSnow: p.sawSnow === true,
+      frontStorm: p.frontStorm === true,
+      coldBefore: typeof p.coldBefore === "number" ? p.coldBefore : null,
+      coldAfter: typeof p.coldAfter === "number" ? p.coldAfter : null,
+      cardsRead: Array.isArray(p.cardsRead) ? p.cardsRead.filter((x): x is string => typeof x === "string") : [],
+      bestQuiz: typeof p.bestQuiz === "number" ? p.bestQuiz : 0,
+      master: p.master === true,
+    });
+  } catch { return { ...EMPTY_STORE }; }
+}
+function saveStore(s: WsStore) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch { /* private mode */ }
+}
+
+// ------------------------------------------------------------------
 // Instruments
 // ------------------------------------------------------------------
 interface Instrument { id: string; icon: typeof Thermometer; nameAr: string; nameEn: string; unitAr: string; unitEn: string; descAr: string; descEn: string }
@@ -367,6 +586,24 @@ const QUIZ: QuizQ[] = [
     whyAr: "البرق بيضرب أعلى نقطة موصّلة قريبة — الشجرة والمكان العالي والمية كلها أهداف. المكان المغلق هو الأمان الحقيقي في العاصفة الرعدية.",
     whyEn: "Lightning strikes the nearest tall conducting point — a tree, a high place and water are all targets. Indoors is the real safety in a thunderstorm.",
   },
+  {
+    qAr: "جبهة هوائية باردة عدّت على مدينتك — إيه اللي بيحصل بعدها مباشرة؟",
+    qEn: "A cold front has just passed over your city — what happens right after?",
+    optsAr: ["الحرارة بترتفع والضغط بينزل", "الحرارة بتنزل بوضوح والضغط بيبدأ يرتفع والسما بتصفى", "الشبورة بتتكون فورًا", "المطر بيزيد أكتر"],
+    optsEn: ["Temperature rises and pressure falls", "Temperature drops clearly, pressure starts rising and the sky clears", "Fog forms at once", "The rain gets heavier"],
+    answer: 1,
+    whyAr: "الجبهة الباردة بتزق الهواء الدافئ بعيد وبتدخل وراها هواء بارد أتقل: الحرارة بتنزل (في محاكاتنا بـ١٣ درجة)، والضغط بيرتفع، والرياح بتلف للشمال الغربي والسما بتصفى.",
+    whyEn: "A cold front shoves the warm air away and drags heavier cold air in behind it: the temperature drops (by 13° in our simulation), pressure rises, the wind veers north-westerly and the sky clears.",
+  },
+  {
+    qAr: "مرتفع جوي قاعد فوق منطقتك كذا يوم — الجو المتوقع هو…",
+    qEn: "A high-pressure system sits over your area for days — the expected weather is…",
+    optsAr: ["مطر غزير وعواصف", "سما صافية وجو مستقر وجاف", "شبورة دايمًا", "رياح إعصارية"],
+    optsEn: ["Heavy rain and storms", "A clear sky and settled, dry weather", "Fog all the time", "Hurricane winds"],
+    answer: 1,
+    whyAr: "في المرتفع الجوي الهواء بينزل لتحت فبيسخن وبيجف وهو نازل، فالغيوم بتتفرق والسما بتصفى — عكس المنخفض اللي الهواء فيه بيصعد ويبرد ويتكاثف غيومًا ومطرًا.",
+    whyEn: "In a high, air sinks and warms and dries as it descends, so clouds scatter and the sky clears — the opposite of a low, where air rises, cools and condenses into cloud and rain.",
+  },
 ];
 
 const BEST_KEY = "emtehanak-weatherstation-best-v1";
@@ -394,13 +631,34 @@ const RAIN_LABELS = [
   { v: 4, ar: "مطر غزير", en: "Heavy rain" },
 ];
 
-export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
+export function WeatherStationScreen({ lang, theme, onToggleTheme, token, onClose }: {
   lang: Lang;
   theme: "light" | "dark";
   onToggleTheme: () => void;
+  token: string | null;
   onClose: () => void;
 }) {
   const BackIcon = lang === "ar" ? ChevronRight : ChevronLeft;
+  const queryClient = useQueryClient();
+
+  // ---- advanced progress (weatherstation.v2): the fronts
+  // observations, the expert challenges, the learn cards and the
+  // Weather Expert badge ----
+  const [store, setStore] = useState<WsStore>(loadStore);
+  const bump = (patch: Partial<WsStore> | ((prev: WsStore) => Partial<WsStore>)) => setStore((prev) => {
+    const p = typeof patch === "function" ? patch(prev) : patch;
+    const next = withMaster({ ...prev, ...p });
+    saveStore(next);
+    return next;
+  });
+  const challengesDone = challengesOf(store);
+  const badgeChecks = [
+    challengesDone.length >= CHALLENGES.length,
+    store.cardsRead.length >= CARDS.length,
+    store.bestQuiz >= 6,
+  ];
+  const progressPct = Math.round((badgeChecks.filter(Boolean).length / badgeChecks.length) * 100);
+  const [openCard, setOpenCard] = useState<string | null>(null);
 
   // ---- the station's live readings ----
   const [temp, setTemp] = useState(26);
@@ -441,12 +699,21 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
   const stormy = condition.id === "storm";
   const foggy = condition.id === "fog";
 
+  // Two expert challenges watch the station's own conditions:
+  // the first fog and the first snow the student makes are kept.
+  useEffect(() => {
+    if (condition.id === "fog" && !store.sawFog) bump({ sawFog: true });
+    if (condition.id === "snow" && !store.sawSnow) bump({ sawSnow: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [condition.id]);
+
   const applyPreset = (p: Preset) => {
     setTemp(p.temp); setWind(p.wind); setRain(p.rain);
     setHumidity(p.humidity); setClouds(p.clouds); setPressure(p.pressure);
     const di = WIND_DIRS.findIndex((d) => d.id === p.dir);
     if (di >= 0) setDirIdx(di);
     setPresetNote(p);
+    bump((prev) => (prev.presetsSeen.includes(p.nameEn) ? {} : { presetsSeen: [...prev.presetsSeen, p.nameEn] }));
   };
   const [presetNote, setPresetNote] = useState<Preset | null>(null);
   const touch = () => setPresetNote(null);
@@ -492,31 +759,99 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
     if (id === fc.answer) { setFcScore((s) => s + 1); award(25); }
   };
   const nextForecast = () => {
-    if (fcIdx + 1 >= SCENARIOS.length) setFcDone(true);
-    else { setFcIdx(fcIdx + 1); setFcPicked(null); }
+    if (fcIdx + 1 >= SCENARIOS.length) {
+      setFcDone(true);
+      bump((prev) => ({ bestForecast: Math.max(prev.bestForecast, fcScore) }));
+    } else { setFcIdx(fcIdx + 1); setFcPicked(null); }
   };
   const restartForecast = () => { setFcIdx(0); setFcPicked(null); setFcScore(0); setFcDone(false); };
+
+  // ---- weather fronts: a cold or warm front sweeping the map ----
+  const [frontKind, setFrontKind] = useState<FrontKind>("cold");
+  const [frontPos, setFrontPos] = useState(80); // slider 5..105 → dist −50..+50
+  const [frontPlaying, setFrontPlaying] = useState(false);
+  useEffect(() => {
+    if (!frontPlaying) return;
+    const id = window.setInterval(() => {
+      setFrontPos((p) => {
+        if (p >= 105) { setFrontPlaying(false); return p; }
+        return p + 1;
+      });
+    }, 70);
+    return () => window.clearInterval(id);
+  }, [frontPlaying]);
+  const frontDist = frontPos - 55;
+  const fr = frontReadings(frontKind, frontDist);
+  const frontCondition = CONDITIONS[conditionOf(fr.temp, fr.wind, fr.rain, fr.humidity, fr.clouds)] ?? CONDITIONS.sunny!;
+  const FrontConditionIcon = frontCondition.icon;
+  const frontDirDef = WIND_DIRS[Math.round(fr.dirDeg / 45) % 8] ?? WIND_DIRS[0]!;
+  const frontPhase: "before" | "at" | "after" = frontDist < -6 ? "before" : frontDist > 6 ? "after" : "at";
+  // The front's passage feeds three expert challenges: the warmest
+  // reading ahead of a cold front, the coldest behind it, and a
+  // storm sitting on the front line itself.
+  useEffect(() => {
+    if (frontKind !== "cold") return;
+    if (frontDist < -2) {
+      bump((prev) => (prev.coldBefore !== null && prev.coldBefore >= fr.temp ? {} : { coldBefore: Math.max(prev.coldBefore ?? -Infinity, fr.temp) }));
+    }
+    if (frontDist > 2) {
+      bump((prev) => (prev.coldAfter !== null && prev.coldAfter <= fr.temp ? {} : { coldAfter: Math.min(prev.coldAfter ?? Infinity, fr.temp) }));
+    }
+    if (Math.abs(frontDist) <= 6 && frontCondition.id === "storm") {
+      bump((prev) => (prev.frontStorm ? {} : { frontStorm: true }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frontKind, frontDist, fr.temp, frontCondition.id]);
 
   // ---- instruments tab ----
   const [instId, setInstId] = useState("thermo");
   const inst = INSTRUMENTS.find((i) => i.id === instId) ?? INSTRUMENTS[0]!;
 
-  // ---- quiz ----
+  // ---- final quiz (pays real points, kind "weathersim") ----
   const [quizIdx, setQuizIdx] = useState(0);
   const [quizPicked, setQuizPicked] = useState<number | null>(null);
   const [quizScore, setQuizScore] = useState(0);
   const [quizDone, setQuizDone] = useState(false);
+  const [awarded, setAwarded] = useState<number | null>(null);
+  const quizStartRef = useRef<number | null>(null);
+  const quizRecordedRef = useRef(false);
   const quizQ = QUIZ[quizIdx] ?? QUIZ[0]!;
+  const recordQuizM = useMutation({
+    mutationFn: async (args: { correct: number; durationSec: number }) =>
+      await api.recordChallengeResult({ token: token ?? undefined, kind: "weathersim", correct: args.correct, total: QUIZ.length, durationSec: args.durationSec, localDate: localToday() }),
+    onSuccess: (res) => {
+      setAwarded(res.pointsAwarded);
+      void queryClient.invalidateQueries({ queryKey: ["gameStats"] });
+      void queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+    onError: () => setAwarded(0),
+  });
   const pickAnswer = (i: number) => {
     if (quizPicked !== null) return;
+    if (quizStartRef.current === null) quizStartRef.current = Date.now();
     setQuizPicked(i);
     if (i === quizQ.answer) { setQuizScore((s) => s + 1); award(10); }
   };
   const nextQuiz = () => {
-    if (quizIdx + 1 >= QUIZ.length) setQuizDone(true);
-    else { setQuizIdx(quizIdx + 1); setQuizPicked(null); }
+    if (quizIdx + 1 >= QUIZ.length) {
+      setQuizDone(true);
+      bump((prev) => ({ bestQuiz: Math.max(prev.bestQuiz, quizScore) }));
+      // Pay the round's points once, when the last answer lands.
+      if (!quizRecordedRef.current) {
+        quizRecordedRef.current = true;
+        if (token && quizScore > 0) {
+          const dur = quizStartRef.current ? Math.max(1, Math.round((Date.now() - quizStartRef.current) / 1000)) : 0;
+          recordQuizM.mutate({ correct: quizScore, durationSec: dur });
+        } else {
+          setAwarded(0);
+        }
+      }
+    } else { setQuizIdx(quizIdx + 1); setQuizPicked(null); }
   };
-  const restartQuiz = () => { setQuizIdx(0); setQuizPicked(null); setQuizScore(0); setQuizDone(false); };
+  const restartQuiz = () => {
+    setQuizIdx(0); setQuizPicked(null); setQuizScore(0); setQuizDone(false);
+    setAwarded(null); quizStartRef.current = null; quizRecordedRef.current = false;
+  };
 
   const sliderRow = (
     label: string, icon: typeof Thermometer, value: number, set: (n: number) => void,
@@ -549,7 +884,7 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
         </button>
         <h1 className="flex min-w-0 flex-1 items-center gap-2 font-display text-lg font-bold">
           <CloudSun className="h-5 w-5 shrink-0 text-accent" />
-          <span className="truncate">{L(lang, "محطة الطقس", "The Weather Station")}</span>
+          <span className="truncate">{L(lang, "محاكاة الطقس المتقدمة", "Advanced Weather Simulation")}</span>
         </h1>
         <button type="button" onClick={onToggleTheme}
           aria-label={theme === "dark" ? t(lang, "switchToLight") : t(lang, "switchToDark")}
@@ -560,8 +895,8 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
 
       <p className="mb-3 text-sm leading-relaxed text-dim">
         {L(lang,
-          "دي محطة أرصاد كاملة بين إيديك: غيّر الحرارة والرياح والمطر والرطوبة والغيوم والضغط، وشاهد السما وهي بتتغيّر قدامك لحظة بلحظة — والمحطة هتقرأ أجهزتها وتقولك حالة الجو زي خبراء الأرصاد بالضبط. وبعد ما تتقن القراءة، اختبر نفسك في تحدي التنبؤ.",
-          "This is a complete weather station in your hands: change the temperature, wind, rain, humidity, clouds and pressure, and watch the sky change in front of you moment by moment — the station reads its instruments and names the weather exactly like a forecaster. Once you master reading it, test yourself in the forecast challenge.")}
+          "دي محطة أرصاد كاملة بين إيديك: غيّر الحرارة والرياح والمطر والرطوبة والغيوم والضغط، وشاهد السما وهي بتتغيّر قدامك لحظة بلحظة — والمحطة هتقرأ أجهزتها وتقولك حالة الجو زي خبراء الأرصاد بالضبط. وبعد ما تتقن القراءة، مرّر جبهة هوائية باردة أو دافئة فوق مدينتك على الخريطة وشاهد الضغط والحرارة والرياح وهم بينقلبوا مع عبورها، واختبر نفسك في تحدي التنبؤ — وخلّص التحديات الستة وبطاقات التعلّم والاختبار الختامي واكسب شارة «خبير الطقس».",
+          "This is a complete weather station in your hands: change the temperature, wind, rain, humidity, clouds and pressure, and watch the sky change in front of you moment by moment — the station reads its instruments and names the weather exactly like a forecaster. Once you master reading it, sweep a cold or warm pressure front across the map over your city and watch the pressure, temperature and wind flip as it passes, test yourself in the forecast challenge — and finish the six challenges, the learn cards and the final quiz to earn the “Weather Expert” badge.")}
       </p>
 
       <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -572,6 +907,20 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
           <span className="flex items-center gap-1 rounded-full bg-goldsoft px-3 py-1.5 text-gold">
             <Trophy className="h-3.5 w-3.5" />
             {L(lang, `أفضل نتيجة: ${best}`, `Best: ${best}`)}
+          </span>
+        )}
+        <span className="flex items-center gap-1 rounded-full bg-accentsoft px-3 py-1.5 text-accent">
+          <ListChecks className="h-3.5 w-3.5" />
+          {L(lang, `التحديات: ${challengesDone.length}/${CHALLENGES.length}`, `Challenges: ${challengesDone.length}/${CHALLENGES.length}`)}
+        </span>
+        <span className="flex items-center gap-1 rounded-full bg-accentsoft px-3 py-1.5 text-accent">
+          <BookOpen className="h-3.5 w-3.5" />
+          {L(lang, `البطاقات: ${store.cardsRead.length}/${CARDS.length}`, `Cards: ${store.cardsRead.length}/${CARDS.length}`)}
+        </span>
+        {store.master && (
+          <span className="flex items-center gap-1 rounded-full bg-goldsoft px-3 py-1.5 text-gold">
+            <BadgeCheck className="h-3.5 w-3.5" />
+            {L(lang, "خبير الطقس", "Weather Expert")}
           </span>
         )}
       </div>
@@ -797,6 +1146,175 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
         </p>
       )}
 
+      {/* ---------- weather fronts ---------- */}
+      <h2 className="mb-2.5 mt-6 flex items-center gap-2 font-display text-base font-bold text-ink">
+        <Wind className="h-5 w-5 text-accent" />
+        {L(lang, "الجبهات الهوائية — مرّر جبهة فوق مدينتك", "Weather fronts — sweep a front over your city")}
+      </h2>
+      <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm"
+        aria-label={L(lang, "محاكاة الجبهات الهوائية", "Weather front simulation")}>
+        <div className="flex flex-wrap gap-1.5 px-4 pt-4" role="group" aria-label={L(lang, "نوع الجبهة", "Front type")}>
+          {([
+            { id: "cold" as FrontKind, ar: "جبهة باردة", en: "Cold front" },
+            { id: "warm" as FrontKind, ar: "جبهة دافئة", en: "Warm front" },
+          ]).map((k) => (
+            <button key={k.id} type="button" onClick={() => { setFrontKind(k.id); setFrontPlaying(false); }}
+              aria-pressed={frontKind === k.id}
+              className={`rounded-full px-4 py-2 text-sm font-bold transition ${
+                frontKind === k.id ? "bg-accent text-white" : "border border-line bg-surface text-ink"}`}>
+              {L(lang, k.ar, k.en)}
+            </button>
+          ))}
+          <button type="button"
+            onClick={() => {
+              if (frontPlaying) { setFrontPlaying(false); return; }
+              if (frontPos >= 105) setFrontPos(5);
+              setFrontPlaying(true);
+            }}
+            className="ms-auto inline-flex items-center gap-1.5 rounded-full bg-goldsoft px-4 py-2 text-sm font-bold text-gold">
+            <Play className="h-4 w-4" />
+            {frontPlaying ? L(lang, "إيقاف", "Pause") : L(lang, "مرّر الجبهة", "Sweep the front")}
+          </button>
+        </div>
+        <p className="px-4 pt-2 text-xs leading-relaxed text-dim">
+          {frontKind === "cold"
+            ? L(lang,
+              "الجبهة الباردة: كتلة هواء بارد تقيل بتزق الهواء الدافئ لفوق بسرعة — لاحظ الضغط وهو بينزل وهي بتقرب، وبعدين خط المطر والرياح العنيف عند خط الجبهة نفسه، وبعده سقوط الحرارة وارتفاع الضغط وصفاء السما.",
+              "The cold front: a heavy cold air mass shoves the warm air up fast — watch the pressure fall as it nears, then the violent line of rain and wind AT the front line itself, then the temperature drop, rising pressure and clearing sky behind it.")
+            : L(lang,
+              "الجبهة الدافئة: هواء دافئ خفيف بيزحف فوق الهواء البارد على مهله — غيوم بتزيد ورذاذ طويل وهي بتقرب، وجو هادي ممطر عند خطها، وبعدين قطاع دافئ لطيف وراها.",
+              "The warm front: light warm air creeps slowly up over the cold air — thickening cloud and long drizzle as it nears, gentle steady rain at its line, then a mild warm sector behind it.")}
+        </p>
+        {(() => {
+          const frontX = frontPos * 3.6;
+          const xAt = (y: number) => frontX - 26 + (y / 200) * 42;
+          const frontTint = frontCondition.id === "storm" ? "#8fa0b3"
+            : frontCondition.id === "rain" || frontCondition.id === "drizzle" ? "#a9c6de"
+            : frontCondition.id === "overcast" ? "#aebfd0" : frontCondition.id === "partly" ? "#bcd9ee" : "#cdebf7";
+          const lineColor = frontKind === "cold" ? "#2563eb" : "#dc2626";
+          return (
+            <svg viewBox="0 0 360 200" className="mt-3 block w-full" role="img"
+              aria-label={L(lang, `خريطة جبهة ${frontKind === "cold" ? "باردة" : "دافئة"}: ${frontCondition.nameAr} فوق المدينة`, `Map of a ${frontKind} front: ${frontCondition.nameEn} over the city`)}>
+              <rect x="0" y="0" width="360" height="200" fill={frontTint} opacity={theme === "dark" ? 0.55 : 0.95} />
+              {/* air-mass labels */}
+              <text x={Math.max(34, frontX - 108)} y="20" fontSize="10" fontWeight="800" textAnchor="middle" fill="#41618a">
+                {frontKind === "cold" ? L(lang, "هواء بارد", "Cold air") : L(lang, "هواء دافئ", "Warm air")}
+              </text>
+              <text x={Math.min(326, frontX + 74)} y="20" fontSize="10" fontWeight="800" textAnchor="middle" fill="#8a5a41">
+                {frontKind === "cold" ? L(lang, "هواء دافئ", "Warm air") : L(lang, "هواء بارد", "Cold air")}
+              </text>
+              {/* cloud band riding the front */}
+              {[0, 1, 2].map((i) => (
+                <g key={i} transform={`translate(${xAt(44) + (i - 1) * 44} ${40 + (i % 2) * 14})`} opacity={0.95}>
+                  <ellipse cx="0" cy="0" rx="34" ry="12" fill={frontCondition.id === "storm" ? "#5d6d7e" : "#ffffff"} />
+                  <ellipse cx="-18" cy="4" rx="21" ry="9" fill={frontCondition.id === "storm" ? "#5d6d7e" : "#ffffff"} />
+                  <ellipse cx="19" cy="4" rx="23" ry="10" fill={frontCondition.id === "storm" ? "#5d6d7e" : "#ffffff"} />
+                </g>
+              ))}
+              {/* rain under the band near the line */}
+              {fr.rain >= 2 && Array.from({ length: 12 }).map((_, i) => {
+                const p = ((tick * (2 + rnd(i * 7 + 1)) + i * 7) % 26) / 26;
+                return (
+                  <line key={i} x1={xAt(70) - 44 + i * 8} y1={66 + p * 62} x2={xAt(70) - 46 + i * 8} y2={66 + p * 62 + 9}
+                    stroke="#3f8fd2" strokeWidth="1.8" strokeLinecap="round" opacity={0.35 + (1 - p) * 0.55} />
+                );
+              })}
+              {frontCondition.id === "storm" && tick % 14 < 2 && (
+                <path d={`M ${xAt(70) + 6} 62 L ${xAt(70) - 8} 94 L ${xAt(70) + 3} 94 L ${xAt(70) - 14} 124 L ${xAt(70) + 14} 88 L ${xAt(70) + 2} 88 L ${xAt(70) + 16} 62 Z`}
+                  fill="#ffd34d" stroke="#e8a20c" strokeWidth="1.1" />
+              )}
+              {/* the low-pressure trough marker riding the front */}
+              <circle cx={xAt(16)} cy="16" r="11" fill="#ffffff" opacity="0.9" />
+              <text x={xAt(16)} y="20.5" fontSize="12" fontWeight="900" textAnchor="middle" fill="var(--bad)">L</text>
+              {/* the front line with its map symbols */}
+              <line x1={xAt(6)} y1="6" x2={xAt(168)} y2="168" stroke={lineColor} strokeWidth="3" />
+              {[30, 66, 102, 138].map((y) => {
+                const x = xAt(y);
+                return frontKind === "cold"
+                  ? <polygon key={y} points={`${x},${y - 7} ${x},${y + 7} ${x + 11},${y}`} fill={lineColor} />
+                  : <path key={y} d={`M ${x} ${y - 7} A 7 7 0 0 1 ${x} ${y + 7} Z`} fill={lineColor} />;
+              })}
+              {/* ground + the student's city */}
+              <rect x="0" y="168" width="360" height="32" fill="#7d9b76" />
+              <g>
+                <rect x="182" y="150" width="20" height="18" fill="#e8ddc8" stroke="#8a7a5c" strokeWidth="1" />
+                <polygon points="180,150 192,140 204,150" fill="#b0562f" />
+                <rect x="206" y="154" width="16" height="14" fill="#dfe8ee" stroke="#8a7a5c" strokeWidth="1" />
+                <polygon points="204,154 214,146 224,154" fill="#7c4f24" />
+                <rect x="189" y="158" width="6" height="10" fill="#7c4f24" />
+              </g>
+              <text x="198" y="188" fontSize="10" fontWeight="800" textAnchor="middle" fill="#eaf5e8">
+                {L(lang, "مدينتك", "Your city")}
+              </text>
+            </svg>
+          );
+        })()}
+        {/* phase + condition banner */}
+        <div className="flex items-center gap-3 border-t border-line px-4 py-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accentsoft text-accent">
+            <FrontConditionIcon className="h-6 w-6" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-base font-bold leading-tight text-ink">
+              {frontPhase === "before"
+                ? L(lang, "الجبهة لسه في الطريق…", "The front is still on its way…")
+                : frontPhase === "at"
+                  ? L(lang, "الجبهة فوق مدينتك دلوقتي!", "The front is over your city right now!")
+                  : L(lang, "الجبهة عدّت — وده اللي وراها", "The front has passed — this is what follows it")}
+              <span className="ms-2 text-sm font-black text-accent" dir="ltr">{fr.temp}°C</span>
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-dim">
+              {L(lang, `حالة الجو عند المدينة: ${frontCondition.nameAr} — الرياح ${frontDirDef.ar} ${fr.wind} كم/س.`, `Weather at the city: ${frontCondition.nameEn} — wind ${frontDirDef.en.toLowerCase()} at ${fr.wind} km/h.`)}
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 px-4 pb-2 text-center">
+          {[
+            { label: L(lang, "الحرارة", "Temp"), value: `${fr.temp}°C` },
+            { label: L(lang, "الرياح", "Wind"), value: `${fr.wind} ${L(lang, "كم/س", "km/h")}` },
+            { label: L(lang, "الهطول", "Precip."), value: L(lang, (RAIN_LABELS[fr.rain] ?? RAIN_LABELS[0]!).ar, (RAIN_LABELS[fr.rain] ?? RAIN_LABELS[0]!).en) },
+            { label: L(lang, "الرطوبة", "Humidity"), value: `${fr.humidity}%` },
+            { label: L(lang, "الغيوم", "Clouds"), value: `${fr.clouds}%` },
+            { label: L(lang, "الضغط", "Pressure"), value: `${fr.pressure} hPa` },
+          ].map((r) => (
+            <div key={r.label} className="rounded-2xl bg-surface2 px-2 py-2">
+              <p className="text-[11px] font-bold text-dim">{r.label}</p>
+              <p className="mt-0.5 text-sm font-black text-ink">{r.value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="px-4 pb-4">
+          <label className="block">
+            <span className="mb-1.5 flex items-center justify-between gap-2 text-sm font-bold text-ink">
+              <span>{L(lang, "موضع الجبهة على الخريطة", "The front's position on the map")}</span>
+              <span className="shrink-0 text-xs font-bold text-accent">
+                {frontPhase === "before" ? L(lang, "بتقرب", "Approaching") : frontPhase === "at" ? L(lang, "فوق المدينة", "Overhead") : L(lang, "عدّت", "Passed")}
+              </span>
+            </span>
+            <input type="range" min={5} max={105} step={1} value={frontPos}
+              onChange={(e) => { setFrontPos(Number(e.target.value)); setFrontPlaying(false); }}
+              aria-label={L(lang, "موضع الجبهة على الخريطة", "The front's position on the map")}
+              className="w-full accent-[var(--accent)]" />
+          </label>
+          <div className="mt-2 grid gap-1.5 text-[11px] font-bold leading-relaxed text-dim">
+            {(frontKind === "cold" ? [
+              { ph: L(lang, "قبل الوصول", "Before"), tx: L(lang, "قطاع دافئ: حرارة ٢٨° وضغط بينزل وغيوم بتزيد — الجبهة بتعلن عن نفسها.", "A warm sector: 28°, falling pressure and thickening cloud — the front announces itself.") },
+              { ph: L(lang, "عند الخط", "At the line"), tx: L(lang, "خط العاصفة: مطر غزير ورياح ٤٨ كم/س وبرق — أعنف لحظة في العبور كله.", "The squall line: heavy rain, 48 km/h wind and lightning — the wildest moment of the whole passage.") },
+              { ph: L(lang, "بعد العبور", "After"), tx: L(lang, "هواء بارد نضيف: الحرارة نزلت لـ١٥° والضغط طلع لـ١٠١٨ والرياح لفت شمالية غربية والسما صفت.", "Clean cold air: the temperature fell to 15°, pressure rose to 1018, the wind veered north-westerly and the sky cleared.") },
+            ] : [
+              { ph: L(lang, "قبل الوصول", "Before"), tx: L(lang, "غيوم عالية وبعدين طبقية بتغطي السما، والضغط بينزل على مهله ورذاذ بيبدأ.", "High cloud, then a layered sheet covering the sky, pressure falling gently and drizzle beginning.") },
+              { ph: L(lang, "عند الخط", "At the line"), tx: L(lang, "مطر هادي منتظم ورطوبة عالية — عبور لطيف من غير عواصف.", "Steady gentle rain and high humidity — a mild passage with no storms.") },
+              { ph: L(lang, "بعد العبور", "After"), tx: L(lang, "القطاع الدافئ: الحرارة طلعت لـ٢٣° والغيوم اتفرقت والجو بقى لطيف.", "The warm sector: the temperature climbed to 23°, the clouds scattered and the weather turned mild.") },
+            ]).map((row) => (
+              <p key={row.ph} className="flex gap-2">
+                <span className="shrink-0 rounded-full bg-accentsoft px-2 py-0.5 text-accent">{row.ph}</span>
+                <span>{row.tx}</span>
+              </p>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ---------- forecast challenge ---------- */}
       <h2 className="mb-2.5 mt-6 flex items-center gap-2 font-display text-base font-bold text-ink">
         <Target className="h-5 w-5 text-accent" />
@@ -885,6 +1403,90 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
         )}
       </section>
 
+      {/* ---------- expert challenges & learn cards ---------- */}
+      <h2 className="mb-2.5 mt-6 flex items-center gap-2 font-display text-base font-bold text-ink">
+        <Trophy className="h-5 w-5 text-accent" />
+        {L(lang, "تحديات وبطاقات خبير الطقس", "Weather Expert challenges & cards")}
+      </h2>
+      <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+        <div className="flex items-center justify-between gap-2 text-sm font-bold">
+          <span className="flex items-center gap-1.5 text-ink">
+            {store.master
+              ? <><BadgeCheck className="h-5 w-5" style={{ color: "var(--gold)" }} /> {L(lang, "شارة خبير الطقس — كسبتها!", "Weather Expert badge — earned!")}</>
+              : <><Sparkles className="h-5 w-5 text-accent" /> {L(lang, "طريقك لشارة خبير الطقس", "Your road to the Weather Expert badge")}</>}
+          </span>
+          <span className="text-dim">{progressPct}٪</span>
+        </div>
+        <div className="mt-1.5 h-3 rounded-full" style={{ background: "var(--surface-2)" }} role="progressbar"
+          aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}
+          aria-label={L(lang, "تقدم شارة خبير الطقس", "Weather Expert badge progress")}>
+          <div className="h-3 rounded-full transition-all duration-500" style={{ width: `${progressPct}%`, background: store.master ? "var(--gold)" : "var(--accent)" }} />
+        </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-dim">
+          {L(lang, `التحديات: ${challengesDone.length}/${CHALLENGES.length} · بطاقات التعلّم: ${store.cardsRead.length}/${CARDS.length} · أحسن اختبار: ${store.bestQuiz}/${QUIZ.length} (الشارة عند ٦ أو أكثر)`,
+            `Challenges: ${challengesDone.length}/${CHALLENGES.length} · learn cards: ${store.cardsRead.length}/${CARDS.length} · best quiz: ${store.bestQuiz}/${QUIZ.length} (the badge needs 6 or more)`)}
+        </p>
+        <div className="mt-3 flex flex-col gap-2">
+          {CHALLENGES.map((ch) => {
+            const done = challengesDone.includes(ch.id);
+            return (
+              <p key={ch.id} className="flex items-center gap-2.5 rounded-2xl border border-line bg-bg px-3.5 py-2.5 text-sm font-bold"
+                style={{ color: done ? "var(--good)" : "var(--text)" }}>
+                {done
+                  ? <Check className="h-5 w-5 shrink-0" />
+                  : <Target className="h-5 w-5 shrink-0 text-dim" />}
+                {L(lang, ch.titleAr, ch.titleEn)}
+              </p>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-xs font-bold leading-relaxed text-dim">
+          {L(lang, "التحديات بتتحقق من تجاربك نفسها: اتنبأ في تحدي التنبؤ، وحمّل أيام مصر الجاهزة، واصنع الشبورة والثلج في المحطة، ومرّر الجبهة الباردة فوق مدينتك وراقب حرارة ما قبلها وما بعدها.",
+            "The challenges are checked against your own experiments: forecast in the forecast challenge, load the ready Egyptian days, make fog and snow at the station, and sweep the cold front over your city while watching the temperatures before and after it.")}
+        </p>
+      </section>
+
+      <section className="mt-3 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+        <h3 className="flex items-center gap-2 font-display text-base font-bold text-ink">
+          <BookOpen className="h-5 w-5 text-accent" />
+          {L(lang, "بطاقات تعلّم الطقس", "Weather learn cards")}
+        </h3>
+        <div className="mt-3 flex flex-col gap-2.5">
+          {CARDS.map((card) => {
+            const open = openCard === card.id;
+            const read = store.cardsRead.includes(card.id);
+            const Icon = card.icon;
+            return (
+              <article key={card.id} className="rounded-2xl border border-line bg-bg">
+                <button type="button" onClick={() => {
+                  setOpenCard(open ? null : card.id);
+                  if (!read) bump((prev) => ({ cardsRead: [...prev.cardsRead, card.id] }));
+                }}
+                  aria-expanded={open}
+                  className="flex min-h-12 w-full items-center gap-2.5 px-3.5 py-2.5 text-start">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accentsoft text-accent">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1 font-display text-sm font-bold text-ink">{L(lang, card.titleAr, card.titleEn)}</span>
+                  {read && <Check className="h-5 w-5 shrink-0" style={{ color: "var(--good)" }} aria-label={L(lang, "اتقرأت", "Read")} />}
+                  {open ? <ChevronLeft className="h-5 w-5 shrink-0 rotate-90 text-dim" /> : <ChevronLeft className="h-5 w-5 shrink-0 -rotate-90 text-dim" />}
+                </button>
+                {open && (
+                  <div className="pop-in px-3.5 pb-3.5">
+                    <p className="text-sm leading-relaxed text-ink">{L(lang, card.bodyAr, card.bodyEn)}</p>
+                    <p className="mt-2 flex items-start gap-1.5 rounded-xl px-3 py-2 text-sm font-bold leading-relaxed"
+                      style={{ background: "var(--gold-soft)", color: "var(--gold)" }}>
+                      <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
+                      {L(lang, card.ruleAr, card.ruleEn)}
+                    </p>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
       {/* ---------- instruments ---------- */}
       <h2 className="mb-2.5 mt-6 flex items-center gap-2 font-display text-base font-bold text-ink">
         <Thermometer className="h-5 w-5 text-accent" />
@@ -920,12 +1522,15 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
         </p>
       </article>
 
-      {/* ---------- quick quiz ---------- */}
+      {/* ---------- final quiz ---------- */}
       <h2 className="mb-2.5 mt-6 flex items-center gap-2 font-display text-base font-bold text-ink">
         <Check className="h-5 w-5 text-accent" />
-        {L(lang, "اختبار سريع", "Quick quiz")}
+        {L(lang, "الاختبار الختامي", "Final quiz")}
       </h2>
       <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+        <p className="mb-3 text-xs font-bold leading-relaxed text-dim">
+          {L(lang, "٨ أسئلة من كل اللي شفته هنا — وكل إجابة صحيحة بنقطتين حقيقيتين على حسابك.", "8 questions from everything you met here — and every correct answer earns 2 real points on your account.")}
+        </p>
         {quizDone ? (
           <div className="text-center">
             <Trophy className="mx-auto h-10 w-10 text-gold" />
@@ -936,6 +1541,15 @@ export function WeatherStationScreen({ lang, theme, onToggleTheme, onClose }: {
               {quizScore === QUIZ.length
                 ? L(lang, "ممتاز! بقيت تقرأ الطقس وتتنبأ بيه زي خبراء الأرصاد.", "Excellent! You now read and forecast the weather like the experts.")
                 : L(lang, "ارجع جرّب تركيبات تانية في لوحة التحكم وراجع الأجهزة، وبعدين حاول تاني.", "Try more combinations on the control panel, review the instruments, then have another go.")}
+            </p>
+            <p className="mt-2 text-sm font-bold" role="status" style={{ color: awarded !== null && awarded > 0 ? "var(--good)" : "var(--dim)" }}>
+              {token
+                ? awarded !== null
+                  ? awarded > 0
+                    ? L(lang, `كسبت ${awarded} نقطة انضافت لنقاطك.`, `You earned ${awarded} points, added to your total.`)
+                    : L(lang, "الاختبار كان سريع أو مفيش إجابات صح — مفيش نقاط المرة دي.", "The quiz was too quick or had no correct answers — no points this time.")
+                  : L(lang, "بنحفظ نتيجتك…", "Saving your result…")
+                : L(lang, "سجّل دخولك عشان الإجابات الصحيحة تتحول لنقاط.", "Sign in so correct answers turn into points.")}
             </p>
             <button type="button" onClick={restartQuiz}
               className="mt-3 rounded-full bg-accent px-5 py-2 text-sm font-bold text-white">
