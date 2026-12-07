@@ -91,6 +91,7 @@ import { PoetryWorkshopScreen } from "./PoetryWorkshop";
 import { WeatherStationScreen } from "./WeatherStation";
 import { CalligraphyWorkshopScreen } from "./CalligraphyWorkshop";
 import { PrimeNumbersScreen } from "./PrimeNumbers";
+import { GeneticsLabScreen } from "./GeneticsLab";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
 import { ColorMixLabScreen } from "./ColorMixLab";
@@ -3446,6 +3447,7 @@ export function App() {
   const [poetryOpen, setPoetryOpen] = useState(false);
   const [calligraphyOpen, setCalligraphyOpen] = useState(false);
   const [primesOpen, setPrimesOpen] = useState(false);
+  const [geneticsOpen, setGeneticsOpen] = useState(false);
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [energyCityOpen, setEnergyCityOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
@@ -3504,7 +3506,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4914,6 +4916,30 @@ export function App() {
     );
   }
 
+  // Genetics & heredity lab (مختبر الوراثة والجينات): six traits
+  // (Mendel's pea seed colour, flower colour and height, plus three
+  // simplified human traits), each parent's genotype set by hand,
+  // the Punnett square computed cell by cell with genotype and
+  // phenotype ratios, an offspring simulation breeding batches of
+  // 10/50/100 from the same cross so the real counts drift toward
+  // the square's percentages, six learn cards (Mendel, alleles,
+  // dominant/recessive, genotype vs phenotype, carriers), six
+  // challenges and an 8-question generated final quiz — the quiz
+  // pays real points server-side through recordChallengeResult
+  // (kind "genetics"). Progress persists on the device; finishing
+  // all six challenges earns the Gene Expert badge. Opened from
+  // the nature & earth simulations folder beside the cell journey.
+  // (First of the seven newly chosen features, 2026-12-07.)
+  if (geneticsOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <GeneticsLabScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setGeneticsOpen(false)} />
+      </div>
+    );
+  }
+
   // Advanced sound & waves lab (مختبر الصوت والموجات المتقدم): the
   // wave bench (frequency / amplitude / waveform on an oscilloscope
   // with real sound, pitch & loudness readouts, the hearing-range
@@ -5869,8 +5895,9 @@ export function App() {
           {
             id: "lab-nature", icon: Sprout,
             title: lang === "ar" ? "محاكاة الطبيعة والأرض" : "Nature & Earth Simulations",
-            desc: lang === "ar" ? "رحلة داخل الخلية الحية ومحاكاة القلب والنبض وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحاكاة الطقس المتقدمة والجبهات الهوائية" : "A journey inside the living cell, the heart & pulse simulation, plant growing, volcanoes & earthquakes, the water cycle and the advanced weather simulation with pressure fronts",
+            desc: lang === "ar" ? "مختبر الوراثة والجينات بمربع بانيت ورحلة داخل الخلية الحية ومحاكاة القلب والنبض وزراعة ونمو النبات والبراكين والزلازل ودورة الماء في الطبيعة ومحاكاة الطقس المتقدمة والجبهات الهوائية" : "The genetics & heredity lab with its Punnett square, a journey inside the living cell, the heart & pulse simulation, plant growing, volcanoes & earthquakes, the water cycle and the advanced weather simulation with pressure fronts",
             cards: [
+          { icon: Dna, title: lang === "ar" ? "مختبر الوراثة والجينات" : "Genetics & Heredity Lab", desc: lang === "ar" ? "ليه ابن أبوين عيونهم بنية ممكن يطلع عيونه زرقاء؟ ست صفات (لون بذرة البازلاء وزهرتها وطولها عند مندل، وشحمة الأذن ولف اللسان ولون العين بنموذج مبسط) بتختار تركيب كل أب فيها (نقي سائد أو هجين حامل أو نقي متنحٍّ) ومربع بانيت بيتحسب خانة خانة قدامك بنسب التركيب الجيني والشكل الظاهري — ومحاكاة نسل بتولّد ١٠ أو ٥٠ أو ١٠٠ ابن من نفس التزاوج، كل ابن بياخد أليل عشوائي من كل أب، فتشوف النسب الحقيقية وهي بتقرب من توقع المربع كل ما العيلة تكبر. ٦ بطاقات تعلّم (مندل والبازلاء، الجين والأليل والكروموسوم، السائد والمتنحي، التركيب الجيني والشكل الظاهري، قراءة مربع بانيت، الحاملون والاحتمالات وحدود النموذج) و٦ تحديات واختبار ختامي من ٨ أسئلة بتتولّد من تزاوجات حقيقية، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير الجينات»" : "Why can two brown-eyed parents have a blue-eyed child? Six traits (Mendel's pea seed colour, flower colour and height, plus earlobe, tongue rolling and eye colour in the simplified model): set each parent's genotype (pure dominant, hybrid carrier or pure recessive) and the Punnett square is computed box by box in front of you with genotype and phenotype ratios — plus an offspring simulation breeding 10, 50 or 100 children from the same cross, each drawing a random allele from each parent, so you watch the real ratios close in on the square's prediction as the family grows. Six learn cards (Mendel and the peas, gene, allele and chromosome, dominant and recessive, genotype and phenotype, reading a Punnett square, carriers, probability and the model's limits), 6 challenges and an 8-question final quiz generated from real crosses, with 2 real account points per correct answer, your progress saved on your device and the 'Gene Expert' badge for finishing all six challenges", open: () => setGeneticsOpen(true) },
           { icon: Dna, title: lang === "ar" ? "رحلة داخل الخلية الحية" : "Journey Inside the Living Cell", desc: lang === "ar" ? "ادخل جوه الخلية الحية نفسها: خلية حيوانية ونباتية مرسومة قدامك، وكل عضية فيها (النواة والميتوكوندريا والريبوسومات وجهاز جولجي والبلاستيدات الخضراء…) بتضغط عليها في مكانها فتتعرف على وظيفتها ولقبها ومعلومة عنها و«ماذا لو غابت؟» — مع جولة موجّهة عضية عضية، وعدّاد اكتشاف لـ١١ عضية في الخليتين، و«رحلة البروتين» اللي بتسافر بيك مع بروتين واحد من الوصفة في النواة لحد باب الخلية، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط العضية الصح على الرسم، واختبار سريع من ٦ أسئلة بيديك نقط حقيقية" : "Step inside the living cell itself: a drawn animal and plant cell in front of you, and every organelle in it (the nucleus, mitochondria, ribosomes, Golgi apparatus, chloroplasts…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided organelle-by-organelle tour, a discovery counter for 11 organelles across both cells, a “Protein Journey” that travels with one protein from the recipe in the nucleus to the cell's door, a label challenge that hides the names and asks you to tap the right organelle on the drawing, and a quick 6-question quiz that pays real points", open: () => setCellOpen(true) },
           { icon: Heart, title: lang === "ar" ? "محاكاة القلب والنبض" : "Heart & Pulse Simulation", desc: lang === "ar" ? "شغّل قلبًا حيًا بينبض قدامك بسرعته الحقيقية: قلب نابض ورسم تخطيط قلب (ECG) حي بموجات P وQRS وT بيتحرك بسرعة نبضك، ولوحة علامات حيوية كاملة (النبض وأكسجين الدم SpO₂ والتنفس وضخّ القلب والضغط) — غيّر مجهودك بين ٦ مستويات (نوم عميق ٥٢ نبضة، راحة ٧٢، مشي ٩٦، جري خفيف ١٢٨، جري سريع ١٥٨، مجهود أقصى ١٨٢) أو حرّك منزلق المجهود بنفسك وشاهد القلب والرسم والأكسجين والتنفس بيتغيروا مع بعض لحظيًا بفيزيولوجيا حقيقية، مع صوت نبض اختياري وعدّاد نبضات، ومقطع قلب تفاعلي من ٨ أجزاء (الأذينان والبطينان والأورطي والشريان الرئوي والصمامات ومنظّم النبض)، ورحلة دم متحركة في الدورتين الصغرى والكبرى، واختبار سريع من ٦ أسئلة" : "Run a living heart beating in front of you at its true rate: a beating heart and a live ECG trace with real P, QRS and T waves moving at your pulse speed, and a full vitals board (rate, blood oxygen SpO2, breathing, cardiac output and pressure) — switch your effort across 6 levels (deep sleep 52 bpm, rest 72, walking 96, jogging 128, fast running 158, maximum effort 182) or drag the effort slider yourself and watch the heart, the trace, oxygen and breathing all change together live with real physiology, with an optional heartbeat sound and a beat counter, a tappable 8-part heart cross-section (both atria, both ventricles, aorta, pulmonary artery, valves and the pacemaker node), an animated blood journey through both circuits, and a quick 6-question quiz", open: () => setHeartPulseOpen(true) },
           { icon: Sprout, title: lang === "ar" ? "محاكاة زراعة ونمو النبات" : "Plant Growing Simulation", desc: lang === "ar" ? "ازرع طماطم أو عبّاد شمس أو نعناع وربّيه يوم بيوم: اتحكم في ماء الري وساعات الشمس ونوع التربة (طميية أو رملية أو طينية) وشاهد النبات بيكبر من بذرة لزهرة لثمرة — أو بيذبل ويموت لو أهملته أو غرّقته، مع يوميات علمية تشرح كل يوم" : "Plant tomato, sunflower or mint and raise it day by day: control watering, sun hours and soil type (loam, sand or clay) and watch the plant grow from seed to flower to fruit — or wilt and die if neglected or drowned, with a daily science diary", open: () => setPlantOpen(true) },
