@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 BadgeCheck, Bomb, Bone, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
 Crown, Feather, Flame, Gamepad2, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
-Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, Trophy, Type,
+Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, Triangle, Trophy, Type,
 Users, Volume2, VolumeX, Waves, X, Zap,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
@@ -199,6 +199,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Compass, title: lang === "ar" ? "اختبار ورشة الخرائط وخطوط الطول والعرض" : "Maps & coordinates workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "population":
       return { Icon: Users, title: lang === "ar" ? "اختبار محاكاة نمو السكان" : "Population growth simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "friction":
+      return { Icon: Triangle, title: lang === "ar" ? "اختبار مختبر الاحتكاك والمنحدرات" : "Friction & inclines lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":
       return { Icon: Puzzle, title: lang === "ar" ? "برمجة بالبلوكات" : "Block programming", sub: r.localDate };
     case "studyroom":
