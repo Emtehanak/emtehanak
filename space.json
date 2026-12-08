@@ -1,8 +1,8 @@
 {
-  "runtime": "typescript",
-  "platformVersion": 31,
   "entry": "client/dist/index.html",
+  "managedCronJobs": [],
   "name": "منصة امتحانك",
-  "slug": "mns-mthnk-2",
-  "managedCronJobs": []
+  "platformVersion": 32,
+  "runtime": "typescript",
+  "slug": "mns-mthnk-2"
 }
