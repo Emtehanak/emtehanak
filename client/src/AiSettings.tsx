@@ -12,12 +12,12 @@ import { Check, KeyRound, Loader2, Settings2, X } from "lucide-react";
 import { t, type Lang } from "./i18n";
 import { isStaticEdition } from "./edition";
 import {
-  GEMINI_MODELS,
-  loadAiSettings,
-  saveAiSettings,
-  testGeminiKey,
-  type AiSettings as AiSettingsState,
-  type AiSourcePref,
+GEMINI_MODELS,
+loadAiSettings,
+saveAiSettings,
+testGeminiKey,
+type AiSettings as AiSettingsState,
+type AiSourcePref,
 } from "./localAi";
 
 const SOURCE_OPTIONS: { id: AiSourcePref; titleKey: "aiSourceAuto" | "aiSourceServer" | "aiSourceLocal" | "aiSourceGemini"; descKey: "aiSourceAutoDesc" | "aiSourceServerDesc" | "aiSourceLocalDesc" | "aiSourceGeminiDesc" }[] = [
