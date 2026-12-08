@@ -34,8 +34,8 @@
 
 import { useMemo, useState } from "react";
 import {
-  Check, ChevronLeft, ChevronRight, Droplet, Droplets, FlaskConical,
-  Lightbulb, Moon, Palette, Plus, Minus, RotateCcw, Sun, Target, Trophy, X,
+Check, ChevronLeft, ChevronRight, Droplet, Droplets, FlaskConical,
+Lightbulb, Moon, Palette, Plus, Minus, RotateCcw, Sun, Target, Trophy, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

@@ -35,10 +35,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff,
-  Gamepad2, KeyRound, Lightbulb, Link2, ListChecks, Lock, MessageSquare,
-  Moon, RotateCcw, ShieldAlert, ShieldCheck, Sparkles, Sun, Trophy,
-  Users, X,
+BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff,
+Gamepad2, KeyRound, Lightbulb, Link2, ListChecks, Lock, MessageSquare,
+Moon, RotateCcw, ShieldAlert, ShieldCheck, Sparkles, Sun, Trophy,
+Users, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

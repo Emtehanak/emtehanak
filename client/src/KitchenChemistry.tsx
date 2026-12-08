@@ -32,9 +32,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Beaker, Check, ChefHat, ChevronLeft, ChevronRight, Citrus, Droplets,
-  Eye, FlaskConical, Lightbulb, Moon, Play, RotateCcw, ShieldCheck,
-  Sparkles, Sun, Thermometer, Timer, Trophy, Wheat, X,
+Beaker, Check, ChefHat, ChevronLeft, ChevronRight, Citrus, Droplets,
+Eye, FlaskConical, Lightbulb, Moon, Play, RotateCcw, ShieldCheck,
+Sparkles, Sun, Thermometer, Timer, Trophy, Wheat, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

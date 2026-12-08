@@ -26,9 +26,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Flag, Gauge,
-  Lightbulb, Moon, MoveVertical, Plane, RotateCcw, Sparkles, Sun,
-  Target, Trophy, Wind, X, Zap,
+ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Flag, Gauge,
+Lightbulb, Moon, MoveVertical, Plane, RotateCcw, Sparkles, Sun,
+Target, Trophy, Wind, X, Zap,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

@@ -22,9 +22,9 @@
 
 import { useState, type CSSProperties } from "react";
 import {
-  BookOpen, Check, ChevronLeft, ChevronRight, CloudRain, Compass,
-  Flag, GitMerge, Globe, Landmark, Lightbulb, Moon, RotateCcw,
-  Ruler, Sailboat, Sun, Triangle, Trophy, Waves, X,
+BookOpen, Check, ChevronLeft, ChevronRight, CloudRain, Compass,
+Flag, GitMerge, Globe, Landmark, Lightbulb, Moon, RotateCcw,
+Ruler, Sailboat, Sun, Triangle, Trophy, Waves, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

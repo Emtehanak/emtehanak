@@ -38,9 +38,9 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, Bird, Bone, BookOpen, Bug, Cat, Check, ChevronLeft, ChevronRight,
-  Fish, Flag, Footprints, GraduationCap, Layers, Leaf, Moon, PawPrint,
-  Pickaxe, Play, RotateCcw, Shell, Shovel, Sun, Trophy, X,
+Award, Bird, Bone, BookOpen, Bug, Cat, Check, ChevronLeft, ChevronRight,
+Fish, Flag, Footprints, GraduationCap, Layers, Leaf, Moon, PawPrint,
+Pickaxe, Play, RotateCcw, Shell, Shovel, Sun, Trophy, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

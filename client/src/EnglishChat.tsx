@@ -25,16 +25,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-  Backpack, Check, ChevronLeft, ChevronRight, Ear, Keyboard, Lightbulb,
-  Loader2, MapPin, Mic, Moon, Plane, RotateCcw, Send, ShoppingBag,
-  Signpost, Speech, Square, Star, Stethoscope, Sun, Trophy,
-  UtensilsCrossed, Volume2, X,
+Backpack, Check, ChevronLeft, ChevronRight, Ear, Keyboard, Lightbulb,
+Loader2, MapPin, Mic, Moon, Plane, RotateCcw, Send, ShoppingBag,
+Signpost, Speech, Square, Star, Stethoscope, Sun, Trophy,
+UtensilsCrossed, Volume2, X,
 } from "lucide-react";
 import { api } from "./api";
 import { t, type Lang } from "./i18n";
 import {
-  SegmentSpeaker, speechRecognitionSupported, startListening,
-  stopBrowserSpeech, type ListenHandle,
+SegmentSpeaker, speechRecognitionSupported, startListening,
+stopBrowserSpeech, type ListenHandle,
 } from "./voice";
 import robotWave from "./assets/robot-wave.webp";
 import robotThink from "./assets/robot-think.webp";

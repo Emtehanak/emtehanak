@@ -33,9 +33,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Anchor, ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight,
-  Droplets, Fish, FlaskConical, Gauge, Lightbulb, Moon,
-  MoveVertical, RotateCcw, Scale, Ship, Sun, Trophy, Waves, X,
+Anchor, ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight,
+Droplets, Fish, FlaskConical, Gauge, Lightbulb, Moon,
+MoveVertical, RotateCcw, Scale, Ship, Sun, Trophy, Waves, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

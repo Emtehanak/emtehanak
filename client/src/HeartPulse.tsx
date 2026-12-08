@@ -23,9 +23,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity, Check, ChevronLeft, ChevronRight, Droplets, Eye, Heart,
-  Lightbulb, Moon, Play, Pause, RotateCcw, Route, Sparkles, Sun,
-  Target, Trophy, Volume2, VolumeX, Wind, X, Zap,
+Activity, Check, ChevronLeft, ChevronRight, Droplets, Eye, Heart,
+Lightbulb, Moon, Play, Pause, RotateCcw, Route, Sparkles, Sun,
+Target, Trophy, Volume2, VolumeX, Wind, X, Zap,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

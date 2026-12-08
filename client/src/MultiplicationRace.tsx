@@ -24,8 +24,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronLeft, ChevronRight, Flag, Flame, Lock, Moon, Play,
-  Rocket, RotateCcw, Star, Sun, Timer, Trophy, X,
+ChevronLeft, ChevronRight, Flag, Flame, Lock, Moon, Play,
+Rocket, RotateCcw, Star, Sun, Timer, Trophy, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

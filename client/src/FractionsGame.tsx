@@ -40,10 +40,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  BadgeCheck, BookOpen, Calculator, Check, ChevronLeft, ChevronRight,
-  Equal, Gauge, Layers, Lightbulb, ListChecks, Lock, Minus, Moon,
-  Pizza, Play, Plus, RotateCcw, Scale, Shapes, Sparkles, Star, Sun,
-  Trophy, X,
+BadgeCheck, BookOpen, Calculator, Check, ChevronLeft, ChevronRight,
+Equal, Gauge, Layers, Lightbulb, ListChecks, Lock, Minus, Moon,
+Pizza, Play, Plus, RotateCcw, Scale, Shapes, Sparkles, Star, Sun,
+Trophy, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

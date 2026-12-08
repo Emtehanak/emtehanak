@@ -14,10 +14,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-BadgeCheck, Bomb, Bone, Brain, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
-Crown, Feather, Flame, Gamepad2, Gauge, TrafficCone, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
-Magnet, Medal, Moon, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShoppingBag, Sigma, SpellCheck, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, TrainFront, Triangle, Trophy, Type,
-Users, Volume2, VolumeX, Waves, X, Zap,
+BadgeCheck, Bird, Bomb, Bone, Brain, CircuitBoard, ScanSearch, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
+Crown, Dices, Droplets, Feather, Flame, Gamepad2, Gauge, Globe, TrafficCone, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
+Magnet, Medal, Moon, Network, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShieldPlus, ShoppingBag, Sigma, SpellCheck, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, TrainFront, Triangle, Trophy, Type,
+Users, Volume2, VolumeX, Vote, Waves, X, Zap, Hexagon, KeyRound,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { DuelHome } from "./Duel";
@@ -211,6 +211,34 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: TrafficCone, title: lang === "ar" ? "اختبار مدينة المرور" : "Traffic city quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "rockcycle":
       return { Icon: Layers, title: lang === "ar" ? "اختبار محاكاة دورة الصخور" : "Rock cycle simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "immune":
+      return { Icon: ShieldPlus, title: lang === "ar" ? "اختبار محاكاة جهاز المناعة" : "Immune system simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "probability":
+      return { Icon: Dices, title: lang === "ar" ? "اختبار مختبر الاحتمالات" : "Probability lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "logicgates":
+      return { Icon: CircuitBoard, title: lang === "ar" ? "اختبار ورشة البوابات المنطقية" : "Logic gates workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "earthlayers":
+      return { Icon: Globe, title: lang === "ar" ? "اختبار رحلة طبقات الأرض" : "Earth layers journey quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "forensic":
+      return { Icon: ScanSearch, title: lang === "ar" ? "اختبار مختبر الطب الشرعي" : "Forensic science lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "hieroglyphs":
+      return { Icon: ScrollText, title: lang === "ar" ? "اختبار ورشة الهيروغليفية" : "Hieroglyphs workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "internet":
+      return { Icon: Network, title: lang === "ar" ? "اختبار محاكاة شبكة الإنترنت" : "Internet network simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "naturalselection":
+      return { Icon: Bird, title: lang === "ar" ? "اختبار محاكاة الانتخاب الطبيعي" : "Natural selection simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "osmosis":
+      return { Icon: Droplets, title: lang === "ar" ? "اختبار مختبر الانتشار والتناضح" : "Diffusion & osmosis lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "beecolony":
+      return { Icon: Hexagon, title: lang === "ar" ? "اختبار خلية النحل والتلقيح" : "Bee colony & pollination quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "cryptography":
+      return { Icon: KeyRound, title: lang === "ar" ? "اختبار ورشة الشفرات والتشفير" : "Codes & cryptography workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "desalination":
+      return { Icon: Droplets, title: lang === "ar" ? "اختبار محطة تحلية المياه" : "Water desalination station quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "soil":
+      return { Icon: Sprout, title: lang === "ar" ? "اختبار مختبر التربة والزراعة" : "Soil & agriculture lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "voting":
+      return { Icon: Vote, title: lang === "ar" ? "اختبار محاكاة التصويت والانتخابات" : "Voting & elections simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "airpressure":
       return { Icon: Gauge, title: lang === "ar" ? "اختبار مختبر ضغط الهواء والبالون" : "Air pressure & balloon lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":

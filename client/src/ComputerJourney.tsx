@@ -21,9 +21,9 @@
 
 import { useEffect, useState } from "react";
 import {
-  Check, ChevronLeft, ChevronRight, CircuitBoard, Cpu, Eye, Fan,
-  HardDrive, Lightbulb, MemoryStick, Monitor, Moon, Pause, Play,
-  Plug, RotateCcw, Route, Sparkles, Sun, Target, Trophy, X, Zap,
+Check, ChevronLeft, ChevronRight, CircuitBoard, Cpu, Eye, Fan,
+HardDrive, Lightbulb, MemoryStick, Monitor, Moon, Pause, Play,
+Plug, RotateCcw, Route, Sparkles, Sun, Target, Trophy, X, Zap,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

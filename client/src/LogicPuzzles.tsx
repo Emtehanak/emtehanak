@@ -29,8 +29,8 @@
 
 import { useState } from "react";
 import {
-  Brain, Check, ChevronLeft, ChevronRight, Lightbulb, Moon,
-  RotateCcw, Sun, Trophy, X,
+Brain, Check, ChevronLeft, ChevronRight, Lightbulb, Moon,
+RotateCcw, Sun, Trophy, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

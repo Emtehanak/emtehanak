@@ -33,8 +33,8 @@
 
 import { useMemo, useState } from "react";
 import {
-  Check, ChevronLeft, ChevronRight, Clock3, Compass, Lightbulb, Moon,
-  RotateCcw, Ruler, Scale, Sun, Target, Thermometer, Trophy, X,
+Check, ChevronLeft, ChevronRight, Clock3, Compass, Lightbulb, Moon,
+RotateCcw, Ruler, Scale, Sun, Target, Thermometer, Trophy, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

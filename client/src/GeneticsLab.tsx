@@ -33,8 +33,8 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, BookOpen, Check, ChevronLeft, ChevronRight, Dices, Dna,
-  Flag, GraduationCap, Moon, Play, RotateCcw, Sprout, Sun, Trophy, X,
+Award, BookOpen, Check, ChevronLeft, ChevronRight, Dices, Dna,
+Flag, GraduationCap, Moon, Play, RotateCcw, Sprout, Sun, Trophy, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

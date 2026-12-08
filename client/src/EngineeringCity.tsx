@@ -28,10 +28,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Building2, Calculator, Check, ChevronLeft, ChevronRight, Coins,
-  Droplets, Eraser, Heart, Home, Leaf, Lightbulb, Moon,
-  RotateCcw, Route, School, ShoppingBag, Smile, Sparkles, Sun,
-  Target, Trash2, Trophy, Users, Wind, X, Zap,
+Building2, Calculator, Check, ChevronLeft, ChevronRight, Coins,
+Droplets, Eraser, Heart, Home, Leaf, Lightbulb, Moon,
+RotateCcw, Route, School, ShoppingBag, Smile, Sparkles, Sun,
+Target, Trash2, Trophy, Users, Wind, X, Zap,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

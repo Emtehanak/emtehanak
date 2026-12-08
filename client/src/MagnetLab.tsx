@@ -35,10 +35,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, BadgeCheck,
-  BatteryCharging, BookOpen, Check, ChevronLeft, ChevronRight, Compass,
-  HelpCircle, Lightbulb, ListChecks, Magnet, Moon, MoveHorizontal,
-  PlugZap, Power, RotateCcw, Sparkles, Sun, Trophy, Waves, X, Zap,
+ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, BadgeCheck,
+BatteryCharging, BookOpen, Check, ChevronLeft, ChevronRight, Compass,
+HelpCircle, Lightbulb, ListChecks, Magnet, Moon, MoveHorizontal,
+PlugZap, Power, RotateCcw, Sparkles, Sun, Trophy, Waves, X, Zap,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

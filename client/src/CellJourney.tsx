@@ -27,8 +27,8 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Bug, Check, ChevronLeft, ChevronRight, Dna, Eye, Leaf, Lightbulb,
-  Moon, Package, Play, RotateCcw, Route, Sparkles, Sun, Target, Trophy, X, Zap,
+Bug, Check, ChevronLeft, ChevronRight, Dna, Eye, Leaf, Lightbulb,
+Moon, Package, Play, RotateCcw, Route, Sparkles, Sun, Target, Trophy, X, Zap,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

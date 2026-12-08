@@ -37,10 +37,10 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  BadgeCheck, BookOpen, Brush, Check, ChevronLeft, ChevronRight,
-  Eraser, Eye, Feather, Gauge, Hand, Landmark, Lightbulb, ListChecks,
-  Moon, Pause, PenTool, Play, RotateCcw, ScrollText, Sparkles, Sun,
-  Target, Trophy, Undo2, X,
+BadgeCheck, BookOpen, Brush, Check, ChevronLeft, ChevronRight,
+Eraser, Eye, Feather, Gauge, Hand, Landmark, Lightbulb, ListChecks,
+Moon, Pause, PenTool, Play, RotateCcw, ScrollText, Sparkles, Sun,
+Target, Trophy, Undo2, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
