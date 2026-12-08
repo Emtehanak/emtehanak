@@ -29,9 +29,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeftRight, BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight,
-  Feather, Hammer, ListChecks, Moon, PenLine, Quote, RotateCcw,
-  Scale, Search, Shuffle, Sparkles, Sun, Trophy, X,
+ArrowLeftRight, BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight,
+Feather, Hammer, ListChecks, Moon, PenLine, Quote, RotateCcw,
+Scale, Search, Shuffle, Sparkles, Sun, Trophy, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

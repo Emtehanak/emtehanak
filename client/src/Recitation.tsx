@@ -35,14 +35,14 @@ import { isStaticEdition } from "./edition";
 import { t, type Lang } from "./i18n";
 import { SURAHS, type SurahMeta } from "./quranData";
 import { SegmentSpeaker, speechRecognitionSupported, startListening, type ListenHandle } from "./voice";
+import robotWave from "./assets/robot-wave.webp";
+import robotThink from "./assets/robot-think.webp";
+import robotHappy from "./assets/robot-happy.webp";
 
 // GitHub Pages edition: the chosen range is spoken by the browser's
 // own voice from the locally served Qur'an text (annotation marks
 // stripped, like the server's spoken form).
 const STATIC_VOICE = isStaticEdition();
-import robotWave from "./assets/robot-wave.webp";
-import robotThink from "./assets/robot-think.webp";
-import robotHappy from "./assets/robot-happy.webp";
 
 const FIELDS = actionFields<typeof Actions>();
 

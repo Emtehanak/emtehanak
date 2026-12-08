@@ -43,10 +43,10 @@
 
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabasePublic";
 import {
-  boardApplyEncoded,
-  boardSideToMove,
-  boardTurnOf,
-  type BoardGameKind,
+boardApplyEncoded,
+boardSideToMove,
+boardTurnOf,
+type BoardGameKind,
 } from "../../server/src/boardgames";
 
 // ---------- shapes ----------

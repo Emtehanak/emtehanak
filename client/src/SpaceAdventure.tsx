@@ -39,9 +39,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Check, ChevronLeft, ChevronRight, Crosshair, Fuel, Gauge, Globe,
-  Lightbulb, Moon, Orbit, Pause, Play, Rocket, RotateCcw, Scale,
-  Sparkles, Sun, Timer, Trophy, Wind, X, Zap,
+Check, ChevronLeft, ChevronRight, Crosshair, Fuel, Gauge, Globe,
+Lightbulb, Moon, Orbit, Pause, Play, Rocket, RotateCcw, Scale,
+Sparkles, Sun, Timer, Trophy, Wind, X, Zap,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

@@ -22,8 +22,8 @@
 
 import { useMemo, useState } from "react";
 import {
-  BookOpen, Check, ChevronLeft, ChevronRight, Flag, Lightbulb,
-  Moon, RotateCcw, Sparkles, Sun, Trophy, X,
+BookOpen, Check, ChevronLeft, ChevronRight, Flag, Lightbulb,
+Moon, RotateCcw, Sparkles, Sun, Trophy, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

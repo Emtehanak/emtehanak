@@ -64,17 +64,17 @@
 
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabasePublic";
 import {
-  bankTopics,
-  bankUnits,
-  flashcardDeck,
-  loadQuran,
-  mindMapData,
-  sampleBank,
-  sampleBankTopics,
-  searchBanks,
-  topicScript,
-  topicSummary,
-  type BankQuestion,
+bankTopics,
+bankUnits,
+flashcardDeck,
+loadQuran,
+mindMapData,
+sampleBank,
+sampleBankTopics,
+searchBanks,
+topicScript,
+topicSummary,
+type BankQuestion,
 } from "./staticBanks";
 import { FACTS_OVERRIDE_KEY, getEffectiveFacts } from "./curriculumFacts";
 import { PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
@@ -5089,7 +5089,7 @@ const PLAYED_ROUND_TYPES_LOCAL: readonly string[] = [
   "speed", "truefalse", "order", "match", "classify", "memory",
   "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots",
   "breakthrough", "ultimate", "quoridor", "snakes",
-  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney", "weathersim", "calligraphy", "primes", "genetics", "fossils", "oceandepths", "pendulum", "greenhouse", "mapscoords", "population", "friction", "egypttrain", "tides", "hamza", "airpressure", "traffic", "rockcycle",
+  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney", "weathersim", "calligraphy", "primes", "genetics", "fossils", "oceandepths", "pendulum", "greenhouse", "mapscoords", "population", "friction", "egypttrain", "tides", "hamza", "airpressure", "traffic", "rockcycle", "immune", "probability", "logicgates", "earthlayers", "forensic", "hieroglyphs", "internet", "naturalselection", "osmosis", "beecolony", "cryptography", "desalination", "soil", "voting",
 ];
 const PAYOUT_TYPES_LOCAL: readonly string[] = ["quest", "rewardbox", "friend", "admin", "season"];
 

@@ -26,15 +26,15 @@ import { isStaticEdition } from "./edition";
 import { t, type Lang } from "./i18n";
 import { SubjectPicker } from "./SubjectPicker";
 import { SegmentSpeaker, speechLangOf, speechRecognitionSupported, startListening, type ListenHandle } from "./voice";
+import robotWave from "./assets/robot-wave.webp";
+import robotThink from "./assets/robot-think.webp";
+import robotHappy from "./assets/robot-happy.webp";
 
 // GitHub Pages edition: the sitting's speech is composed locally
 // (the question text for "question"; the bank's own correct answer +
 // explanation — re-derived from the sitting coordinates — for the
 // "answer" correction) and spoken by the browser's own voice.
 const STATIC_VOICE = isStaticEdition();
-import robotWave from "./assets/robot-wave.webp";
-import robotThink from "./assets/robot-think.webp";
-import robotHappy from "./assets/robot-happy.webp";
 
 const FIELDS = actionFields<typeof Actions>();
 

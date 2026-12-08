@@ -35,10 +35,10 @@
 
 import { useState } from "react";
 import {
-  ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight,
-  ArrowUp, ArrowUpLeft, ArrowUpRight, Check, ChevronLeft, ChevronRight,
-  Compass, Eye, Flag, Gem, Lightbulb, Moon, RotateCcw, Sun, Target,
-  Trophy, X,
+ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight,
+ArrowUp, ArrowUpLeft, ArrowUpRight, Check, ChevronLeft, ChevronRight,
+Compass, Eye, Flag, Gem, Lightbulb, Moon, RotateCcw, Sun, Target,
+Trophy, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

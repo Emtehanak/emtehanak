@@ -34,10 +34,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight, Cloud, CloudDrizzle, CloudFog,
-  CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, Eye,
-  Gauge, Lightbulb, ListChecks, Moon, Play, RotateCcw, Snowflake, Sparkles, Sun, Target,
-  Thermometer, Trophy, Umbrella, Wind, X,
+BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight, Cloud, CloudDrizzle, CloudFog,
+CloudLightning, CloudRain, CloudSnow, CloudSun, Droplets, Eye,
+Gauge, Lightbulb, ListChecks, Moon, Play, RotateCcw, Snowflake, Sparkles, Sun, Target,
+Thermometer, Trophy, Umbrella, Wind, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

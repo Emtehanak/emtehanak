@@ -40,10 +40,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRightLeft, Award, Baby, BookOpen, Building2, Check, ChevronLeft,
-  ChevronRight, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home,
-  Lightbulb, Moon, Pause, Play, Pyramid, RotateCcw, Scale, Sun, Trophy,
-  TrendingDown, TrendingUp, Users, X,
+ArrowRightLeft, Award, Baby, BookOpen, Building2, Check, ChevronLeft,
+ChevronRight, Flag, Gauge, Globe, GraduationCap, HeartPulse, Home,
+Lightbulb, Moon, Pause, Play, Pyramid, RotateCcw, Scale, Sun, Trophy,
+TrendingDown, TrendingUp, Users, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

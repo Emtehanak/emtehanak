@@ -21,10 +21,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUp, Blocks, Bot, Bug, Check, ChevronLeft, ChevronRight,
-  Compass, Flag, Footprints, Lightbulb, ListOrdered, Moon, Play,
-  RefreshCcw, Repeat, RotateCcw, RotateCw, Sparkles, Square, Star,
-  Sun, Target, Trash2, Trophy, Undo2, X,
+ArrowUp, Blocks, Bot, Bug, Check, ChevronLeft, ChevronRight,
+Compass, Flag, Footprints, Lightbulb, ListOrdered, Moon, Play,
+RefreshCcw, Repeat, RotateCcw, RotateCw, Sparkles, Square, Star,
+Sun, Target, Trash2, Trophy, Undo2, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

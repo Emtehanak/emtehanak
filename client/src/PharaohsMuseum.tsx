@@ -22,9 +22,9 @@
 
 import { useState, type CSSProperties } from "react";
 import {
-  BookOpen, Check, ChevronLeft, ChevronRight, Crown, Eye, Feather,
-  Gem, Landmark, Lightbulb, Moon, Pyramid, RotateCcw, Scroll, Ship,
-  Sparkles, Sun, Trophy, X,
+BookOpen, Check, ChevronLeft, ChevronRight, Crown, Eye, Feather,
+Gem, Landmark, Lightbulb, Moon, Pyramid, RotateCcw, Scroll, Ship,
+Sparkles, Sun, Trophy, X,
 } from "lucide-react";
 import { t, type Lang } from "./i18n";
 

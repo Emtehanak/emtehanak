@@ -33,9 +33,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight, Droplets,
-  FlaskConical, Gauge, Globe, Leaf, Lightbulb, ListChecks, Moon,
-  Pause, Play, RotateCcw, Sparkles, Sprout, Sun, Thermometer, Trophy, Wind, X,
+BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight, Droplets,
+FlaskConical, Gauge, Globe, Leaf, Lightbulb, ListChecks, Moon,
+Pause, Play, RotateCcw, Sparkles, Sprout, Sun, Thermometer, Trophy, Wind, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

@@ -30,9 +30,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Flag,
-  GraduationCap, Lightbulb, Moon, Pause, Play, RotateCcw, Sun,
-  Trophy, Waves, X,
+Award, BookOpen, Check, ChevronLeft, ChevronRight, Clock, Flag,
+GraduationCap, Lightbulb, Moon, Pause, Play, RotateCcw, Sun,
+Trophy, Waves, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";

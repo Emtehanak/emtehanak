@@ -35,9 +35,9 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  AudioLines, BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight,
-  Feather, Gauge, Lightbulb, ListChecks, Moon, Music, PenLine, Play,
-  Quote, RotateCcw, ScrollText, Sparkles, Sun, Trophy, X,
+AudioLines, BadgeCheck, BookOpen, Check, ChevronLeft, ChevronRight,
+Feather, Gauge, Lightbulb, ListChecks, Moon, Music, PenLine, Play,
+Quote, RotateCcw, ScrollText, Sparkles, Sun, Trophy, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
