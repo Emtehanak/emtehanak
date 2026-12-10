@@ -49,6 +49,11 @@
 // never cached, so a later ask really retries.
 // ============================================================================
 
+// Every language the platform speaks, each with its own native
+// neural voice (ttsVoices.ts) — the languages section speaks French
+// with a French voice, Korean with a Korean voice, and so on.
+import { TTS_VOICES, type TtsLang } from "./ttsVoices";
+
 const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
 const GEC_VERSION = "2-143.0.3650.75";
 const WSS_ENDPOINTS = [
@@ -56,11 +61,6 @@ const WSS_ENDPOINTS = [
   "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1",
 ] as const;
 
-const VOICES: Record<"ar" | "en", string> = {
-  ar: "ar-EG-SalmaNeural",
-  en: "en-US-AvaNeural",
-};
-const XML_LANG: Record<"ar" | "en", string> = { ar: "ar-EG", en: "en-US" };
 
 const SYNTH_TIMEOUT_MS = 9_000;
 const BREAKER_MS = 45_000;
@@ -308,7 +308,7 @@ function escapeXml(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function synthesizeOnEndpoint(endpoint: string, text: string, lang: "ar" | "en"): Promise<Blob | null> {
+function synthesizeOnEndpoint(endpoint: string, text: string, lang: TtsLang): Promise<Blob | null> {
   return new Promise<Blob | null>((resolve) => {
     let settled = false;
     let ws: WebSocket | null = null;
@@ -336,8 +336,8 @@ function synthesizeOnEndpoint(endpoint: string, text: string, lang: "ar" | "en")
           `{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}`,
         );
         const ssml =
-          `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${XML_LANG[lang]}'>` +
-          `<voice name='${VOICES[lang]}'><prosody pitch='+0Hz' rate='+0%'>${escapeXml(text)}</prosody></voice></speak>`;
+          `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='${TTS_VOICES[lang].xmlLang}'>` +
+          `<voice name='${TTS_VOICES[lang].voice}'><prosody pitch='+0Hz' rate='+0%'>${escapeXml(text)}</prosody></voice></speak>`;
         ws?.send(`X-RequestId:${randomHexId()}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${stamp}\r\nPath:ssml\r\n\r\n${ssml}`);
       };
       ws.onmessage = (ev: MessageEvent) => {
@@ -372,7 +372,7 @@ function synthesizeOnEndpoint(endpoint: string, text: string, lang: "ar" | "en")
  *  service drops the occasional request and a fresh Sec-MS-GEC is
  *  minted per attempt — a transient rejection must not cost the
  *  student the natural voice for the whole sentence. */
-async function synthesizeOnce(text: string, lang: "ar" | "en"): Promise<Blob | null> {
+async function synthesizeOnce(text: string, lang: TtsLang): Promise<Blob | null> {
   for (const endpoint of [WSS_ENDPOINTS[0], WSS_ENDPOINTS[1], WSS_ENDPOINTS[0], WSS_ENDPOINTS[1]]) {
     const blob = await synthesizeOnEndpoint(endpoint, text, lang);
     if (blob && blob.size > 0) return blob;
@@ -402,7 +402,7 @@ function evictIfNeeded(): void {
  * falls back to the device voice). Results are cached per exact
  * text, so replaying the same sentence never re-synthesizes.
  */
-export function edgeSynthesize(text: string, lang: "ar" | "en"): Promise<string | null> {
+export function edgeSynthesize(text: string, lang: TtsLang): Promise<string | null> {
   const clean = text.replace(/\s+/g, " ").trim().slice(0, 280);
   if (!clean) return Promise.resolve(null);
   if (!naturalVoiceWorthTrying()) return Promise.resolve(null);

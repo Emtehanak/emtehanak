@@ -5,7 +5,7 @@
 // Settings). Bilingual AR/EN with full RTL/LTR switching, light/dark themes,
 // instant-feedback practice mode, timed exam mode, and server-saved progress.
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
@@ -119,6 +119,11 @@ import { CryptographyScreen } from "./Cryptography";
 import { WaterDesalinationScreen } from "./WaterDesalination";
 import { SoilLabScreen } from "./SoilLab";
 import { VotingElectionsScreen } from "./VotingElections";
+// Languages section is lazy-loaded: its dictionary data (11 languages,
+// 54098 words each, Hindi 52147) is several MB and must not weigh down first load.
+const LanguagesScreen = lazy(() =>
+  import("./Languages").then((m) => ({ default: m.LanguagesScreen })),
+);
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
 import { ColorMixLabScreen } from "./ColorMixLab";
@@ -3502,6 +3507,8 @@ export function App() {
   const [desalinationOpen, setDesalinationOpen] = useState(false);
   const [soilOpen, setSoilOpen] = useState(false);
   const [votingOpen, setVotingOpen] = useState(false);
+  const [languagesOpen, setLanguagesOpen] = useState(false);
+  const [languagesView, setLanguagesView] = useState<"home" | "mixed">("home");
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [energyCityOpen, setEnergyCityOpen] = useState(false);
   const [opticsOpen, setOpticsOpen] = useState(false);
@@ -3560,7 +3567,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || fossilsOpen || oceanOpen || pendulumOpen || greenhouseOpen || mapsOpen || populationOpen || frictionOpen || egyptTrainOpen || tidesOpen || hamzaOpen || airPressureOpen || trafficOpen || rockCycleOpen || immuneOpen || probabilityOpen || logicGatesOpen || earthLayersOpen || forensicOpen || hieroglyphsOpen || internetOpen || naturalSelectionOpen || osmosisOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || fossilsOpen || oceanOpen || pendulumOpen || greenhouseOpen || mapsOpen || populationOpen || frictionOpen || egyptTrainOpen || tidesOpen || hamzaOpen || airPressureOpen || trafficOpen || rockCycleOpen || immuneOpen || probabilityOpen || logicGatesOpen || earthLayersOpen || forensicOpen || hieroglyphsOpen || internetOpen || naturalSelectionOpen || osmosisOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen || languagesOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -5626,6 +5633,24 @@ export function App() {
   // trips & history folder. All candidates and parties are
   // fictional; no system is presented as best.
   // (Batch queue #14 of 14, 2026-12-08; held for the batch publish.)
+  // Languages section (تعليم اللغات, Batch 1 foundation 2026-12-08):
+  // eleven languages with script charts, a searchable dictionary,
+  // real neural-voice pronunciation for every word, finger-tracing
+  // writing practice, listening practice and points-paying exams
+  // (per-language + mixed). Japanese is deliberately excluded.
+  if (languagesOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <Suspense fallback={<div className="flex min-h-dvh items-center justify-center text-dim">{lang === "ar" ? "جارٍ تحميل اللغات…" : "Loading languages…"}</div>}>
+          <LanguagesScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+            initialView={languagesView}
+            onClose={() => setLanguagesOpen(false)} />
+        </Suspense>
+      </div>
+    );
+  }
+
   if (votingOpen) {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
@@ -6560,6 +6585,19 @@ export function App() {
             desc: lang === "ar" ? "احفظ النص وسمّعه بصوتك — والمنصة تتابعك كلمة كلمة" : "Memorise the text and recite it aloud — the platform follows you word by word",
             cards: [
               { icon: Mic, title: lang === "ar" ? "تسميع الحفظ بالصوت" : "Recite from Memory", desc: lang === "ar" ? "اختر سورة قصيرة أو نصّك اللي حافظه وسمّعه بصوتك من غير ما تبص — المنصة تتابع الكلمات وتورّيك مكان الغلط والنسيان بالضبط" : "Pick a short surah or your own memorised text and recite it aloud without looking — the platform follows the words and shows you exactly where you slipped or forgot", open: () => (user ? setRecitationOpen(true) : setAuthOpen(true)) },
+            ],
+          },
+          {
+            // Languages section (تعليم اللغات, 2026-12-08): eleven
+            // languages, each with script chart, searchable
+            // dictionary, real-voice pronunciation, writing tracing
+            // and points-paying exams. Japanese excluded by owner.
+            id: "study-languages", icon: Languages,
+            title: lang === "ar" ? "تعليم اللغات" : "Learn Languages",
+            desc: lang === "ar" ? "إنجليزية وفرنسية وألمانية وإسبانية وإيطالية وبرتغالية وروسية وتركية وصينية وكورية وهندية — حروف وكلمات ونطق حقيقي وكتابة وامتحانات" : "English, French, German, Spanish, Italian, Portuguese, Russian, Turkish, Chinese, Korean and Hindi — scripts, words, real pronunciation, writing and exams",
+            cards: [
+              { icon: Languages, title: lang === "ar" ? "تعليم اللغات" : "Learn Languages", desc: lang === "ar" ? "١١ لغة عالمية بحروفها وكلماتها: قاموس قابل للبحث فيه ٥٤٠٩٨ كلمة فريدة لكل لغة (الهندية ٥٢١٤٧) بدون أي تكرار في ٩٣١ فئة وقاموس إضافي لكل لغة، كل كلمة بمعناها ونطقها المكتوب ومثال وزر سماع بصوت اللغة الحقيقي، مع أرقام وعبارات وقواعد وتدريب كتابة بالتتبع بالإصبع وإملاء واستماع وامتحان لكل لغة بنقاط حقيقية وشارات تقدم" : "11 world languages with their scripts and words: a searchable dictionary of 54098 unique words per language (Hindi 52147) with no duplicates in 931 categories plus a supplementary dictionary per language, every word with meaning, written pronunciation, an example and a listen button in the language's real voice, plus numbers, phrases, grammar, finger-tracing writing practice, dictation, listening and a points-paying exam per language with progress badges", open: () => (user ? (setLanguagesView("home"), setLanguagesOpen(true)) : setAuthOpen(true)) },
+              { icon: Trophy, title: lang === "ar" ? "امتحان اللغات المختلط" : "Mixed Languages Exam", desc: lang === "ar" ? "امتحان واحد من كل اللغات: تعرّف على اللغة، معاني الكلمات، الاستماع والإملاء الكتابي — بنقاط حقيقية على حسابك" : "One exam across every language: identify the language, word meanings, listening and written dictation — paying real account points", open: () => (user ? (setLanguagesView("mixed"), setLanguagesOpen(true)) : setAuthOpen(true)) },
             ],
           },
         ],

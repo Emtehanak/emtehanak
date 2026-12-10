@@ -17,7 +17,7 @@ import {
 BadgeCheck, Bird, Bomb, Bone, Brain, CircuitBoard, ScanSearch, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
 Crown, Dices, Droplets, Feather, Flame, Gamepad2, Gauge, Globe, TrafficCone, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
 Magnet, Medal, Moon, Network, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShieldPlus, ShoppingBag, Sigma, SpellCheck, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, TrainFront, Triangle, Trophy, Type,
-Users, Volume2, VolumeX, Vote, Waves, X, Zap, Hexagon, KeyRound,
+Users, Volume2, VolumeX, Vote, Waves, X, Zap, Hexagon, KeyRound, Languages,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { DuelHome } from "./Duel";
@@ -239,6 +239,8 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Sprout, title: lang === "ar" ? "اختبار مختبر التربة والزراعة" : "Soil & agriculture lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "voting":
       return { Icon: Vote, title: lang === "ar" ? "اختبار محاكاة التصويت والانتخابات" : "Voting & elections simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "languages":
+      return { Icon: Languages, title: lang === "ar" ? "امتحان تعليم اللغات" : "Languages exam", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "airpressure":
       return { Icon: Gauge, title: lang === "ar" ? "اختبار مختبر ضغط الهواء والبالون" : "Air pressure & balloon lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "blocks":

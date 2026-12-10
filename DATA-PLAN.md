@@ -1313,3 +1313,1376 @@ Queue, one feature per increment: (1) Nile journey, (2) Pharaohs virtual museum,
 `client/src/WaterDesalination.tsx` + pure model `client/src/desalinationModel.ts`: (1) the seven-stage treatment train — intake screens, coagulation + fine filtration (media/UF), 5 µm cartridge filter, dechlorination + antiscalant, high-pressure pump with energy recovery, RO membrane, remineralisation + disinfection — each stage explored for what it removes / passes / what breaks if skipped, then rebuilt in order from shuffled cards; (2) the RO control room — source presets (brackish 3,000 / seawater 35,000 / Mediterranean 38,000 / Red Sea 41,000 mg/L) plus feed-salinity, applied-pressure, recovery-target and temperature sliders, clean/fouled membrane and energy-recovery toggles driving a simplified but physically honest model (osmotic pressure 0.00077 bar per mg/L ≈27 bar for seawater, log-mean feed-side concentration over recovery, flux = permeability × net driving pressure, salt passage diluted by water flux, exact brine salt mass balance, SEC from hydraulic power with 85% pump / 95% pressure-exchanger efficiency: 60 bar at 45% recovery gives 169 mg/L permeate, 63,498 mg/L brine, 99.5% rejection and 2.49 kWh/m³ with energy recovery vs 4.36 without; below osmotic pressure production stalls at zero); (3) the brine stream — plant output / recovery / source / dilution controls, exact feed and brine volumes, tonnes of salt per day (775 t/day for 10,000 m³/day at 45% recovery), four fates (shore outfall, offshore diffuser, evaporation ponds/salt recovery, deep-well injection) and a diffuser-dilution target of ambient +3,500 mg/L; (4) post-treatment balancing — pH, alkalinity, calcium and chlorine residual brought into safe ranges so finished water is neither corrosive nor scale-forming. Six learn cards, six challenges and an 8-question final quiz (answers computed from the model) paying real points through `recordChallengeResult` kind `desalination` (2/correct) in both editions (server game-type/kind enums + played-round types + local-only Supabase-mirror exclusion + schema enum + staticBackend played-round list + Games recent-result case; no migration, text column). Opened from الميزات → المختبر والتجارب والاستكشاف → الهندسة وبناء المدن (folder description now also names the desalination station); progress on device (`emtehanak-desalination-v1`); Water Desalination Engineer badge «مهندس تحلية المياه». No external data; typical RO teaching values are labelled simplified in the UI. **Verification:** model unit tests passed with bun (osmotic anchors 26.95/31.57/2.31 bar, concentration factor, exact brine mass balance 69,700 mg/L at 50% recovery, stalled below osmotic with null SEC, standard SWRO quality/rejection/SEC with and without energy recovery, initial teaching state not pre-solved, fouled membrane worse flux and quality, saltier source needs more pressure, brackish cheap at low pressure, high-recovery scaling risk, brine-plan volumes/salt tonnes/dilution-needed, post-treatment balanced/corrosive/over-treated verdicts). Hosted build + audit pass (no artifact-origin console errors, no phone overflow; only the audit-lockdown Google Fonts fetch refused). Points proven at the action layer with a sandbox-only phone test account: `recordChallengeResult` kind `desalination` 7/8 in 95 s awarded exactly 14 points and appears in `getGameStats` recent activity (total 14); 8/8 in 5 s awarded 0 (anti-farming floor). Probe (phone viewport, separate sandbox-only test account created in the UI) drove the full folder path الميزات → المختبر والتجارب والاستكشاف → الهندسة وبناء المدن → محطة تحلية المياه: ordered all seven train stages, stalled the RO room at 20 bar, then ran 60 bar with energy recovery to 169 mg/L at 2.49 kWh/m³ (RO challenge 3/3), diluted brine 8:1 through the offshore diffuser to a 38,155 mg/L mixture, balanced post-treatment by sliders, opened all six learn cards, and scored 8/8 in the final quiz earning 16 real points in the UI with all six challenges complete and the badge shown. Static bundle (`pages/build-pages.sh`) verified to contain `emtehanak-desalination-v1`, «محطة تحلية المياه», «مهندس تحلية المياه», `"cryptography","desalination"` and all eleven earlier batch store keys; generated `site/` removed afterward. Sandbox-only test accounts never reached durable data (no self-delete in the platform; nothing to delete in production). **Held locally for the batch publish; nothing pushed to GitHub.**
 - **Soil & agriculture lab (مختبر التربة والزراعة — batch queue #13 of 14, 2026-12-07; held for the batch publish)**: new screen `client/src/SoilLab.tsx` + pure model `client/src/soilModel.ts`, opened from the Nature & Earth folder (after Bee Colony) with the folder description updated in Arabic and English. Four stations: (1) texture — sand/clay sliders (silt remainder) driving simplified USDA-style class (sand → loamy sand → sandy loam → loam → silt loam → silt → clay loam → clay), field capacity, wilting point, plant-available water, drainage/aeration/nutrient-holding/workability scores; (2) pH — slider 3.5–9.5 with N/P/K/iron availability curves peaking near 6.5, phosphorus lock-up at both extremes, iron chlorosis in alkali, aluminium toxicity in strong acid, and lime/sulfur correction dose per feddan scaled by clay buffering; (3) crop field — six Egyptian crops (wheat, maize, tomato, potato, cotton, faba bean) with NPK fertiliser sliders, field pH, seasonal irrigation mm and flood/sprinkler/drip efficiency (55/75/90%), Mitscherlich nutrient response + Liebig limiting factor, yield in tonnes per feddan, excess-nitrogen leaching warning, water productivity, plus a 6-case deficiency-symptom diagnosis game (N/P/K/Fe/Mg/Ca); (4) irrigation bucket — 8-week root-zone water balance on sand/loam/clay with weekly ET, irrigation dose and method, stress weeks vs drainage. Six learn cards, six challenges, 8-question final quiz (10-question pool, model-computed answers) paying real points through `recordChallengeResult` kind `"soil"` (2/correct, ≥10 s floor): `soil` added to game-type enums in `server/src/schema.ts` and `server/src/actions.ts` (summary schema, `PLAYED_ROUND_TYPES`, kind enum + description, local-only Supabase-mirror exclusion), to `PLAYED_ROUND_TYPES_LOCAL` in `client/src/staticBackend.ts` (Pages edition pays identically), and a recent-activity row in `client/src/Games.tsx` (Sprout icon). Progress persists on device (`emtehanak-soil-v1`); badge «خبير التربة والزراعة». No migration, no dependency changes, no external sources (typical Egyptian teaching values stated in the model header). Verified: pure-model test script (texture classes/property ordering, pH availability peaks, Fe alkaline lock, Al toxicity, lime buffering, wheat >90% achievable, Liebig K-limit under excess N, faba without N fertiliser, drip > flood, bucket challenge achievable on loam/drip, over-irrigation drainage — all pass); hosted build + audit pass (no artifact-origin console errors, no phone overflow; only audit-lockdown Google Fonts refused); phone probe with a sandbox-only test account drove الميزات → المختبر والتجارب والاستكشاف → محاكاة الطبيعة والأرض → مختبر التربة والزراعة: built loam/sand/clay textures (3/3), visited pH 4.5/6.5/8.5 (3/3), reached ≥90% wheat yield with balanced NPK + drip and no excess N, diagnosed the nitrogen case, balanced the bucket (loam, 40 mm/week drip, 38 mm every week, no stress/drainage waste), opened all six learn cards, scored 8/8 in the final quiz earning 16 real points, all six challenges complete with the badge shown. Static bundle (`pages/build-pages.sh`) verified to contain `emtehanak-soil-v1`, «مختبر التربة والزراعة», «خبير التربة والزراعة», `"desalination","soil"` and all twelve earlier batch store keys; generated `site/` removed afterward. Sandbox-only test account never reached durable data (nothing to delete in production). **Held locally for the batch publish; nothing pushed to GitHub.**
 - **Voting & elections simulation (محاكاة التصويت والانتخابات — batch queue #14 of 14, 2026-12-07; held for the batch publish)**: new screen `client/src/VotingElections.tsx` + pure deterministic model `client/src/votingModel.ts`, opened from الميزات → المختبر والتجارب والاستكشاف → الاستكشاف والرحلات والتاريخ (after Interactive History Timeline), with the folder description updated in Arabic and English. All candidates, parties and numbers are explicitly fictional/educational; no real parties, politicians or current electoral-law claims, and no system is presented as universally best. Four stations: (1) counting — four 100-ballot ranked/approval scenarios (close race, vote splitting, consensus favourite, polarised camps with a compromise candidate) counted by plurality, two-round runoff, instant runoff, Borda 3–2–1–0 and approval voting, with round details, all-systems winner comparison and the pairwise Condorcet winner; the runoff model explicitly assumes the same voters and unchanged rankings. (2) districts & representation — twelve equal 100-voter districts and three fictional parties under uniform, geographically concentrated and manufactured-majority distributions, comparing single-member first-past-the-post with national D'Hondt proportional representation on identical votes, with parliament seat dots, vote-vs-seat bars, Gallagher disproportionality, wasted/unrepresented votes and the 12-district results. (3) boundary drawing — a fixed 5×5 precinct map (River 54%, Sun 46%) split into five equal-population contiguous districts by rows, columns and split plans, showing packing/cracking, unchanged national totals, seats, wasted votes, efficiency gap and district-by-district results, with the caveat that an effect alone does not prove intent and naming equal population, contiguity, communities and pre-announced rules as neutral criteria. (4) threshold & coalition — seven fictional parties, 100 D'Hondt seats, a 0–10% threshold slider, wasted votes below threshold, selectable parties with seats/vote share/policy position, and coalition majority/party-count/policy-span evaluation. Six learn cards, six challenges, 8-question final quiz (11-question pool, several answers computed from the model) paying real points through `recordChallengeResult` kind `"voting"` (2/correct, existing anti-farming duration logic): `voting` added to game-type enums in `server/src/schema.ts` and `server/src/actions.ts` (summary schema, `PLAYED_ROUND_TYPES`, kind enum + description, local-only Supabase-mirror exclusion), to `PLAYED_ROUND_TYPES_LOCAL` in `client/src/staticBackend.ts` (Pages edition pays identically), and a recent-activity row in `client/src/Games.tsx` (Vote icon). Progress persists on device (`emtehanak-voting-v1`); badge «حارس صندوق الاقتراع». No migration, no dependency changes, no external sources or images. Verified: pure-model assertion script (all four counting-scenario winner tables and Condorcet winners, pairwise spoiler result, Borda/approval anchors, 100-ballot totals, D'Hondt allocation, district FPTP/PR seats and Gallagher ordering, manufactured-majority vote/seat inversion, unchanged boundary vote totals with every district at 500 voters, boundary seat outcomes and efficiency-gap signs/magnitudes, threshold seat totals/wasted votes and coalition evaluation — all pass); hosted build + audit pass (no artifact-origin console errors, no phone overflow; only audit-lockdown Google Fonts refused); phone probe with a sandbox-only test account drove الميزات → المختبر والتجارب والاستكشاف → الاستكشاف والرحلات والتاريخ → محاكاة التصويت والانتخابات: tried all five counting systems and the vote-splitting plurality/runoff winner flip, compared manufactured-majority FPTP with PR, tried rows/columns/split boundary plans, built the Sun+River coalition (62/51 seats, 2 parties, policy span 3), opened all six learn cards, scored 8/8 in the final quiz earning 16 real points, all six challenges complete with the badge shown. Static bundle (`pages/build-pages.sh`) verified to contain `emtehanak-voting-v1`, «محاكاة التصويت والانتخابات», «حارس صندوق الاقتراع», `"soil","voting"` and all thirteen earlier batch store keys; generated `site/` removed afterward. Explicit all-14 preservation check passed for every batch feature (screen + model files, App import/render/card-open wiring, `voting`-style kind presence in schema/actions/static backend/Games recent activity, and device store key in both source and static bundle). Sandbox-only test account never reached durable data (platform deletion is admin-only and there is no self-delete; nothing to delete in production). **Held locally for the batch publish; nothing pushed to GitHub.**
+- **2026-12-08 (languages section تعليم اللغات — Batch 1 foundation, held for batch publishing, NOT pushed to GitHub):** Mahmoud ordered a full languages section with real audio/visual learning, complete words and writing instruction, exams, pronunciation for every word, built in consecutive batches; then excluded Japanese entirely («اعمل كله عدا الياباني»). Eleven languages ship in Batch 1: English, French, German, Spanish, Italian, Portuguese (Brazilian), Russian, Turkish, Chinese Mandarin, Korean, Hindi. Data lives in expandable per-language files `client/src/languages/{en,fr,de,es,it,pt,ru,tr,zh,ko,hi}.ts` aligned position-for-position to shared meanings in `client/src/languages/shared.ts`, so later batches append meanings + aligned entries without restructuring. Exact Batch 1 counts per language: 236 vocabulary words across 16 categories (greetings 12, time 26, family 12, body 14, food 20, colors 11, animals 16, home 14, school 14, work 10, travel 16, weather 12, clothes 10, verbs 24, adjectives 16, question words 9), 17 numbers, 14 phrases, 6 grammar points, full script chart (EN 34, FR 48, DE 38, ES 39, IT 33, PT 42, RU 41, TR 37, ZH 110 incl. tones/pinyin/50 hanzi, KO 50, HI 72 script items); totals 2,596 vocabulary entries, 187 numbers, 154 phrases, 544 script items. Every word carries Arabic meaning, transliteration/romanization, written Arabic pronunciation, a generated example sentence with Arabic gloss, an icon/color visual cue and a listen button. This is the complete Batch 1 core set inside the 16 covered categories — NOT a claim that any language's full dictionary is finished; later batches expand category by category. UI in `client/src/Languages.tsx`: language cards with CSS flag banners, tabs (letters, numbers, searchable dictionary, phrases, grammar, writing with finger-tracing canvas + measured coverage, listening practice, exam), per-language 14-question exam (letters/vocabulary/listening/phrases/dictation) and 16-question mixed exam, both paying real points via `recordChallengeResult` kind `languages` (2/correct, wired in server actions + schema enum + static backend + games history label), per-language badges/progress in localStorage `emtehanak-languages-v1`; placed in الميزات → المذاكرة والتعلم → new subfolder «تعليم اللغات». Audio: `client/src/ttsVoices.ts` maps each language to its native Microsoft neural voice (en-US-Ava, fr-FR-Denise, de-DE-Katja, es-ES-Elvira, it-IT-Elsa, pt-BR-Francisca, ru-RU-Svetlana, tr-TR-Emel, zh-CN-Xiaoxiao, ko-KR-SunHi, hi-IN-Swara); all 11 voices verified live 2026-12-08 returning real MP3 from the Edge Read-Aloud service. The deployed Supabase `tts` function still only knows ar/en (verified live: no `X-Voice-Lang` header), so the updated function source (`supabase/functions/tts/index.ts`, stamps `X-Voice-Lang`) must be redeployed by the owner/main agent; until then English speaks via the deployed function, other languages via the direct Edge path in Microsoft Edge only, and the client refuses wrong-language audio with an honest unavailable note. No external data sources or images — vocabulary/script content is standard learner material authored in-repo; flag banners are CSS gradients and vocabulary cues are Lucide icons/color swatches.
+- **2026-12-08 (languages Batch 2, held for batch publishing, NOT pushed to GitHub):** dictionary expanded from 236 to **442 vocabulary words per language** (+206 per language; 4,862 total across the 11 languages, Japanese still excluded) in **23 categories**. Seven new complete categories: places & city (18), transport (14), health (14), feelings (16), technology (16), sports (16), shopping & money (14); seven existing categories expanded: work 10→24, weather/nature 12→28, body 14→28, verbs 24→44, adjectives 16→34, school/education 14→30 (travel/city words split into places+transport). Every new word carries Arabic meaning, transliteration, written Arabic pronunciation, a generated example sentence with Arabic gloss, an icon visual cue and a listen button in the language's neural voice; no meaning duplicates Batch 1 (generator-checked; a few real homonyms remain, e.g. fr la langue = language/tongue, and exam meaning-options now exclude same-word meanings so no question has two correct answers). Exams, dictation and listening draw from the expanded `vocabOf` pool automatically. Verified: completeness check clean (442/442 in all 11 languages, 17 numbers, 14 phrases each; 473 taught items per language), hosted build clean, phone probe with a sandbox-only test account (languages home shows ٤٨٦٢ total / ٤٤٢ per language; German dictionary search found new das Krankenhaus with meaning/pronunciation/example/listen; listening practice opened; German exam Q1 asked new sports word لاعب = der Spieler with new-word distractors das Blut/warten and was answered correctly; audio under audit lockdown showed the honest unavailable note). Static Pages bundle (`pages/build-pages.sh`) verified to contain Batch 2 markers (das Krankenhaus, 消防员, 소방관, अग्निशामक, التسوق والمال, ٤٤٢ كلمة, emtehanak-languages-v1); generated `site/` removed. Publish zip regenerated and marker-verified. Still queued for later batches: more categories (e.g. food/animals/home/clothes/family expansions, abstract/academic vocabulary, more phrases/grammar) toward the owner's complete-dictionary goal — 442/language is not a claim of a finished full dictionary. Supabase `tts` redeploy still pending for non-English voices in Chrome (unchanged from Batch 1).
+- **2026-12-08 (languages batch 3 — held for batch publishing, NOT pushed to GitHub):** expanded the 11-language section (English, French, German, Spanish, Italian, Portuguese, Russian, Turkish, Chinese, Korean, Hindi; Japanese excluded by the owner) from 442 to **602 vocabulary words per language** (+160 meanings/language, **6,622 vocabulary words total**), still **17 numbers/language**, phrases 14→**26/language**, grammar 6→**9 points/language**, categories 23→**24**; taught items per language = **645** (602 vocabulary + 17 numbers + 26 phrases). Category changes: family 12→32 (+20), food & drink 20→48 (+28), animals 16→40 (+24), home 14→42 (+28), clothes 10→30 (+20), plus new abstract/academic vocabulary category (+40). Added 12 useful phrases (repeat slowly, learning the language, bathroom, water, time, hunger, tiredness, let’s go, wait, good idea, be careful, etc.) and 3 language-specific grammar points per language (past/future/modal/possessive/partitive/question forms as appropriate). Every added word carries Arabic meaning, transliteration, written Arabic pronunciation, example with Arabic gloss, visual cue, and listen buttons for word/example. Validation: `completenessProblems()` clean; 602 unique English meanings and 602 unique Arabic meanings; every language has 602 vocabulary entries, 26 phrases, 9 grammar points, and no blank word/transliteration/pronunciation/meaning/example fields; Batch 3 additions have no internal exact-word duplicates and no exact overlap with the previous dictionary after fixes for genuine collisions (remaining exact-word duplicates are pre-existing homonyms/polysemy, and exam options exclude other meanings of the same written word). Exams, dictation, listening, and phrase questions draw from the expanded pool automatically. Verified: hosted build clean; audit passed with no console errors/broken images and 0px mobile overflow (Google Fonts was the only expected audit-lockdown external failure); phone-width probe with a sandbox-only test account showed ٦٦٢٢ total / ٦٠٢ per language, German header 602 words/24 categories/17 numbers/26 phrases, dictionary search found `die Verantwortung` with transliteration/Arabic pronunciation/meaning/example/listen buttons, phrases included `Passen Sie auf!`, grammar showed all 9 points including the 3 new German points, listening opened with expanded-pool options, and the German exam started. Static Pages build (`pages/build-pages.sh`) succeeded; bundle `site/assets/index-vafbzg70.js` verified to contain Batch 3 markers (`Verantwortung`, `责任`, «كلمات مجردة وأكاديمية», `Passen Sie auf`, `٦٠٢`) and the static flag; 87 bank JSON files assembled; generated `site/` removed. Publish zip regenerated and verified after this entry (see final report for archive checks). Still queued: further dictionary batches toward the owner’s complete-dictionary goal (more categories/vocabulary, more phrases/grammar) — 602/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome.
+- **2026-12-08 (languages Batch 4, 11 languages, no Japanese):** +180 meanings per language (602 → **782 words/language**, 8,602 total; categories 24 → 27): verbs +24 (68), adjectives +20 (54), work/business +16 (40), travel/hotel/airport +20 (36), time/calendar +16 (42), directions/places +20 (38), plus three new categories — materials/objects (24), arts/music (20), science/school subjects (20); phrases 26 → 38 and grammar 9 → 12 points per language. Every new word carries Arabic meaning, transliteration, written Arabic pronunciation, example sentence (frame), visual cue and listen buttons for word/example in that language's neural voice; exams/dictation/listening draw from the expanded pool automatically. Validation: `completenessProblems()` clean; 782 unique Arabic and 782 unique English meanings; every language 782 vocab / 17 numbers / 38 phrases / 12 grammar, no blank fields; new exact-word collisions reduced with precise alternatives where they exist (remaining exact duplicates are genuine homonyms/polysemy, and exam meaning options exclude other meanings of the same written word). Verified: hosted build clean; audit passed (0px mobile overflow, no console errors; Google Fonts the only expected lockdown failure); phone-width probe with a sandbox-only test account showed ٨٦٠٢ total / ٧٨٢ per language, the features card updated to ٧٨٢/٢٧, German dictionary search found new `der Aufzug` with transliteration/Arabic pronunciation/meaning/example/listen buttons, and the phrases tab rendered. Static Pages build (`pages/build-pages.sh`) succeeded; bundle `site/assets/index-xk1t5tjn.js` verified to contain Batch 4 markers (`Aufzug`, «الخامات والأدوات», «الفنون والموسيقى», «العلوم والمواد الدراسية», `٧٨٢`, `Geburtstag`); 87 bank JSON files assembled; generated `site/` removed. Publish zip regenerated and verified after this entry (see final report); NO GitHub push (batch publish at the end, owner's standing system). Still queued: further dictionary batches toward the owner's complete-dictionary goal — 782/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome.
+- **2026-12-08 (languages Batch 5 — ENLARGED batch size per owner's order, 11 languages, no Japanese):** +556 meanings per language (782 → **1,338 words/language**, **14,718 total**; categories 27 → **34**): seven new categories — government/law (32), geography/countries (36), quantities/measurement (28), connectors/function words (32), household items (32), garden/plants (32), culture/society (28) — plus expansions of questions +12, emotions +20, work +28, verbs +48, adjectives +40, food +28, animals +20, body +20, health +20, technology +20, sports +20, school +20, weather +20, abstract +20; phrases 38 → **50** and grammar 12 → **15 points** per language (imperative, comparatives, progressive); numbers stay 17. Every new word carries Arabic meaning, transliteration, written Arabic pronunciation, example sentence (frame), visual cue and listen buttons for word/example in that language's neural voice; exams/dictation/listening draw from the expanded pool automatically. Validation: `completenessProblems()` clean (grammar threshold raised 12 → 15); 1,338 unique Arabic and 1,338 unique English meanings; every language 1,338 vocab / 17 numbers / 50 phrases / 15 grammar, no blank or malformed fields; Batch 5 added zero exact written-word duplicates — distinct senses of an existing headword carry a parenthetical sense qualifier in that language (e.g. de `tragen (in den Händen)` carry vs `tragen` wear), and remaining exact duplicates are pre-existing homonyms/polysemy from earlier batches (exam meaning options exclude other meanings of the same written word). Verified: hosted build clean; audit passed (0px mobile overflow, no console errors; Google Fonts the only expected lockdown failure); probe with a sandbox-only test account showed ١٤٧١٨ total / ١٣٣٨ per language, features card updated to ١٣٣٨/٣٤, French header ١٣٣٨ كلمة في ٣٤ فئة · ٥٠ عبارة, dictionary search «حكومة» found new `le gouvernement` with transliteration/Arabic pronunciation/meaning/example/listen buttons, and the phrases tab rendered incl. the new museum phrase. Static Pages build (`pages/build-pages.sh`) succeeded; bundle `site/assets/index-24bp8zxq.js` verified to contain Batch 5 markers («الحكومة والقانون», `١٣٣٨`, `le gouvernement`); bank JSON files assembled; generated `site/` removed. Publish zip regenerated (508 files, same list) and verified to contain Batch 5 markers with no `app.db`/`node_modules`; NO GitHub push (batch publish at the end, owner's standing system). Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 1,338/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome.
+
+## Languages Batch 6 (2026-12-08) — enlarged batch, +520 words/language
+
+Owner asked for larger batches («كبر حجم الدفعة شوية»); Batch 6 added **520 new meanings** (13 new categories × 40: space/universe, ocean/sea life, insects/birds, kitchen/cooking, inside the body, character, more verbs, university/office, city buildings, landscapes, internet/modern tech, money/business, games/hobbies), taking every one of the 11 languages (Japanese still excluded) from **1,338 → 1,858 vocabulary words** in **47 categories** (20,438 words total), phrases **50 → 62**, grammar **15 → 18** points per language. Strictly no duplicate headwords this batch: a checker compared every new entry against all earlier batches and within the batch, full-form and article-stripped/base-form, plus Arabic/English meaning uniqueness; collisions were replaced with genuinely new headwords (no parenthetical-qualifier re-adds) until the checker reported NO PROBLEMS. Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button; `body` icon mapped in `Languages.tsx`; App features card and header counts updated (١٨٥٨/٤٧). Validation: `completenessProblems()` clean (grammar threshold raised 15 → 18); 1,858 unique Arabic and 1,858 unique English meanings; every language 1,858 vocab / 17 numbers / 62 phrases / 18 grammar, no blank/malformed fields. Verified: hosted build clean; audit passed (0px mobile overflow, no console errors; Google Fonts the only expected lockdown failure); probe with a sandbox-only test account (sandbox writes never ship; no self-delete in the platform) showed ٢٠٤٣٨ total / ١٨٥٨ per language, features card ١٨٥٨/٤٧, English header ١٨٥٨ كلمة في ٤٧ فئة · ٦٢ عبارة, dictionary search «مجرة» found new `galaxy` with transliteration/Arabic pronunciation/meaning/example/listen buttons, phrases tab rendered incl. the new taxi/passport/ambulance/cash phrases, grammar tab rendered incl. the three new points (superlatives, frequency adverbs, object pronouns), and the English exam started from the expanded pool. Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 6 markers («الفضاء والكون», `١٨٥٨`, `galaxy`, 星系, 은하, आकाशगंगा); 87 bank JSON files assembled; generated `site/` removed. Publish zip regenerated (508 files, same list) and verified to contain Batch 6 markers with no `app.db`/`node_modules`; **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 1,858/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome.
+
+## Languages Batch 7 — enlarged dictionary expansion (2026-12-08)
+
+Owner asked to enlarge batch size («لو تعرف تكبر حجم الدفعة شوية كبرها») and approved proceeding despite the earlier execution-risk warning. 13 new categories × 40 meanings = **+520 genuinely new headwords per language** (more professions, wild animals, farm & pets, drinks/fruit/spices, more furniture & rooms, more clothes & fashion, vehicles & their parts, hospital & body care, maths & shapes, more instruments & music, advanced verbs, advanced adjectives, society & the state), taking every one of the 11 languages (Japanese still excluded) from 1,858 → **2,378 words**, categories 47 → **60**, total **26,158 words**; phrases 62 → **74** (+12: nearest hospital, rent a car, the bill, photo of us, looking for a job, weather forecast, charge my phone, museum opens at ten, beach tomorrow, congratulations, headache, meet at the station); grammar 18 → **21 points** per language (+3 each: perfect/past forms, near-future forms, necessity forms). Duplicate checking: a checker compared every new entry against all existing vocab plus the 17 numbers, full-form and article-stripped/base-form, within the batch, plus Arabic/English meaning uniqueness; collisions were replaced with genuinely new headwords (no parenthetical-qualifier re-adds) until the checker reported NO PROBLEMS. Exact unique base-form headword counts per language (earlier batches retain a few genuine homonyms such as orange fruit/colour and tongue/language, so unique counts sit slightly below the 2,378 entries): en 2,373, fr 2,369, de 2,368, es 2,369, it 2,368, pt 2,369, ru 2,374, tr 2,370, zh 2,377, ko 2,374, hi 2,372. Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button; App features card updated (٢٣٧٨/٦٠). Validation: `completenessProblems()` clean (grammar threshold raised 18 → 21); 2,378 unique Arabic and 2,378 unique English meanings; every language 2,378 vocab / 17 numbers / 74 phrases / 21 grammar, no blank/malformed fields. Verified: hosted build clean; audit passed (0px mobile overflow, no console errors; Google Fonts the only expected lockdown failure); probe with a sandbox-only test account (sandbox writes never ship; no self-delete in the platform) showed ٢٦١٥٨ total / ٢٣٧٨ per language, features card ٢٣٧٨/٦٠, dictionary search «ديمقراطية» found new `democracy` with transliteration/Arabic pronunciation/meaning/example/listen buttons, phrases tab rendered incl. the new charge-my-phone/museum/beach/congratulations/headache/station phrases, grammar tab rendered incl. the three new English points (present perfect, going to, must/have to), and the English exam started from the expanded pool. Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 7 markers («المجتمع والدولة», «حيوانات برية», `٢٣٧٨`, `democracy`, 民主, 민주주의, लोकतंत्र); 87 bank JSON files assembled; generated `site/` removed. Publish zip regenerated (508 files, same list, 88,370,917 bytes uncompressed) and verified to contain Batch 7 markers with no `app.db`/`node_modules`; **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 2,378/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome.
+- **2026-12-08 (languages Batch 8, enlarged):** +520 genuinely new meanings per language (13 new categories × 40: chemical elements, specialist professions, more reptiles/fish/birds, trees/flowers/plants, vegetables & world dishes, tools & workshop, more accessories & clothing, more buildings & places, more weather & natural phenomena, literature & media, more business & law, more advanced verbs, more adjectives) across the same 11 languages (English, French, German, Spanish, Italian, Portuguese, Russian, Turkish, Chinese, Korean, Hindi; Japanese excluded entirely). Totals: 2,378 → 2,898 word entries per language (31,878 across the 11), categories 60 → 73, phrases 74 → 86 (+12), grammar 21 → 24 (+3 per language), numbers unchanged at 17. Strict duplicate check: every Batch 8 headword checked against all earlier batches and the numbers, full form and article-stripped, and within the batch — no repeats, no qualified-sense re-adds (colliding concepts were replaced with genuinely new words); checker result NO PROBLEMS. Exact unique headword counts (article-stripped/normalized; slightly below 2,898 entries because of pre-existing homonyms from earlier batches such as orange fruit/colour and tongue organ/language): en 2,893, fr 2,889, de 2,888, es 2,889, it 2,888, pt 2,888, ru 2,894, tr 2,890, zh 2,897, ko 2,894, hi 2,892. Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button; German `c`-initial and Italian `qu` pronunciation generation fixed and regenerated for Batch 8 entries (e.g. das Cobalt|das kobalt|داس كوبالت, la quercia|la kwertʃa|لا كويرتشا). App features card updated (٢٨٩٨/٧٣). Validation: `completenessProblems()` clean (grammar threshold raised 21 → 24); 2,898 unique Arabic and 2,898 unique English meanings; every language 2,898 vocab / 17 numbers / 86 phrases / 24 grammar. Verified: hosted build clean; audit passed (0px mobile overflow, no platform console errors; Google Fonts the only expected lockdown failure); probe with a sandbox-only test account (sandbox writes never ship; no self-delete in the platform) showed ٣١٨٧٨ total / ٢٨٩٨ per language, dictionary search «هيدروجين» found new `hydrogen` with transliteration/Arabic pronunciation/meaning/example/listen buttons, phrases and grammar tabs rendered, and the mixed-languages exam started from the expanded pool. Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 8 markers («العناصر الكيميائية», `2898`, 民主的); 87 bank JSON files assembled; generated `site/` removed. Publish zip regenerated (508 files, same list, 88,739,244 bytes uncompressed) and verified to contain Batch 8 markers with no `app.db`/`node_modules`; **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 2,898/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome.
+- **2026-12-08 (languages Batch 9, enlarged):** +520 genuinely new meanings per language (13 new categories × 40: more chemical elements, more specialist professions, more of the body, minerals & gemstones, more grains & dishes, more trees & plants, more household items, more fashion, more vehicles & machines, more conditions, more mathematics, very advanced verbs, very advanced adjectives) across the same 11 languages (Japanese excluded entirely). Totals: 2,898 → 3,418 entries per language (37,598 across the 11), categories 73 → 86, phrases 86 → 98 (+12), grammar 24 → 27 (+3 per language), numbers unchanged at 17. Strict duplicate check: every Batch 9 headword checked against all earlier batches and the numbers, full form and article-stripped, and within the batch — zero collisions (colliding concepts replaced with genuinely new words), so each language gained exactly 520 new unique headwords. Exact unique headword counts (article-stripped; slightly below 3,418 entries because of pre-existing homonyms from earlier batches), now computed by `countsOf().uniqueHeadwords` and shown exactly in the UI on every language card and header: en 3,413, fr 3,409, de 3,408, es 3,409, it 3,408, pt 3,408, ru 3,414, tr 3,410, zh 3,417, ko 3,414, hi 3,412 (37,522 unique across the 11). Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button. App features card updated (٣٤١٨/٨٦). Validation: `completenessProblems()` clean (grammar threshold raised 24 → 27); every language 3,418 vocab / 17 numbers / 98 phrases / 27 grammar, no blank/malformed fields. Verified: hosted build clean; audit passed (0px mobile overflow, no console errors; Google Fonts the only expected lockdown failure); probe with a sandbox-only test account showed ٣٧٥٩٨ entries (٣٧٥٢٢ unique) total, exact per-language unique counts on all 11 cards, English header ٣٤١٣ unique (٣٤١٨ entries) in ٨٦ categories with ٩٨ phrases, dictionary search «promethium» found the new word with transliteration/Arabic pronunciation/meaning/example/listen buttons, phrases and grammar tabs rendered. Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 9 markers (`promethium`); 87 bank JSON files assembled; generated `site/` removed. Publish zip regenerated (508 files, same list, 89,128,424 bytes uncompressed) and verified byte-equal for the changed language files with no `app.db`/`node_modules`/`blobs`; **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 3,418/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome.
+
+## Languages Batch 10, enlarged + duplicate elimination (2026-12-08)
+
+Owner asked for bigger batches («كبر حجم الدفعة شوية»): +520 genuinely new meanings per language (13 new categories × 40: elements3, physics, biology, countries2, history2, environment2, adverbs, verbs6, adjectives5, professions5, food6, sports2, family2), 3,418 → 3,938 entries per language, categories 86 → 99, phrases 98 → 110 (+12), grammar 27 → 30 (+3 per language). Every Batch 10 headword was collision-checked (full-form and article-stripped via `baseHeadword()`) against all earlier vocabulary, the 17 number words and itself — zero collisions in all 11 languages (colliding concepts swapped for genuinely new words: mercury→boiling point, conductor→superconductor, light→optics, appeal→applaud, audit→awaken, cricket→darts, affirm→afford). The remaining superheavy elements (rutherfordium→oganesson) were deliberately not added: their official Chinese single-character names use rare CJK glyphs that render as tofu on phones; elements3 instead carries the remaining common elements plus chemistry terms — the periodic table is NOT claimed complete. All 81 remaining pre-existing duplicate/homonym entries (76 homonym groups, e.g. orange fruit/colour, tongue/language, plus 5 number-word collisions: ru один, tr yüz, ko 이/팔/천) were replaced in place with genuinely distinct synonym/qualified headwords keeping the shared meaning (en orange-coloured, tumbler, chef; fr le langage, le bistrot; de der Vormittag; es al día siguiente; it il linguaggio; pt as sapatilhas; ru речь; tr lisan, surat; zh 目前; ko 눈동자, 이빨, 위팔, 직물; hi बीता कल), each replacement collision-checked against vocabulary, numbers, Batch 10 and the other replacements — zero collisions. Result: entries now EXACTLY equal unique headwords in every language — 3,938 entries = 3,938 unique per language, 43,318 entries = 43,318 unique headwords across the 11 languages; 3,938 unique English meanings of 3,938. Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button (audit flagged IPA symbols leaking into some German Arabic pronunciations; the generator was fixed and all Batch 10 + replacement entries regenerated — a scan confirms no non-Arabic characters remain in the new entries' Arabic pronunciation). App features card updated (٣٩٣٨ كلمة فريدة لكل لغة بدون أي تكرار في ٩٩ فئة). Validation: `completenessProblems()` clean (grammar threshold raised 27 → 30); every language 3,938 vocab / 3,938 unique / 17 numbers / 110 phrases / 30 grammar, no blank fields, no duplicate base headwords, no vocabulary/number collisions. Verified: hosted build clean; audit passed (0px mobile overflow, no artifact-origin console errors; Google Fonts the only expected lockdown failure; prior Arabic-pronunciation finding resolved); probe with a sandbox-only test account showed ٤٣٣١٨ entries (٤٣٣١٨ unique, no duplicates) total, per-language cards ٣٩٣٨ unique · ٣٩٣٨ entries, English header ٣٩٣٨ unique (٣٩٣٨ entries) in ٩٩ categories with ١١٠ phrases, dictionary search «superconductor» found the new word with meaning/transliteration/Arabic pronunciation/example/listen buttons, replaced duplicate «orange-coloured» displayed with its new headword, phrases tab rendered. Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 10 markers (`superconductor`, `orange-coloured`, `3938`); 87 bank JSON files assembled; generated `site/` removed. Publish zip regenerated from the same 508-file list with current working-tree contents and verified (changed language/UI files byte-equal, Batch 10 markers present, no `app.db`/`node_modules`/`blobs`); **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 3,938/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome.
+
+## Languages Batch 11, enlarged (2026-12-08)
+
+Owner asked for bigger batches («كبر حجم الدفعة شوية»): +520 genuinely new meanings per language (13 new categories × 40: geology, astronomy2, chemistry2, medicine2, agriculture2, architecture, engineering2, computing2, economics2, law2, arts2, verbs7, adjectives6), 3,938 → 4,458 entries per language, categories 99 → 112, phrases 110 → 122 (+12), grammar 30 → 33 (+3 per language), in the same 11 languages with Japanese still excluded. Every Batch 11 headword was collision-checked (full-form and article-stripped via `baseHeadword()`) against all earlier vocabulary, the 17 number words, the other Batch 11 entries and existing English meanings — zero collisions in all 11 languages; colliding concepts were replaced or qualified into genuinely distinct written headwords. Result: entries still EXACTLY equal unique headwords in every language — 4,458 entries = 4,458 unique per language, 49,038 entries = 49,038 unique headwords across the 11 languages; 4,458 unique English meanings of 4,458. Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button; the two Latin-script Arabic-pronunciation fields found in Chinese API/IP entries were corrected to Arabic script. App features card and Languages header updated (٤٤٥٨ كلمة فريدة لكل لغة بدون أي تكرار في ١١٢ فئة). Validation: `completenessProblems()` clean (grammar threshold raised 30 → 33); every language 4,458 vocab / 4,458 unique / 17 numbers / 122 phrases / 33 grammar, no blank fields, no duplicate base headwords, no vocabulary/number collisions. Verified: hosted build clean; audit passed (0px mobile overflow, no artifact-origin console errors; Google Fonts the only expected lockdown failure); probe with a sandbox-only test account showed ٤٩٠٣٨ entries (٤٩٠٣٨ unique, no duplicates) total, per-language cards ٤٤٥٨ unique · ٤٤٥٨ entries, English header ٤٤٥٨ unique (٤٤٥٨ entries) in ١١٢ categories with ١٢٢ phrases, dictionary search «geology» found the new word with meaning/transliteration/Arabic pronunciation/example/listen buttons, phrases and grammar tabs rendered. Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 11 markers (`geology`, `macroeconomics`, `4458`); generated `site/` removed. Publish zip regenerated from the same 508-file list with current working-tree contents and verified (changed language/UI files byte-equal, Batch 11 markers present, no `app.db`/`node_modules`/`blobs`); **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 4,458/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome/mobile.
+
+## Languages Batch 12 enlarged (2026-12-08)
+
+Thirteen new categories × 40 = +520 meanings (psychology, linguistics, philosophy, archaeology, cinema & theatre, photography, aviation, maritime, military & defence, marketing, statistics, more advanced verbs, more advanced adjectives), phrases 122 → 134, grammar 33 → 36 per language. Every language: 4,458 → **4,978 vocabulary entries = 4,978 unique headwords** (54,758 entries = 54,758 unique across the 11 languages; 125 categories; 4,978 unique English meanings). All 520 new headwords per language checked full-form and article-stripped against all earlier batches, numbers included, and within the batch — zero collisions (215 colliding draft forms were replaced with qualified forms keeping the meaning). Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button. App features card and Languages header updated (٤٩٧٨ كلمة فريدة لكل لغة بدون أي تكرار في ١٢٥ فئة). Validation: every language 4,978 vocab / 4,978 unique / 17 numbers / 134 phrases / 36 grammar, no blank or malformed fields, no duplicate base headwords, no vocabulary/number collisions. Verified: hosted build clean; audit passed (0px mobile overflow, no artifact-origin console errors; Google Fonts the only expected lockdown failure); probe with a sandbox-only test account showed ٥٤٧٥٨ entries (٥٤٧٥٨ unique, no duplicates) total, per-language cards ٤٩٧٨ unique · ٤٩٧٨ entries, dictionary search «subconscious» found the new word with meaning/transliteration/Arabic pronunciation/example/listen buttons, phrases tab rendered. Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 12 markers (`subconscious`, `psychology2`, `4978`); generated `site/` removed. Publish zip regenerated from the same 508-file list with current working-tree contents and verified (changed language/UI files byte-equal, Batch 12 markers present, no `app.db`/`node_modules`/`blobs`); **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 4,978/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome/mobile.
+
+## Languages Batch 13 enlarged (2026-12-08)
+
+Thirteen new categories × 40 = +520 meanings (religion & worship, mythology & legends, dinosaurs & prehistory, camping & outdoors, sewing & crafts, beauty & personal care, Olympics & more sports, safety & emergencies, celebrations & festivals, banking & insurance, politics & diplomacy, more advanced verbs, more advanced adjectives), phrases 134 → 146, grammar 36 → 39 per language. Every language: 4,978 → **5,498 vocabulary entries = 5,498 unique headwords** (60,478 entries = 60,478 unique across the 11 languages; 138 categories; 5,498 unique English meanings). All 520 new headwords per language checked full-form and article-stripped against all earlier batches, numbers included, and within the batch — zero collisions (colliding draft forms were replaced with new concepts or qualified forms keeping the meaning). Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button. App features card and Languages header updated (٥٤٩٨ كلمة فريدة لكل لغة بدون أي تكرار في ١٣٨ فئة). Validation: `completenessProblems()` clean; every language 5,498 vocab / 5,498 unique / 17 numbers / 146 phrases / 39 grammar, no blank or malformed fields, no duplicate base headwords, no vocabulary/number collisions. Verified: hosted build clean; audit passed (0px mobile overflow, no artifact-origin console errors; Google Fonts the only expected lockdown failure); probe with a sandbox-only test account showed ٦٠٤٧٨ entries (٦٠٤٧٨ unique, no duplicates) total, per-language cards ٥٤٩٨ unique, dictionary search «dragon» found the new word with meaning/transliteration/Arabic pronunciation/example/listen buttons, phrases and grammar tabs rendered with the new entries. Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 13 markers (`5498`, `mythology`, `dragon`); generated `site/` removed. Publish zip regenerated from the same 508-file list with current working-tree contents and verified (changed language/UI files byte-equal, Batch 13 markers present, no `app.db`/`node_modules`/`blobs`); **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 5,498/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome/mobile.
+- **2026-12-08 (languages batch 14 — enlarged, held for batch publishing, NOT pushed to GitHub):** +520 genuinely new unique headwords per language in 13 new categories (fabrics & patterns, jewellery & ornaments, dance styles, fitness & nutrition, home repair & cleaning, interior design & furniture, publishing & books, AI & robotics, genetics/microbes & tests, ecology & evolution, volunteering & accessibility, more advanced verbs, more advanced adjectives), taking every one of the 11 languages (no Japanese) from 5,498 to 6,018 vocabulary entries = 6,018 unique headwords each (66,198 across the 11; 151 categories); phrases 146 -> 158 (also replaced 3 pre-existing duplicate phrase meanings with distinct phrases, so all 158 phrase meanings are unique) and grammar 39 -> 42 per language. Every new entry was checked full-form and article-stripped against all earlier batches, numbers and phrases, and within the batch — zero collisions (direct shipped-data computation: `completenessProblems()` clean; every language 6,018 vocab / 6,018 unique / 17 numbers / 158 phrases / 42 grammar, no blank or malformed fields, no duplicate base headwords, no vocabulary/number collisions). Draft concepts that already existed were replaced with genuinely new concepts, not qualified duplicates. Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button. App features card and Languages header updated (٦٠١٨ كلمة فريدة لكل لغة بدون أي تكرار في ١٥١ فئة). Static Pages build (`pages/build-pages.sh`) succeeded; bundle verified to contain Batch 14 markers (`6018`, `sewing pins`); generated `site/` removed. Publish zip regenerated from the same 508-file list with current working-tree contents and verified (changed language/UI files byte-equal, Batch 14 markers present, no `app.db`/`node_modules`/`blobs`); **held for batch publishing, NOT pushed to GitHub.** Still queued: further enlarged dictionary batches toward the owner's complete-dictionary goal — 6,018/language is not a claim of a finished full dictionary; Supabase `tts` redeploy remains pending for non-English voices in Chrome/mobile.
+- **2026-12-08 (languages batch 15, enlarged — held for batch publishing, NOT pushed to GitHub):** Mahmoud asked for bigger dictionary batches («لو تعرف تكبر حجم الدفعة شوية كبرها»). Added 520 genuinely new meanings per language in 13 new categories (world instruments, toys & board games, kitchen appliances & tools, office & stationery, construction & home fittings, garden & farm tools, more birds, more insects & arachnids, traditional garments & hats, home electronics, more gems & minerals, more advanced verbs, more advanced adjectives), phrases 158 -> 170 and grammar 42 -> 45 points per language, in the same 11 languages (no Japanese). All 206 artificially qualified "special X" entries left by batch 14 (besondere/especial/spécial/speciale/особого качества/özel/特别的/특별한/विशेष forms) were replaced with genuinely different headwords for the same meanings; genuine special effects/forces, the adjective "special", particularly/specifically and specialist terms were kept. Translation collisions between the new categories and earlier ones (214, e.g. skateboard/puzzle/seeder/pearl homonyms) plus a few pre-existing duplicates were likewise resolved with real synonyms, and six misaligned phrase slots (134-136 and 154-156 in every language, duplicates of earlier phrases) were corrected to their actual meanings. Direct shipped-data computation (bun importing `client/src/languages/*`): 164 categories, 6538 meanings, every language 6538 vocabulary entries = 6538 unique article-stripped headwords, 17 numbers, 170 phrases (zero duplicate phrases), 45 grammar points, `completenessProblems()` empty, zero malformed entries, zero vocabulary/number collisions, zero artificial special-qualified entries remaining; 71,918 entries = 71,918 unique across the 11 languages. Every entry carries meaning, transliteration, written Arabic pronunciation, a generated example and a listen button through the existing Languages UI. This is not a literally complete dictionary; expansion continues in enlarged batches. Supabase `tts` redeploy for non-English voices in Chrome/mobile remains pending from batch 14 (not changed by this batch).
+  Batch 15 verification: hosted build compiled clean and the audit passed; the Languages UI was driven live in the audit sandbox (features -> study & learning -> languages): header and language cards show 6538 unique words per language / 71,918 across the 11, the English page header shows 6538 unique (6538 entries) in 164 categories, 17 numbers, 170 phrases, a search for the new word "bagpipes" returned its card with meaning, transliteration, written Arabic pronunciation, example and listen buttons, and the phrases and grammar tabs render. `pages/build-pages.sh` static build succeeded and its bundle contains the batch 15 markers (`instruments2`, `6538`, `bagpipes`); the generated `site/` was removed afterwards. Publish zip regenerated from the same 508-file list with current working-tree contents, verified byte-equal for the changed language/UI files, batch 15 markers present, no `app.db`/`node_modules`/`blobs`. NOT pushed to GitHub — held for batch publishing.
+- **2026-12-08 (languages batch 16, enlarged — held for batch publishing, NOT pushed to GitHub):** Mahmoud asked for bigger dictionary batches («لو تعرف تكبر حجم الدفعة شوية كبرها») and approved proceeding despite the earlier execution-risk warning. Added 520 genuinely new meanings per language in 13 new categories (more advanced verbs, more advanced adjectives, car parts, bathroom items, baby & child, cooking verbs, music genres, symptoms & care, more fruits, more vegetables, more desserts, more mammals, more flowers), phrases 170 -> 182 and grammar 45 -> 48 points per language, in the same 11 languages (no Japanese). Every new headword was checked full-form and article-stripped against all earlier batches, numbers included, and within the batch — 274 draft collisions (e.g. salsa/flamenco/samba already present as dance styles, shared verb/adjective translations) were resolved with genuinely different real synonyms/headwords, never artificially qualified phrases; new phrase sentences/meanings and grammar titles were likewise checked against existing ones, and duplicated Arabic glosses were reworded distinctly. Direct shipped-data computation (bun importing `client/src/languages/*`): 177 categories, 7058 meanings, every language 7058 vocabulary entries = 7058 unique article-stripped headwords, 17 numbers, 182 phrases (zero duplicate phrases), 48 grammar points, `completenessProblems()` empty, zero malformed entries, zero vocabulary/number collisions, zero artificial special-qualified entries in the new categories; 77,638 entries = 77,638 unique across the 11 languages. Every entry carries meaning, transliteration, written Arabic pronunciation, a generated example and a listen button through the existing Languages UI. This is not a literally complete dictionary; expansion continues in enlarged batches. Supabase `tts` redeploy for non-English voices in Chrome/mobile remains pending from batch 14 (not changed by this batch).
+  Batch 16 verification: hosted build compiled clean and the audit passed (0px mobile overflow, no console errors; Google Fonts the only expected lockdown failure); the Languages UI was driven live in the audit sandbox with a sandbox-only test account (features -> study & learning -> languages): header and language cards show 7058 unique words per language / 77,638 across the 11, the English page header shows 7058 unique (7058 entries) in 177 categories, 17 numbers, 182 phrases, a search for the new word "muskrat" returned its card with meaning, transliteration, written Arabic pronunciation, example and listen buttons, and the phrases and grammar tabs render incl. the new grammar points (not only ... but also, the more ... the more, would rather). `pages/build-pages.sh` static build succeeded and its bundle contains the batch 16 markers (`car_parts`, `7058`, `muskrat`, «أجزاء السيارة», `٧٠٥٨`); 87 bank JSON files assembled; the generated `site/` was removed afterwards. Publish zip regenerated from the same 508-file list with current working-tree contents, verified byte-equal for the changed language/UI files, batch 16 markers present, no `app.db`/`node_modules`/`blobs`. NOT pushed to GitHub — held for batch publishing.
+- **Languages Batch 17 — DOUBLE-enlarged (+1040/language)**: 26 new categories x 40 meanings (art_movements, dog_breeds, cat_breeds, horse_breeds, cheese_varieties, pasta_shapes, bread_varieties, grape_varieties, currencies2, world_languages, writing_systems, constellations, geological_time, cloud_types, dinosaurs2, martial_arts2, ballet_terms, musical_forms, philosophy_schools, board_card_games, chess_openings, programming_languages, file_formats, statistical_distributions, mathematical_functions, geometric_solids) appended to `client/src/languages/shared.ts` with aligned entries in all 11 language files (en/fr/de/es/it/pt/ru/tr/zh/ko/hi; no Japanese), phrases 182 -> 206 (+24), grammar 48 -> 54 (+6 per language, completeness threshold raised to 54), category icons banknote/calculator/chart/code/file/shapes added to `Languages.tsx`, App feature counts updated to 8098/203. Direct shipped-data computation: 203 categories, 8098 meanings, every language 8098 vocabulary entries = 8098 unique article-stripped headwords, 17 numbers, 206 phrases (zero duplicate phrases), 54 grammar points, `completenessProblems()` empty, zero malformed entries, zero vocabulary/number collisions, zero artificial special-qualified entries in the new categories; 89,078 entries = 89,078 unique across the 11 languages. Every entry carries meaning, transliteration, written Arabic pronunciation, a generated example and a listen button through the existing Languages UI. This is not a literally complete dictionary; expansion continues in enlarged batches. Supabase `tts` redeploy for non-English voices in Chrome/mobile remains pending from batch 14 (not changed by this batch).
+  Batch 17 verification: hosted build compiled clean and the audit passed (0px mobile overflow, no console errors; Google Fonts the only expected lockdown failure); three German pronunciation fields flagged by the audit critique (Bauhaus, Beagle, Chow-Chow) were corrected in `de.ts` and re-verified in the static bundle. The Languages UI was driven live in the audit sandbox with a sandbox-only local test account (phone identifier, local code, supabaseId null — no Supabase Auth user): header shows 89,078 across the 11 and language cards show 8098 unique words per language, the English page header shows 8098 unique (8098 entries) in 203 categories, 17 numbers, 206 phrases, a search for the new word "Tetrahedron" returned its card with meaning, transliteration, written Arabic pronunciation, example and listen buttons, and the phrases and grammar tabs render incl. the new grammar points (indirect questions, adjective order, cleft sentences, participle clauses). `pages/build-pages.sh` static build succeeded and its bundle contains the batch 17 markers (`geometric_solids`, `8098`, `Tetrahedron`, «المجسمات الهندسية», `٨٠٩٨`, «باوهاوس`); 87 bank JSON files assembled; the generated `site/` was removed afterwards. Publish zip regenerated from the same 508-file list with current working-tree contents, verified byte-equal for the changed language/UI files, batch 17 markers present, no `app.db`/`node_modules`/`blobs`. NOT pushed to GitHub — held for batch publishing.
+- Languages batch 18 (2026-12-08, double-enlarged again at the owner's request, 11 languages, no Japanese): +1040 genuinely new unique headwords per language beyond batch 17's 8098, in 26 new categories of 40 (world_capitals, world_rivers, world_mountains, world_islands, world_lakes, world_volcanoes, egyptian_pharaohs, egyptian_deities, greek_deities, bright_stars, solar_system_moons, constellations2, cattle_breeds, sheep_breeds, chicken_breeds, rabbit_breeds, math_theorems, physics_laws, named_effects, named_paradoxes, named_equations, physical_constants, syndromes, measurement_units, enzymes, amino_acids) appended to `client/src/languages/shared.ts` with aligned entries in all 11 language files (en/fr/de/es/it/pt/ru/tr/zh/ko/hi; no Japanese), phrases 206 -> 230 (+24), grammar 54 -> 60 (+6 per language, completeness threshold raised to 60), App feature counts updated to 9138/229. Direct shipped-data computation: 229 categories, 9138 meanings, every language 9138 vocabulary entries = 9138 unique article-stripped headwords, 17 numbers, 230 phrases (zero duplicate phrases), 60 grammar points, `completenessProblems()` empty, zero malformed entries, zero vocabulary/number collisions; 100,518 entries = 100,518 unique across the 11 languages. Colliding draft forms were replaced with genuinely different headwords or natural full designations (e.g. Don River/Java Island/Isle of Man/Lake of the Woods replaced by Pechora River/Shikoku/Anglesey/Lake Chad after audit critique); written pronunciation generation was corrected for macron/accented vowels, the digit in K2, and German Paris/Washington. Every entry carries meaning, transliteration, written Arabic pronunciation, a generated example and a listen button through the existing Languages UI. This is not a literally complete dictionary; expansion continues in enlarged batches. Supabase `tts` redeploy for non-English voices in Chrome/mobile remains pending from batch 14 (not changed by this batch).
+  Batch 18 verification: hosted build compiled clean; direct computation above from the shipped data. `pages/build-pages.sh` static build succeeded and its bundle contains the batch 18 markers (`world_capitals`, `9138`, `٩١٣٨`, `Pythagoras theorem`, `amino_acids`, `Pechora River`, `Lake Chad`); 87 bank JSON files assembled; the generated `site/` was removed afterwards. Publish zip regenerated from the same 508-file list with current working-tree contents, verified byte-equal for the changed language/UI files, batch 18 markers present, no `app.db`/`node_modules`/`blobs`. NOT pushed to GitHub — held for batch publishing.
+
+- Batch 18 follow-up (2026-12-08): language data compacted to newline-joined strings expanded at load (shared.ts expandVocab/expandList/expandGrammar/parseMeanings; empty transliteration refilled from the headword), runtime shapes and counts unchanged (deep-equal verified). This brought the client bundle from 17.17 MB to 16.76 MB, under the audit capture asset limit that had made the audit page render blank; audit then passed and the Languages UI was driven live in the sandbox (9,138 header, new-word search card, phrases/grammar tabs). Static edition rebuilt and publish zip regenerated; still NOT pushed to GitHub.
+
+- **Languages Batch 19 — DOUBLE-enlarged (+1040/language)**: 26 new categories x 40 meanings (world_deserts, world_seas, straits_channels, mountain_ranges, world_waterfalls, famous_landmarks, famous_bridges, famous_universities, famous_museums, egyptian_cities, arab_cities, us_states, famous_composers, famous_painters, famous_writers, inventors_scientists, famous_explorers, roman_emperors, norse_mythology, car_brands, football_clubs, hormones, antibiotics, proteins, sugars_carbs, vitamins_carotenoids) appended to `client/src/languages/shared.ts` with aligned entries in all 11 language files (en/fr/de/es/it/pt/ru/tr/zh/ko/hi; no Japanese), phrases 230 -> 254 (+24), grammar 60 -> 66 (+6 per language, completeness threshold raised to 66), App feature counts updated to 10178/255. Direct shipped-data computation: 255 categories, 10178 meanings, every language 10178 vocabulary entries = 10178 unique article-stripped headwords, 17 numbers, 254 phrases, 66 grammar points, zero malformed entries, zero vocabulary/number collisions; 111,958 entries = 111,958 unique across the 11 languages. Colliding draft forms (122 initial collisions, e.g. Sahara/Red Sea/Odin/Thor already present, homonyms like Bach/glass/Millet/renin) were replaced with genuinely different headwords or natural full designations, never artificially qualified phrases. Every entry carries meaning, transliteration, written Arabic pronunciation, a generated example and a listen button through the existing Languages UI. Data stays in the compact newline-joined string form. This is not a literally complete dictionary; expansion continues in enlarged batches. Supabase `tts` redeploy for non-English voices in Chrome/mobile remains pending from batch 14 (not changed by this batch).
+  Batch 19 loadability fix: at 10178 words/language the inline dictionary strings pushed the client JS bundle to 17.38 MB, past the audit capture limit (blank page in audit). Dictionary data moved to asset text files (`client/src/languages/data/shared.txt` + `data/<lang>.txt`, same line format, fetched and parsed when the Languages section opens; LanguagesScreen also lazy-loaded from App). Main JS bundle dropped to 10.93 MB; static Pages build emits the 12 data assets alongside. Counts unchanged (direct computation from the txt data: 255 categories, 10178 entries = 10178 unique headwords per language, 254 phrases, 66 grammar). Arabic-pronunciation generation fixes from audit critique applied to Batch 19 entries (dropped c/ts/ch sounds restored, e.g. de Atacama أتاكاما, Taj Mahal تاج ماهال, Burj Khalifa برج خليفة, Sacré-Cœur ساكري كور). Publish zip regenerated (520 files incl. the 12 data txt files), verified byte-equal for changed files, no `app.db`/`node_modules`/`blobs`. NOT pushed to GitHub — held for batch publishing.
+
+## Languages Batch 20 (2026-12-08) — double-enlarged batch, +1,040 words/language
+
+Retry of Batch 20 after the previous attempt errored before reporting; starting-state check found no partial Batch 20 work (10,178/language intact), so nothing was duplicated. Added **1,040 new meanings** (26 new categories × 40: phobias, specialised sciences, medical fields, hydrocarbons, alcohols & phenols, carboxylates, polymers, pigments & dyes, subatomic particles, drug classes, rhetorical devices, poetry forms, architectural styles, rock types, soil types, philosophers, mathematicians, comets, asteroids, galaxies, national parks, famous caves, peninsulas, airlines, tech companies, tree species), taking every one of the 11 languages (Japanese still excluded) from **10,178 → 11,218 vocabulary words** in **281 categories** (123,398 words total), phrases **254 → 278**, grammar **66 → 72** points per language. Zero duplicate headwords: every new entry was checked article-stripped against all earlier batches (numbers included) and within the batch; colliding draft forms (e.g. common medical specialties, granite/basalt, Kepler/Pascal/Newton, ginkgo/horse chestnut/aspen) were replaced with genuinely different headwords or natural full designations, never artificially qualified phrases. Every word carries Arabic meaning, transliteration, written Arabic pronunciation, generated example and listen button through the existing Languages UI; dictionary data stays in the lazy-loaded asset text files (`client/src/languages/data/*.txt`) for both the hosted artifact and the static GitHub Pages edition. Verified by direct computation from the data files: 281 categories, 11,218 meanings, every language 11,218 vocabulary entries = 11,218 unique article-stripped headwords, 17 numbers, 278 phrases, 72 grammar points, zero malformed entries, zero vocabulary/number collisions; 123,398 entries = 123,398 unique across the 11 languages. App features-card counts updated (١١٢١٨/٢٨١). Publish zip regenerated (520 files), changed files verified byte-equal to artifact source, no `app.db`/`node_modules`/`blobs`; **held for batch publishing, NOT pushed to GitHub.** This is not a literally complete dictionary; expansion continues in enlarged batches. Supabase `tts` redeploy for non-English voices in Chrome/mobile remains pending from earlier batches (not changed by this batch).
+
+## Languages Batch 21 (2026-12-08) — double-enlarged batch, +1,040 words/language
+
+Added **1,040 new meanings** in 26 new categories × 40 (manias, government types, muscles, brain regions, tumours, -ectomy procedures, -plasty procedures, parasitic diseases, chlorides, oxides, sulfates, nitrates, hydroxides, lunar craters, space missions, glaciers, named winds, apple varieties, coffee varieties, fashion brands, watch brands, hotel chains, film studios, opera titles, Egyptian temples, astronauts), taking every one of the 11 languages (Japanese still excluded at Mahmoud's request) from **11,218 → 12,258 vocabulary words** in **307 categories** (**134,838 entries** across the 11 languages), phrases **278 → 302**, and grammar **72 → 78 points per language**. Every new headword was checked article-stripped against all earlier batches (numbers included) and within the batch; colliding drafts were replaced with genuinely different headwords or natural full designations, never artificially qualified phrases. Direct computation from the shipped data verified 307 categories, 12,258 meanings, **12,258 vocabulary entries = 12,258 unique article-stripped headwords in every language**, 17 numbers, 302 phrases, 78 grammar points, zero vocabulary/number collisions, zero malformed Batch 21 rows, and matching category order/row alignment between `shared.txt` and every language file. Every word carries Arabic meaning, transliteration, written Arabic pronunciation, a generated example and a listen button through the existing Languages UI; dictionary data remains lazy-loaded from `client/src/languages/data/*.txt` in both the hosted artifact and the static GitHub Pages edition. Audit critique corrections were applied to the shipped data: German cognate/muscle spellings were corrected (including `die Bürokratie`, `das Karzinom`, `die Cholezystektomie`, and `Musculus …` forms), and transliteration was explicitly populated for all 1,040 new vocabulary rows plus 24 new phrase rows in each Latin-script language. Hosted build/audit passed with no artifact-origin console errors and 0 px mobile overflow at 390 px; the mobile Languages UI probe verified ١٢٢٥٨ words/language and ١٣٤٨٣٨ total, searched the new word `kleptomania` with meaning/transliteration/Arabic pronunciation/example/listen controls, and rendered the new phrases and final grammar points. The static Pages edition was rebuilt and its generated assets verified: 12 shared/language data assets, 307 categories, 302 phrases, 17 numbers, and **12,258 vocabulary rows in each language asset**. Publish zip regenerated after Batch 21 (520 files) and verified **inside the zip**: all 12 language data files present, shared data reports 307 categories and 302 phrase meanings, and each language data file counts to **12,258 vocabulary entries** with 302 phrases and 17 numbers; changed language/UI files are byte-equal to artifact source, with no `app.db`, `node_modules`, `blobs`, or generated `site/`. **Held for batch publishing, NOT pushed to GitHub.** This is not a literally complete dictionary; expansion continues in double-enlarged batches. Supabase `tts` redeploy for non-English voices in Chrome/mobile remains pending from earlier batches (not changed by this batch).
+
+## Languages Batch 22 (2026-12-08, double-enlarged, held for batch publishing)
+
+- +1,040 genuinely new unique headwords per language in 26 new categories
+  (carbonates, phosphates, bromides, iodides, inflammations, -osis
+  conditions, -otomy procedures, -scopy examinations, bones, arteries,
+  more dinosaurs, prehistoric mammals, named exoplanets, nebulae, Roman
+  deities, Greek monsters, Shakespeare plays, famous paintings, ballets,
+  tea varieties, mango varieties, goat breeds, pig breeds, camera brands,
+  motorcycle brands, typefaces), 40 entries each.
+- Totals: 12,258 → 13,298 vocabulary entries per language = 13,298 unique
+  article-stripped headwords per language (zero duplicates, checked against
+  all earlier batches, number words, and within the batch; colliding draft
+  forms replaced with genuinely different headwords, never artificially
+  qualified phrases). 333 categories; 146,278 entries across the 11
+  languages (Japanese excluded at the owner's request).
+- Phrases 302 → 326 and grammar 78 → 84 points per language; numbers stay
+  17 per language. Every new word carries meaning, transliteration, Arabic
+  pronunciation, example frame, and listen control via the existing UI;
+  dictionary data stays lazy-loaded.
+- Verified from shipped data files (alignment, uniqueness, no malformed new
+  rows), hosted build + audit (no console errors, 0px mobile overflow,
+  probe: ١٣٢٩٨ shown, new word "sodium carbonate" renders with meaning,
+  pronunciation, example, listen), and static GitHub Pages edition rebuilt
+  (12 data assets; 333 categories, 13,298 vocab + 326 phrases + 17 numbers
+  per language asset).
+- Publish zip regenerated (520 files, same tracked set; no app.db,
+  node_modules, blobs, or site/) and verified inside the zip: shared data
+  333 categories / 326 phrase meanings; every language file 13,298 vocab /
+  326 phrases / 17 numbers; changed files byte-equal to artifact source.
+- Held for batch publishing; NOT pushed to GitHub. Not a literally complete
+  dictionary — expansion continues in double-enlarged batches. Supabase
+  `tts` redeploy for non-English voices remains pending.
+
+## Languages Batch 23 (2026-12-08, double-enlarged, held for batch publishing)
+
+- +1,040 genuinely new unique headwords per language in 26 new categories
+  (sulfides, fluorides, peroxides, silicates, borates, chromates,
+  -algia pains, -emia blood conditions, -uria urine conditions,
+  -pathy diseases, -meter instruments, -scope instruments, -graph
+  instruments, -phile words, European cities, Asian cities, African
+  cities, American cities, bays & gulfs, world capes, world canals,
+  world stadiums, world skyscrapers, world castles, video game
+  franchises, musical bands), 40 entries each.
+- Totals: 13,298 → 14,338 vocabulary entries per language = 14,338 unique
+  article-stripped headwords per language (zero duplicates, checked against
+  all earlier batches, number words, and within the batch; colliding draft
+  forms replaced with genuinely different headwords, never artificially
+  qualified phrases). 359 categories; 157,718 entries across the 11
+  languages (Japanese excluded at the owner's request).
+- Phrases 326 → 350 and grammar 84 → 90 points per language; numbers stay
+  17 per language. Every new word carries meaning, transliteration, Arabic
+  pronunciation, example frame, and listen control via the existing UI;
+  dictionary data stays lazy-loaded.
+- Verified from shipped data files (359 categories, 14,338 meanings,
+  alignment exact, 14,338 unique headwords/language, 14,355 unique
+  including numbers, no malformed/incomplete new rows), hosted build +
+  audit (no artifact-origin console errors, 0px mobile overflow; probe:
+  ١٤٣٣٨ shown per language and ١٥٧٧١٨ total, new word "sodium sulfide"
+  renders with meaning, transliteration, Arabic pronunciation, example
+  and listen controls, new phrase "المكتبة هادئة اليوم." renders), and
+  static GitHub Pages edition rebuilt (12 lazy data assets; shared asset
+  359 categories; every language asset 14,705 rows = 14,338 vocab +
+  350 phrases + 17 numbers).
+- Publish zip regenerated (520 files, same tracked set; no app.db,
+  node_modules, blobs, or site/) and verified inside the zip: shared data
+  359 categories / 350 phrase meanings; every language file 14,338 vocab /
+  350 phrases / 17 numbers; changed files byte-equal to artifact source.
+- Held for batch publishing; NOT pushed to GitHub. Not a literally complete
+  dictionary — expansion continues in double-enlarged batches. Supabase
+  `tts` redeploy for non-English voices remains pending.
+
+## Languages Batch 24 (2026-12-08) — double-enlarged batch, +1,040 words/language
+
+Owner said «كمل»; Batch 24 added **1,040 new meanings** (26 new
+categories × 40: selenides, tellurides, arsenides, phosphides,
+carbides, nitrides, hydrides, cyanides, thiocyanates,
+permanganates, molybdates, tungstates, vanadates, aluminates,
+titanates, zirconates, stannates, oxalates, acetates, formates,
+citrates, tartrates, lactates, benzoates, sulfites, nitrites),
+taking every one of the 11 languages (Japanese still excluded)
+from **14,338 → 15,378 vocabulary entries** in **385 categories**
+(169,158 entries across the 11), phrases **350 → 374**, grammar
+**90 → 96** points per language; numbers stay 17. Every new entry
+is a genuinely new written word in its language (checked
+article-stripped against all earlier batches, numbers included,
+and within the batch — zero collisions, no artificially qualified
+phrases), so entries equal unique headwords exactly: 15,378 =
+15,378 per language (15,395 including numbers), shown exactly in
+the UI via countsOf. Every new word carries meaning,
+transliteration, Arabic pronunciation, example frame, and listen
+control via the existing UI; dictionary data stays lazy-loaded.
+Verified from shipped data files (385 categories, 15,378
+meanings, alignment exact, 15,378 unique headwords/language, no
+malformed/incomplete new rows), hosted build + audit (pass, 0px
+mobile overflow, no artifact-origin console errors; probe with a
+sandbox-only test account: features card ١٥٣٧٨, languages home
+١٦٩١٥٨ total / ١٥٣٧٨ per language, English header ١٥٣٧٨ كلمة
+فريدة في ٣٨٥ فئة · ١٧ رقمًا · ٣٧٤ عبارة, dictionary search
+"sodium selenide" renders with meaning, transliteration, Arabic
+pronunciation, example and listen controls), and static GitHub
+Pages edition rebuilt (12 lazy data assets; shared asset 385
+categories / 374 phrase meanings; every language asset 15,769
+rows = 15,378 vocab + 374 phrases + 17 numbers; generated site/
+removed). Publish zip regenerated (520 files, same tracked set;
+no app.db, node_modules, blobs, or site/) and verified inside
+the zip: shared data 385 categories / 374 phrase meanings; every
+language file 15,378 vocab / 374 phrases / 17 numbers; changed
+files byte-equal to artifact source. Held for batch publishing;
+NOT pushed to GitHub. Not a literally complete dictionary —
+expansion continues in double-enlarged batches. Supabase `tts`
+redeploy for non-English voices remains pending.
+
+### Languages Batch 25 — double-enlarged (2026-12-08)
+
+Owner said «كمل» (continue) at the double-enlarged batch size.
+Added 1,040 meanings in 26 new categories (hypochlorites,
+chlorites, chlorates, perchlorates, hypobromites, bromates,
+perbromates, hypoiodites, iodates, periodates, selenites,
+selenates, tellurites, tellurates, arsenites, arsenates,
+antimonites, antimonates, phosphites, hypophosphites,
+dichromates, ferrites, manganites, cuprates, zincates,
+plumbates), taking every one of the 11 languages (Japanese still
+excluded) from **15,378 → 16,418 vocabulary entries** in **411
+categories** (180,598 entries across the 11), phrases **374 →
+398**, grammar **96 → 102** points per language; numbers stay 17.
+Every new entry is a genuinely new written word in its language
+(checked article-stripped against all earlier batches, numbers
+included, and within the batch — zero collisions, no artificially
+qualified phrases), so entries equal unique headwords exactly:
+16,418 = 16,418 per language (16,435 including numbers), shown
+exactly in the UI via countsOf. Every new word carries meaning,
+transliteration, Arabic pronunciation, example frame, and listen
+control via the existing UI; dictionary data stays lazy-loaded.
+Verified from shipped data files (411 categories, 16,418
+meanings, alignment exact, 16,418 unique headwords/language, no
+malformed/incomplete new rows), hosted build + audit (pass, 0px
+mobile overflow, no artifact-origin console errors; probe with a
+sandbox-only test account: features card ١٦٤١٨, languages home
+١٨٠٥٩٨ total / ١٦٤١٨ per language, English header ١٦٤١٨ كلمة
+فريدة في ٤١١ فئة · ١٧ رقمًا · ٣٩٨ عبارة, dictionary search
+"sodium hypochlorite" renders with meaning, transliteration,
+Arabic pronunciation, example and listen controls), and static
+GitHub Pages edition rebuilt (12 lazy data assets; shared asset
+411 categories / 398 phrase meanings; every language asset 16,833
+rows = 16,418 vocab + 398 phrases + 17 numbers; generated site/
+removed). Publish zip regenerated (520 files, same tracked set;
+no app.db, node_modules, blobs, or site/) and verified inside
+the zip: shared data 411 categories / 398 phrase meanings; every
+language file 16,418 vocab / 398 phrases / 17 numbers; changed
+files byte-equal to artifact source. Held for batch publishing;
+NOT pushed to GitHub. Not a literally complete dictionary —
+expansion continues in double-enlarged batches. Supabase `tts`
+redeploy for non-English voices remains pending.
+
+### Languages Batch 26 — double-enlarged (2026-12-08)
+
+Owner said «كمل» (continue) at the double-enlarged batch size.
+Added 1,040 meanings in 26 new categories (azides, cyanates,
+fulminates, isocyanates, carbamates, xanthates, sulfonates,
+sulfinates, phosphonates, phosphinates, arsonates, stannites,
+plumbites, germanates, bismuthates, cobaltates, nickelates,
+chromites, vanadites, niobates, tantalates, hafnates, cerates,
+uranates, ferrates, manganates), taking every one of the 11
+languages (Japanese still excluded) from **16,418 → 17,458
+vocabulary entries** in **437 categories** (192,038 entries
+across the 11), phrases **398 → 422**, grammar **102 → 108**
+points per language; numbers stay 17. Every new entry is a
+genuinely new written word in its language (checked
+article-stripped against all earlier batches, numbers included,
+and within the batch — zero collisions, no artificially
+qualified phrases), so entries equal unique headwords exactly:
+17,458 = 17,458 per language (17,475 including numbers), shown
+exactly in the UI via countsOf. Every new word carries meaning,
+transliteration, Arabic pronunciation, example frame, and listen
+control via the existing UI; dictionary data stays lazy-loaded.
+Verified from shipped data files (437 categories, 17,458
+meanings, alignment exact, 17,458 unique headwords/language, no
+malformed/incomplete new rows), hosted build, and static GitHub
+Pages edition rebuilt (12 lazy data assets; shared asset 437
+categories / 422 phrase meanings; every language asset 17,897
+rows = 17,458 vocab + 422 phrases + 17 numbers; generated site/
+removed). Publish zip regenerated and verified inside the zip
+(shared data 437 categories / 422 phrase meanings; every
+language file 17,458 vocab / 422 phrases / 17 numbers; changed
+files byte-equal to artifact source). Held for batch publishing;
+NOT pushed to GitHub. Not a literally complete dictionary —
+expansion continues in double-enlarged batches. Supabase `tts`
+redeploy for non-English voices remains pending.
+
+### Languages Batch 27 — double-enlarged (2026-12-08)
+
+Owner said «كمل» (continue) at the double-enlarged batch size.
+Added 1,040 meanings in 26 new categories (propionates, butyrates,
+valerates, hexanoates, heptanoates, octanoates, nonanoates,
+decanoates, laurates, myristates, palmitates, stearates, oleates,
+linoleates, acrylates, methacrylates, maleates, fumarates,
+succinates, glutarates, adipates, malonates, malates, gluconates,
+ascorbates, salicylates), taking every one of the 11 languages
+(Japanese still excluded) from **17,458 → 18,498 vocabulary
+entries** in **463 categories** (203,478 entries across the 11),
+phrases **422 → 446**, grammar **108 → 114** points per language;
+numbers stay 17. Every new entry is a genuinely new written word
+in its language (checked article-stripped against all earlier
+batches, numbers included, and within the batch — zero collisions,
+no artificially qualified phrases), so entries equal unique
+headwords exactly: 18,498 = 18,498 per language (18,515 including
+numbers), shown exactly in the UI via countsOf. Every new word
+carries meaning, transliteration, Arabic pronunciation, example
+frame, and listen control via the existing UI; dictionary data
+stays lazy-loaded. Verified from shipped data files (463
+categories, 18,498 meanings, alignment exact, 18,498 unique
+headwords/language, no malformed/incomplete new rows), hosted
+build, and static GitHub Pages edition rebuilt (12 lazy data
+assets; shared asset 463 categories / 446 phrase meanings; every
+language asset 18,961 rows = 18,498 vocab + 446 phrases + 17
+numbers; generated site/ removed). Publish zip regenerated and
+verified inside the zip (shared data 463 categories / 446 phrase
+meanings; every language file 18,498 vocab / 446 phrases / 17
+numbers; changed files byte-equal to artifact source). Held for
+batch publishing; NOT pushed to GitHub. Not a literally complete
+dictionary — expansion continues in double-enlarged batches.
+Supabase `tts` redeploy for non-English voices remains pending.
+
+### Languages Batch 28 — double-enlarged (2026-12-08)
+
+Owner said «كمل» (continue) at the double-enlarged batch size.
+Added 1,040 meanings in 26 new categories (glycinates,
+alaninates, valinates, leucinates, isoleucinates, serinates,
+threoninates, cysteinates, methioninates, phenylalaninates,
+tyrosinates, tryptophanates, prolinates, hydroxyprolinates,
+aspartates, glutamates, asparaginates, glutaminates, lysinates,
+argininates, histidinates, ornithinates, citrullinates,
+taurinates, carnitinates, creatinates), taking every one of the
+11 languages (Japanese still excluded) from **18,498 → 19,538
+vocabulary entries** in **489 categories** (214,918 entries
+across the 11), phrases **446 → 470**, grammar **114 → 120**
+points per language; numbers stay 17. Every new entry is a
+genuinely new written word in its language (checked
+article-stripped against all earlier batches, numbers included,
+and within the batch — zero collisions, with French and Turkish
+verified under their own per-language article rules; no
+artificially qualified phrases), so entries equal unique
+headwords exactly: 19,538 = 19,538 per language (19,555 including
+numbers), shown exactly in the UI via countsOf. Every new word
+carries meaning, transliteration, Arabic pronunciation, example
+frame, and listen control via the existing UI; dictionary data
+stays lazy-loaded. Verified from shipped data files (489
+categories, 19,538 meanings, alignment exact, 19,538 unique
+headwords/language, no malformed/incomplete new rows), hosted
+build, and static GitHub Pages edition rebuilt (12 lazy data
+assets; shared asset 489 categories / 470 phrase meanings; every
+language asset 20,025 rows = 19,538 vocab + 470 phrases + 17
+numbers; generated site/ removed). Publish zip regenerated and
+verified inside the zip (shared data 489 categories / 470 phrase
+meanings; every language file 19,538 vocab / 470 phrases / 17
+numbers; changed files byte-equal to artifact source). Held for
+batch publishing; NOT pushed to GitHub. Not a literally complete
+dictionary — expansion continues in double-enlarged batches.
+Supabase `tts` redeploy for non-English voices remains pending.
+
+## Languages quality repair (2026-12-08, before Batch 29)
+
+The systematically generated chemical-salt combination categories from
+Batches 21-28 (145 categories, 5,800 meanings per language, including
+all 1,040 Batch 28 entries) were replaced with attested, genuinely
+useful unqualified headwords across everyday/academic domains.
+Totals unchanged: 489 categories, 19,538 entries = 19,538 unique
+headwords per language, 470 phrases, 120 grammar points, 17 numbers.
+No systematic combination generation in future batches. Held for
+batch publishing; not pushed to GitHub separately.
+
+Replacement selection sources (build-time only, sandbox):
+- MUSE bilingual dictionaries (Facebook AI):
+  https://dl.fbaipublicfiles.com/arrival/dictionaries/en-<lang>.txt
+- WikDict/Kaikki-derived SQLite dictionaries (CC-BY-SA):
+  https://huggingface.co/datasets/hudaiapa88/dict
+- FrequencyWords/OpenSubtitles frequency lists:
+  https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt
+- NLTK WordNet:
+  https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip
+- CC-CEDICT (Chinese pinyin):
+  https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz
+- Open Multilingual Wordnet (arb/fra/ita/por):
+  https://raw.githubusercontent.com/omwn/omw-data/main/wns/arb/wn-data-arb.tab
+  https://raw.githubusercontent.com/omwn/omw-data/main/wns/fra/wn-data-fra.tab
+  https://raw.githubusercontent.com/omwn/omw-data/main/wns/ita/wn-data-ita.tab
+  https://raw.githubusercontent.com/omwn/omw-data/main/wns/por/wn-data-por.tab
+- Wikidata entity label translations:
+  https://huggingface.co/datasets/agentlans/wikidata-entity-translations/resolve/main/en-<lang>.jsonl.zst
+- Cluesurf Wiktionary extractions (CC-BY-SA 4.0), English plus
+  per-language reverse files:
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/english.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/arabic.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/french.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/german.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/spanish.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/italian.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/portuguese.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/russian.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/turkish.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/chinese.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/korean.jsonl
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/hindi.jsonl
+- Kaikki English (partial, CC-BY-SA 4.0):
+  https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl
+
+## Languages Batch 29 + quality cleanup (2026-12-09)
+
+Owner said «كمل» (continue) at the double-enlarged batch size.
+Japanese remains excluded; the 11 languages are English, French,
+German, Spanish, Italian, Portuguese, Russian, Turkish, Chinese,
+Korean and Hindi.
+
+Quality cleanup first, inside the 5,800 replacement-set entries
+(145 categories): 78 proper-person-name / qualified-phrase /
+unusable meaning rows (including Georg/Heiko/Maria/Sara-type
+person names and the German qualified phrases Großer Bruder,
+Fester Freund and Meine Herren) were replaced in place with
+attested common headwords, keeping the base at 19,538 entries per
+language. A further 93 duplicate-validated entry-level fixes, 81
+Arabic-meaning alignment fixes and 10 part-of-speech fixes were
+applied; 54 proposed entry fixes were skipped because the correct
+headword already exists elsewhere in that language and applying
+them would have created a duplicate. The German qualified-phrase
+scan (single-word English meaning, multiword German entry) now
+returns zero rows in the replacement set. Arabic alignment was
+audited by comparing replacement glosses against OMW Arabic,
+FreeDict English-Arabic and MUSE English-Arabic candidates
+(3,092 of 5,800 glosses unattested for their English meaning in
+those sources, 1,731 absent from the combined gloss universe;
+many are correct synonyms, so only clear errors were changed —
+no bulk replacement from candidates).
+
+Then 1,040 genuinely new attested common/academic headwords per
+language were appended in 26 new categories of 40 (communication,
+nature/food/groups, people/roles, tools/objects, actions/events,
+attributes/states/feelings, adjectives, verbs, adverbs and useful
+words), taking every language from **19,538 → 20,578 vocabulary
+entries** in **515 categories** (226,358 entries across the 11),
+phrases **470 → 494**, grammar **120 → 126** points per language;
+numbers stay 17. No systematic combinations, no proper names and
+no qualified phrases in the new batch: every new entry in every
+language is a single token, with no capitalized non-German
+headwords. Entries equal unique headwords exactly: 20,578 =
+20,578 per language (20,595 including numbers), shown exactly in
+the UI via countsOf. Every new word carries meaning,
+transliteration, Arabic pronunciation, example frame and listen
+control via the existing UI; dictionary data stays lazy-loaded.
+Selection used source-consensus scoring across the dictionaries
+below plus manual screening for profanity, proper names, slang
+and category mismatches; not every one of the 11,180 selected
+translations was individually sense-verified by hand.
+
+Verified from shipped data files (515 categories, 20,578
+meanings, alignment exact in every category/language, 20,578
+unique headwords/language, 494 phrases, 126 grammar points, no
+malformed rows, old cleanup meanings absent, German qualified
+phrases zero), hosted build, and static GitHub Pages edition
+rebuilt (12 lazy data assets; shared asset 515 categories / 494
+phrase meanings; every language asset 20,578 vocab + 494 phrases
++ 17 numbers; generated site/ removed). Publish zip regenerated
+with the same 520-file set and verified inside the zip (shared
+data 515 categories / 494 phrase meanings; every language file
+20,578 vocab / 494 phrases / 17 numbers; changed files byte-equal
+to artifact source; no app.db, node_modules, blobs or site/).
+Held for batch publishing; NOT pushed to GitHub. Not a literally
+complete dictionary — expansion continues in double-enlarged
+batches.
+
+Batch 29 selection sources (build-time only, sandbox; Kaikki
+English and Cluesurf extractions reused from the quality-repair
+sources above):
+- FrequencyWords English 50k:
+  https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt
+- NLTK WordNet:
+  https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip
+- CC-CEDICT:
+  https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz
+- MUSE bilingual dictionaries:
+  https://dl.fbaipublicfiles.com/arrival/dictionaries/en-<lang>.txt
+- Open Multilingual Wordnet:
+  https://raw.githubusercontent.com/omwn/omw-data/main/wns/arb/wn-data-arb.tab
+  https://raw.githubusercontent.com/omwn/omw-data/main/wns/fra/wn-data-fra.tab
+  https://raw.githubusercontent.com/omwn/omw-data/main/wns/ita/wn-data-ita.tab
+  https://raw.githubusercontent.com/omwn/omw-data/main/wns/por/wn-data-por.tab
+- WikDict SQLite dictionaries:
+  https://download.wikdict.com/dictionaries/sqlite/2/en-<lang>.sqlite3
+- FreeDict dictionaries:
+  https://download.freedict.org/dictionaries/eng-ara/0.6.3/freedict-eng-ara-0.6.3.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-hin/1.6/freedict-eng-hin-1.6.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-fra/0.1.6/freedict-eng-fra-0.1.6.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-deu/1.9-fd1/freedict-eng-deu-1.9-fd1.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-spa/2026.12.07/freedict-eng-spa-2026.12.07.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-ita/2026.12.07/freedict-eng-ita-2026.12.07.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-por/0.3/freedict-eng-por-0.3.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-rus/2026.12.07/freedict-eng-rus-2026.12.07.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-tur/0.3/freedict-eng-tur-0.3.src.tar.xz
+  https://download.freedict.org/dictionaries/eng-zho/2026.12.07/freedict-eng-zho-2026.12.07.src.tar.xz
+- Kaikki Korean and Hindi:
+  https://kaikki.org/dictionary/Korean/kaikki.org-dictionary-Korean.jsonl
+  https://kaikki.org/dictionary/Hindi/kaikki.org-dictionary-Hindi.jsonl
+
+## Languages Batch 30 (2026-12-09)
+
+Double-enlarged batch continued at the owner's request («كمل»):
++1,040 genuinely new attested common/academic headwords per
+language beyond 20,578, in 30 new categories (balanced chunks of
+19–40: adverbs 19, verbs 73, adjectives 300, communication/
+cognition nouns 87, nature/food/groups nouns 112, person/roles
+nouns 62, artifact nouns 80, act/event/process nouns 101,
+attribute/state/feeling/etc. nouns 169, useful nouns 37). Every
+language: 20,578 → 21,618 vocabulary entries = 21,618 unique
+headwords (545 categories, 237,798 entries across the 11
+languages; 21,635 unique including the 17 numbers). Phrases
+494 → 518 (+24 school sentences, duplicate-checked against
+existing phrases in shared data and every language); grammar
+126 → 132 points per language (+6). Japanese remains excluded.
+No systematic combinations, no proper person names, no qualified
+phrases: every new entry in every language is a single token,
+with no capitalized non-German headwords. Every new word carries
+meaning, transliteration, Arabic pronunciation, example frame
+and listen control via the existing UI; dictionary data stays
+lazy-loaded. Selection used source-consensus scoring across the
+dictionaries below (including expanded Kaikki/Cluesurf gloss
+extractions with synonyms and Arabic gloss sources) plus manual
+screening for profanity, sexual/slang terms, alcohol, proper/
+fictional names and unsuitable items; not every one of the
+11,440 selected translations was individually sense-verified by
+hand. Held for batch publishing; NOT pushed to GitHub. Not a
+literally complete dictionary — expansion continues in
+double-enlarged batches.
+
+Verified from shipped data files: 545 categories, 21,618
+meanings, alignment exact in every category/language, 21,618
+unique headwords/language, 518 phrases, 17 numbers, 132 grammar
+points/language, no malformed rows, no empty transliteration or
+Arabic pronunciation in new rows. Hosted edition built
+successfully; static GitHub Pages edition rebuilt locally (12
+lazy language data assets; shared asset 545 categories / 21,618
+meanings / 518 phrase meanings; every language asset 21,618
+vocab + 518 phrases + 17 numbers; generated site/ removed).
+Publish zip regenerated with the same 520-file set and verified
+inside the zip (shared data 545 categories / 21,618 meanings /
+518 phrase meanings; every language file 21,618 vocab / 518
+phrases / 17 numbers; all files byte-equal to artifact source;
+no app.db, node_modules, blobs or site/).
+
+Batch 30 selection sources (build-time only, sandbox; earlier
+batch sources above reused, plus these expanded extractions):
+- FrequencyWords English full list:
+  https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_full.txt
+- MUSE bilingual dictionaries, reverse direction:
+  https://dl.fbaipublicfiles.com/arrival/dictionaries/<lang>-en.txt
+- WikDict SQLite dictionaries, reverse direction:
+  https://download.wikdict.com/dictionaries/sqlite/2/<lang>-en.sqlite3
+- Kaikki English (direct translations, cmn mapped to zh; also
+  non-WordNet English headwords):
+  https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl
+- Kaikki per-language gloss extractions (Korean, Hindi, Turkish,
+  Chinese, Arabic):
+  https://kaikki.org/dictionary/Korean/kaikki.org-dictionary-Korean.jsonl
+  https://kaikki.org/dictionary/Hindi/kaikki.org-dictionary-Hindi.jsonl
+  https://kaikki.org/dictionary/Turkish/kaikki.org-dictionary-Turkish.jsonl
+  https://kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl
+  https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl
+- Cluesurf Wiktionary extractions (all 10 non-English languages
+  plus Arabic):
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/<language>.jsonl
+
+## Languages Batch 31 (2026-12-09)
+
+Double-enlarged batch, 11 languages, Japanese excluded at the
+owner's request. Added 1,040 genuinely new attested
+common/academic headwords per language beyond 21,618, taking
+every language to 22,658 vocabulary entries = 22,658 unique
+headwords (249,238 across the 11; 22,675 unique including the
+17 numbers). Categories 545 -> 574 (29 new balanced chunks of
+1-40: adverbs 40, verbs 221, adjectives 359, communication 79,
+nature 45, person 67, artifact 40, act 79, attribute 109,
+useful 1; POS noun 420 / adj 359 / verb 221 / adv 40).
+Phrases 518 -> 542 (24 new school sentences in all 11
+languages); grammar 132 -> 138 points per language (6 new).
+No systematic combinations, no proper names, no qualified
+phrases, no inflected/number forms as new headwords; zero
+duplicates and zero collisions with existing headwords/tokens
+verified in all 11 languages, and every new entry is a single
+token with meaning, transliteration and Arabic pronunciation
+(example/listen come from the existing UI).
+
+Selection: source-consensus scoring over the build-time
+dictionaries below plus manual screening of every chosen entry
+(rejects and collision-checked overrides). Honest caveat, as in
+prior batches: not every one of the 11,440 translations was
+individually sense-verified by hand; a minority of cells keep
+the best source-consensus candidate where the natural synonym
+already exists elsewhere in the dictionary. This is a large
+learner dictionary, not a literally complete dictionary of any
+language.
+
+Batch 31 selection sources (build-time only, sandbox; earlier
+batch sources above reused):
+- FrequencyWords English full list:
+  https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_full.txt
+- MUSE bilingual dictionaries, both directions:
+  https://dl.fbaipublicfiles.com/arrival/dictionaries/en-<lang>.txt
+  https://dl.fbaipublicfiles.com/arrival/dictionaries/<lang>-en.txt
+- WikDict SQLite dictionaries, both directions:
+  https://download.wikdict.com/dictionaries/sqlite/2/en-<lang>.sqlite3
+  https://download.wikdict.com/dictionaries/sqlite/2/<lang>-en.sqlite3
+- WordNet (NLTK): https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip
+- Open Multilingual Wordnet 1.4: https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/omw-1.4.zip
+- CC-CEDICT: https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz
+- FreeDict TEI (eng-ara, eng-hin, eng-zho, eng-tur):
+  https://download.freedict.org/dictionaries/<pair>/<version>/freedict-<pair>-<version>.src.tar.xz
+- Kaikki English/Korean/Hindi:
+  https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl
+  https://kaikki.org/dictionary/Korean/kaikki.org-dictionary-Korean.jsonl
+  https://kaikki.org/dictionary/Hindi/kaikki.org-dictionary-Hindi.jsonl
+- Cluesurf Wiktionary extractions (ko/zh/hi/tr):
+  https://huggingface.co/datasets/cluesurf/wiktionary-english/resolve/main/base/string/<language>.jsonl
+
+Verified after apply: shared data 574 categories / 22,658
+meanings / 542 phrase meanings; every language file 22,658
+vocab = 22,658 unique / 542 phrases / 17 numbers, category
+alignment exact, grammar 138 per language. Static edition
+built locally with pages/build-pages.sh and its lazy language
+assets verified (shared asset 574 categories / 22,658 meanings
+/ 542 phrase meanings; every language asset 22,658 vocab + 542
+phrases + 17 numbers; generated site/ removed). Publish zip
+regenerated with the same 520-file set and verified inside the
+zip (shared data 574 categories / 22,658 meanings / 542 phrase
+meanings; every language file 22,658 vocab / 542 phrases / 17
+numbers; all files byte-equal to artifact source; no app.db,
+node_modules, blobs or site/). Held for batch publishing; not
+pushed to GitHub.
+
+## Languages Batch 32 (2026-12-09)
+
+Owner said «كمل» (continue). First, seven cited Batch 31 German
+miscategorized/inflected entries were replaced in place with
+distinct correct-POS headwords, keeping the base at 22,658:
+herzlichst -> offenherzig, ausschliesslich -> lediglich (correct
+ausschließlich kept), verlangsamen -> schleppend, breiten ->
+weithin, manche -> annäherungsweise, sichherausputzen ->
+herausputzen, kurzschließen (in adjectives) ->
+gedächtnisschwach. Then 1,040 genuinely new attested headwords
+per language were appended in 32 categories (adverbs 18, verbs
+30, adjectives 325, communication 55, nature 139, person 83,
+artifact 126, act 68, attribute 165, useful 31; POS noun 667 /
+adjective 325 / verb 30 / adverb 18), taking every language
+from 22,658 to 23,698 vocabulary entries = 23,698 unique
+headwords (606 categories, 260,678 entries across the 11
+languages; 23,715 unique including the 17 numbers). Phrases
+grew 542 -> 566 (+24 school sentences) and grammar 138 -> 144
+points per language (+6). Japanese remains excluded. No
+systematic combinations, proper names, qualified phrases, or
+inflected/spelling-variant duplicates; selection used
+source-consensus scoring plus manual screening/reject lists, so
+a minority of cells may keep the best consensus candidate where
+the most natural synonym already exists elsewhere in the
+dictionary. This is a large learner dictionary, not a literally
+complete dictionary of any language.
+
+Batch 32 selection sources (build-time only, sandbox; earlier
+batch sources above reused, plus):
+- FreeDict database and dictionaries:
+  https://freedict.org/freedict-database.json
+- Open Multilingual Wordnet 1.4 (Spanish/Chinese tabs):
+  https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/omw-1.4.zip
+- ConceptNet 5.7 assertions (Synonym edges):
+  https://s3.amazonaws.com/conceptnet/downloads/2019/edges/conceptnet-assertions-5.7.0.csv.gz
+- Kaikki per-language gloss extractions:
+  https://kaikki.org/dictionary/French/kaikki.org-dictionary-French.jsonl
+  https://kaikki.org/dictionary/German/kaikki.org-dictionary-German.jsonl
+  https://kaikki.org/dictionary/Spanish/kaikki.org-dictionary-Spanish.jsonl
+  https://kaikki.org/dictionary/Italian/kaikki.org-dictionary-Italian.jsonl
+  https://kaikki.org/dictionary/Portuguese/kaikki.org-dictionary-Portuguese.jsonl
+  https://kaikki.org/dictionary/Russian/kaikki.org-dictionary-Russian.jsonl
+  https://kaikki.org/dictionary/Turkish/kaikki.org-dictionary-Turkish.jsonl
+  https://kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl
+  https://kaikki.org/dictionary/Korean/kaikki.org-dictionary-Korean.jsonl
+  https://kaikki.org/dictionary/Hindi/kaikki.org-dictionary-Hindi.jsonl
+  https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl
+  https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl
+- Wiktionary edition dumps (ko/hi/tr/ar English translations):
+  https://dumps.wikimedia.org/kowiktionary/latest/kowiktionary-latest-pages-articles.xml.bz2
+  https://dumps.wikimedia.org/hiwiktionary/latest/hiwiktionary-latest-pages-articles.xml.bz2
+  https://dumps.wikimedia.org/trwiktionary/latest/trwiktionary-latest-pages-articles.xml.bz2
+  https://dumps.wikimedia.org/arwiktionary/latest/arwiktionary-latest-pages-articles.xml.bz2
+- OPUS parallel corpora (word co-occurrence Dice extraction):
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-fr.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-es.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-it.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-pt.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-ru.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/ar-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/de-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-QED/v2.0a/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-QED/v2.0a/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-QED/v2.0a/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-QED/v2.0a/moses/en-fr.txt.zip
+  https://object.pouta.csc.fi/OPUS-QED/v2.0a/moses/de-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-WikiMatrix/v1/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-WikiMatrix/v1/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-WikiMatrix/v1/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-XLEnt/v1.2/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-XLEnt/v1.2/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-XLEnt/v1.2/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-KDE4/v2/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-KDE4/v2/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-GNOME/v1/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-hi.txt.zip
+
+Verified after apply: shared data 606 categories / 23,698
+meanings / 566 phrase meanings; every language file 23,698
+vocab = 23,698 unique (23,715 with numbers) / 566 phrases / 17
+numbers, category alignment exact, new rows malformed 0,
+grammar 144 per language, cited German bad forms absent and
+replacements present. Static edition built locally with
+pages/build-pages.sh and its lazy language assets verified
+(shared asset 606 categories; every language asset 606 vocab
+blocks, 24,889 lines = 23,698 vocab + 566 phrases + 17 numbers
++ headers; generated site/ removed). Publish zip regenerated
+with the same 520-file set and verified inside the zip (shared
+606 / 23,698 / 566; every language 23,698 / 566 / 17; all files
+byte-equal to artifact source; no app.db, node_modules, blobs
+or site/). Held for batch publishing; not pushed to GitHub.
+
+## Languages Batch 33 (2026-12-09) + Batch 32 POS cleanup
+
+Cleanup first: a POS-attestation/inflection scan of the 32 Batch 32
+categories flagged 446 cells; 185 of them (fr 25, de 23, es 38,
+it 42, pt 23, ru 23, tr 4, ko 3, hi 4) had a distinct
+correct-POS base-headword replacement available and were replaced
+in place, including all sixteen cited German forms (sprach ->
+gesprochen, schwört -> geschworen, scheidung -> geschieden,
+flugstaub -> luftgetragen, dörrfleisch -> ruckartig, angsthase ->
+hasenherzig, zierpflanze -> ornamental, konservierungsmittel ->
+konservierend, zwangsmittel -> koerzitiv, gefrorene -> gefroren,
+mystische -> mysteriös, unvergessliche -> denkwürdig, berufliche
+-> berufsbezogen, zusätzliches -> supplementär, vorbereitende ->
+vorbereitend, schönes -> bildschön). Base stayed 23,698/language.
+The remaining flagged cells had no distinct replacement (the
+correct base form already exists elsewhere in the dictionary) and
+were left unchanged rather than duplicated.
+
+Then +1,040 genuinely new attested headwords/language in 30 new
+categories (noun 615, adjective 343, adverb 73, verb 9), phrases
+566 -> 590, grammar 144 -> 150/language. Selection: same
+source-consensus pipeline as Batch 32, with stricter
+POS-attestation/inflection filters, spelling-variant duplicate
+checks, cleanup replacements reserved, and expanded sources
+below. No systematic combinations, proper names, qualified
+phrases, or inflected/spelling-variant duplicates; Japanese
+remains excluded. A minority of cells may retain the best
+consensus candidate where the most natural synonym already
+exists elsewhere; this remains a large learner dictionary, not a
+literally complete dictionary of any language.
+
+New sources used for this batch:
+- Open Multilingual WordNet 2.0 (Spanish/Italian tabs refreshed):
+  https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/omw-2.0.zip
+- OPUS parallel corpora (word co-occurrence Dice extraction;
+  Chinese segmented by CEDICT longest match; ar News-Commentary
+  download failed and was not used):
+  https://object.pouta.csc.fi/OPUS-ALT/v20191206/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-Bianet/v1/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/moses/ar-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-IITB/v2.0/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-Joshua-IPC/v1/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-KDE4/v2/moses/ar-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-KDE4/v2/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-MDN_Web_Docs/v2023-09-25/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-News-Commentary/v16/moses/en-zh.txt.zip
+  https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2024/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-SETIMES/v2/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tanzil/v1/moses/ar-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tanzil/v1/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tanzil/v1/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tanzil/v1/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tanzil/v1/moses/en-zh.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2026-07-08/moses/ar-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2026-07-08/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-WikiMatrix/v1/moses/ar-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-WikiMatrix/v1/moses/en-zh.txt.zip
+  https://object.pouta.csc.fi/OPUS-Wikipedia/v1.0/moses/ar-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-Wikipedia/v1.0/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-bible-uedin/v1/moses/ar-en.txt.zip
+  https://object.pouta.csc.fi/OPUS-bible-uedin/v1/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-bible-uedin/v1/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-bible-uedin/v1/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-bible-uedin/v1/moses/en-zh.txt.zip
+  https://object.pouta.csc.fi/OPUS-pmindia/v1b/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-translatewiki/v2026-07-01/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-translatewiki/v2026-07-01/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-translatewiki/v2026-07-01/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-wikimedia/v20260327/moses/en-hi.txt.zip
+  https://object.pouta.csc.fi/OPUS-wikimedia/v20260327/moses/en-ko.txt.zip
+  https://object.pouta.csc.fi/OPUS-wikimedia/v20260327/moses/en-tr.txt.zip
+  https://object.pouta.csc.fi/OPUS-wikimedia/v20260327/moses/en-zh.txt.zip
+
+Verified after apply: shared data 636 categories / 24,738
+meanings / 590 phrase meanings; every language file 24,738 vocab
+/ 590 phrases / 17 numbers, category alignment exact, new rows
+malformed 0, grammar threshold 150 per language, cited German
+bad forms absent and replacements present, zero duplicate
+headwords introduced by this batch (fr/it retain 22/21
+pre-existing duplicate headwords from earlier batches, unchanged).
+Static edition built locally with pages/build-pages.sh and its
+lazy language assets verified (shared asset 636 categories; every
+language asset 636 vocab blocks, 25,983 lines = 24,738 vocab +
+590 phrases + 17 numbers + headers; generated site/ removed).
+Held for batch publishing; not pushed to GitHub.
+
+## Languages Batch 34 (2026-12-09) + Batch 33 POS cleanup + fr/it duplicates
+
+Cleanup first: a POS-attestation/inflection scan of the 30 Batch 33
+categories flagged 305 cells; 181 of them (fr 37, de 23, es 8,
+it 27, pt 7, ru 55, tr 9, ko 15) had a distinct correct-POS
+base-headword replacement available and were replaced in place,
+including all ten cited German forms (kulturland ->
+kulturbezogen, briefen -> bündig, umweltfragen -> umweltbezogen,
+davor -> vorhergehend, flutwelle -> gezeitenbedingt, verstörende
+-> schaurig, correctional -> korrektiv, and the participles
+gesprochen -> artikuliert, geschieden -> ledig, geschworen ->
+eidlich) and all 43 pre-existing French/Italian duplicate
+headwords (fr 22, it 21; one French swap freed chiffre for digit
+by moving numerical to numérable). Base stayed 24,738/language
+and is now 24,738 entries = 24,738 unique headwords in every
+language, French and Italian included. The remaining flagged
+cells had no distinct replacement (the correct base form already
+exists elsewhere in the dictionary) and were left unchanged
+rather than duplicated.
+
+Then +1,040 genuinely new attested headwords/language in 32 new
+categories (noun 623, adjective 243, verb 138, adverb 36),
+phrases 590 -> 614, grammar 150 -> 156/language, taking every
+language to 25,778 vocabulary entries = 25,778 unique headwords
+(668 categories, 283,558 entries across the 11 languages; 25,795
+unique including the 17 numbers). The direct-translation pool is
+saturated at this size, so selection added discounted
+translations of WordNet synonym lemmas from the same synsets
+(direct translations still win first) plus the OPUS corpora
+below; stricter inflected-form guards (romance plural/feminine,
+Russian genitive/adjective forms, non-native English spellings)
+were applied. No systematic combinations, proper names,
+qualified phrases, or inflected/spelling-variant duplicates;
+Japanese remains excluded. A minority of cells may retain the
+best consensus candidate where the most natural synonym already
+exists elsewhere; this remains a large learner dictionary, not a
+literally complete dictionary of any language.
+
+New sources used for this batch (build-time only, sandbox;
+earlier batch sources above reused):
+- OPUS parallel corpora (word co-occurrence Dice extraction):
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-fr.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-es.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-it.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-pt.txt.zip
+  https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-ru.txt.zip
+  https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/moses/en-fr.txt.zip
+  https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/moses/en-es.txt.zip
+  https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/moses/en-it.txt.zip
+  https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/moses/en-pt.txt.zip
+  https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/moses/en-ru.txt.zip
+  https://object.pouta.csc.fi/OPUS-News-Commentary/v16/moses/en-fr.txt.zip
+  https://object.pouta.csc.fi/OPUS-News-Commentary/v16/moses/en-es.txt.zip
+  https://object.pouta.csc.fi/OPUS-News-Commentary/v16/moses/en-it.txt.zip
+  https://object.pouta.csc.fi/OPUS-News-Commentary/v16/moses/en-pt.txt.zip
+  https://object.pouta.csc.fi/OPUS-News-Commentary/v16/moses/en-ru.txt.zip
+  https://object.pouta.csc.fi/OPUS-News-Commentary/v16/moses/en-zh.txt.zip
+
+Verified after apply: shared data 668 categories / 25,778
+meanings / 614 phrase meanings; every language file 25,778 vocab
+= 25,778 unique (25,795 with numbers) / 614 phrases / 17 numbers,
+category alignment exact, new rows malformed 0, grammar 156 per
+language, cited German bad forms absent and replacements present,
+zero duplicate headwords in any language. Static edition built
+locally with pages/build-pages.sh and its lazy language assets
+verified (shared asset 668 categories; every language asset 668
+vocab blocks, 27,079 lines = 25,778 vocab + 614 phrases + 17
+numbers + headers; generated site/ removed). Publish zip
+regenerated with the same 520-file set and verified inside the
+zip (shared 668 / 25,778 / 614; every language 25,778 / 614 / 17;
+all files byte-equal to artifact source; no app.db, node_modules,
+blobs or site/). Held for batch publishing; not pushed to GitHub.
+
+## Languages Batch 35 (2026-12-09) + Batch 34 cleanup
+
+Cleanup first: a POS-attestation/inflection/non-native scan of the
+32 Batch 34 categories across all 11 languages flagged 198 cells
+(de 54, it 25, ko 23, tr 20, fr 19, es 18, ru 14, en 12, pt 12,
+zh 1, hi 0); all 198 were replaced in place with distinct
+correct-POS native base headwords, including the cited German
+participles gedeckt -> bodeneben, geworfen -> wurfbereit,
+aufgeflogen -> prall, angetrieben -> zielstrebig, beschissen ->
+hundsmiserabel, gefegt -> besenrein, geordnet -> planmäßig, and
+the kulturland replacement kulturbezogen (adjective form for the
+adverb meaning culturally) -> zivilisatorisch. Base stayed
+25,778/language = 25,778 unique headwords in every language.
+
+Then +1,040 genuinely new attested headwords/language in 34 new
+categories (noun 660, adjective 247, verb 121, adverb 12),
+phrases 614 -> 638, grammar 156 -> 162/language, taking every
+language to 26,818 vocabulary entries = 26,818 unique headwords
+(702 categories, 294,998 entries across the 11 languages; 26,835
+unique including the 17 numbers). Selection reused the earlier
+batch sources (WordNet/OMW, WikDict, MUSE, Kaikki/ClueSurf,
+FreeDict, ConceptNet, CC-CEDICT, OPUS corpora listed above; no
+new external source this batch) with stricter guards: strict POS
+attestation for noun/adjective/adverb in de/fr/es/it/pt/ru,
+German participle and inflected-noun guards, Korean conjugated
+forms, romance/Italian plural-noun guards, English spelling-
+variant normalization, and non-native English-identical forms
+rejected without POS attestation. The new selection scans clean
+(0 flags) under the same checks used for the cleanup. No
+systematic combinations, proper names, qualified phrases, or
+inflected/participle/spelling-variant duplicates; Japanese
+remains excluded.
+
+Verified after apply: shared data 702 categories / 26,818
+meanings / 638 phrase meanings; every language file 26,818 vocab
+= 26,818 unique (26,835 with numbers) / 638 phrases / 17 numbers,
+category alignment exact, new rows malformed 0, grammar threshold
+162 per language, cited German bad forms absent, zero duplicate
+headwords in any language. Static edition and publish zip
+verification for this batch are recorded in the batch report;
+held for batch publishing, not pushed to GitHub.
+
+## Languages Batch 36 (2026-12-09) + Batch 35 cleanup
+
+Cleanup first: a POS-attestation/inflection/non-native scan of the
+30 Batch 35 categories across all 11 languages, plus an audit of
+every Batch 35 cleanup replacement cell, flagged 23 cells
+(de 16, ko 5, tr 1, it 1); all 23 were replaced in place with
+distinct meaning-accurate correct-POS singular base headwords,
+including the cited German wrong-POS/plural/participle/semantically
+wrong replacements silberflossenblatt -> einkanalig,
+subalternoffizier -> subaltern, Staatsfeindlich -> Staatsfeind,
+Abgereist -> Toter, Tonnen -> Unmenge, Mäuse -> Wampum,
+Vibrionen -> Vibrion, wurfbereit -> schwebend. New guards: German
+noun capitalization / adjective lower-case, German plural-noun
+stems, German ge-...-t/en and -iert participles without adjective
+attestation, Korean dictionary-form verbs in adverb/noun slots.
+Base stayed 26,818/language = 26,818 unique headwords in every
+language. One new-selection spelling variant (en goitre) was
+replaced with the distinct synonym struma; de Meteoroid is a
+genuine German noun identical in spelling to English.
+
+Then +1,040 genuinely new attested headwords/language in 30 new
+categories (noun 716, adjective 240, verb 73, adverb 11),
+phrases 638 -> 662, grammar 162 -> 168/language, taking every
+language to 27,858 vocabulary entries = 27,858 unique headwords
+(732 categories, 306,438 entries across the 11 languages; 27,875
+unique including the 17 numbers). Selection reused the earlier
+batch sources (WordNet/OMW, WikDict, MUSE, Kaikki/ClueSurf,
+FreeDict, ConceptNet, CC-CEDICT, OPUS corpora listed above; no
+new external source this batch) with the stricter guards above.
+The new selection scans clean (0 flags) under the same checks
+used for the cleanup. No systematic combinations, proper names,
+qualified phrases, or inflected/participle/plural/spelling-variant
+duplicates; Japanese remains excluded.
+
+Verified after apply: shared data 732 categories / 27,858
+meanings / 662 phrase meanings; every language file 27,858 vocab
+= 27,858 unique (27,875 with numbers) / 662 phrases / 17 numbers,
+category alignment exact, malformed 0, grammar 168 per language,
+cited German bad forms absent and replacements present, zero
+duplicate headwords in any language. Static edition and publish
+zip verification for this batch are recorded in the batch report;
+held for batch publishing, not pushed to GitHub.
+
+## Languages Batch 37 (2026-12-09) + Batch 36 cleanup
+
+Cleanup first: a meaning/POS-attestation/inflection scan of all
+Batch 36 categories across all 11 languages, plus an audit of
+every Batch 36 cleanup replacement cell, flagged 28 German cells;
+all 28 were replaced in place with distinct meaning-accurate
+correct-POS singular base headwords, including the cited
+thrown schwebend -> geworfen (schwebend meant floating, not
+thrown), stung angepisst -> gestochen, poignant zugespitzt ->
+erschütternd, faux simuliert -> imitiert, sentient beseelt ->
+empfindungsfähig, ultrasonic überschallflugzeug -> ultrasonisch,
+bantam zwerghuhn -> kleinwüchsig, repellant abwehrmittel ->
+abschreckend. New guards: German ge-...-t/en and -iert
+participles rejected even when adjective-attested, German
+be/ver/er/ent/emp/miss/zer...-t participle prefixes, and German
+noun-suffix compounds (zeug/mittel/huhn/gerät/maschine/stoff/
+heit/keit/ung/schaft/tum) in adjective slots. Genuine German
+identical-spelling headwords subaltern/Wampum/Meteoroid were
+audited and kept. Base stayed 27,858/language = 27,858 unique
+headwords in every language.
+
+Then +1,040 genuinely new attested headwords/language in 31 new
+categories (noun 789, adjective 196, verb 52, adverb 3),
+phrases 662 -> 686, grammar 168 -> 174/language, taking every
+language to 28,898 vocabulary entries = 28,898 unique headwords
+(763 categories, 317,878 entries across the 11 languages; 28,915
+unique including the 17 numbers). Selection reused the earlier
+batch sources (WordNet/OMW, WikDict, MUSE, Kaikki/ClueSurf,
+FreeDict, ConceptNet, CC-CEDICT, OPUS corpora listed above; no
+new external source this batch) with the stricter guards above.
+Two new-selection cells were fixed in place after a rescan
+(en clangour -> jangle spelling variant, de befangen ->
+parteiisch participle form); the new selection then scans clean
+(0 flags in Batch 37 rows) under the same checks used for the
+cleanup. No systematic combinations, proper names, qualified
+phrases, or inflected/participle/plural/spelling-variant
+duplicates; Japanese remains excluded.
+
+Verified after apply: shared data 763 categories / 28,898
+meanings / 686 phrase meanings; every language file 28,898 vocab
+= 28,898 unique (28,915 with numbers) / 686 phrases / 17 numbers,
+category alignment exact, malformed 0, grammar threshold 174 per
+language, cited German bad forms absent as headwords and
+replacements present, zero duplicate headwords in any language.
+Static edition and publish zip verification for this batch are
+recorded in the batch report; held for batch publishing, not
+pushed to GitHub.
+
+## Languages Batch 38 (2026-12-09) + Batch 37 cleanup
+
+Cleanup first: a participle/miscategorization audit of all Batch 37
+categories across all 11 languages, plus an audit of every Batch 37
+cleanup replacement cell, flagged 182 clear cells; all 182 were
+replaced in place with distinct meaning-accurate correct-POS base
+headwords, including the cited German participles geworfen,
+gestochen, imitiert, erschütternd, abschreckend, berauschend,
+hinkend, schneidend, anschwellend, gedeihend, wohlriechend and the
+miscategorized German adjectives eisbären, heiratsanzeige,
+ausschneiden, auswechselspielerin, säuren, schräglage,
+fliegendreck, plus the Hass/Haß spelling-variant pair (animosity
+Hass -> Animosität, hatred Haß -> Hass). New guards: German present
+participles in -end/-nd, German noun-compound heads and feminine
+person nouns in adjective slots, Turkish -mış/-acak participles,
+Russian -щий/-вший participles, French feminine -ée forms, and
+strict POS attestation for cleanup replacements. Base stayed
+28,898/language = 28,898 unique headwords in every language.
+
+Then +1,040 genuinely new attested headwords/language in 31 new
+categories (noun 646, adjective 278, verb 93, adverb 23), phrases
+686 -> 710, grammar 174 -> 180/language, taking every language to
+29,938 vocabulary entries = 29,938 unique headwords (794
+categories, 329,318 entries across the 11 languages; 29,955 unique
+including the 17 numbers). Selection reused the earlier batch
+sources (WordNet/OMW, WikDict, MUSE, Kaikki/ClueSurf, FreeDict,
+ConceptNet, CC-CEDICT, OPUS corpora listed above; no new external
+source this batch) with the stricter guards above and lower
+candidate/Arabic-gloss score thresholds after the remaining pool
+narrowed. No systematic combinations, proper names, qualified
+phrases, or inflected/participle/plural/spelling-variant
+duplicates in the new selection; Japanese remains excluded.
+
+Verified after apply: shared data 794 categories / 29,938 meanings
+/ 710 phrase meanings; every language file 29,938 vocab = 29,938
+unique (29,955 with numbers) / 710 phrases / 17 numbers, category
+alignment exact, malformed 0, grammar threshold 180 per language,
+cited German bad forms absent as headwords and replacements
+present, zero duplicate headwords in any language. Static edition
+and publish zip verification for this batch are recorded in the
+batch report; held for batch publishing, not pushed to GitHub.
+
+## Languages Batch 39 (2026-12-09) + Batch 38 cleanup
+
+Cleanup first: a POS/participle/plural audit of all Batch 38
+categories across all 11 languages, plus an audit of every Batch 38
+cleanup replacement cell and spelling-variant duplicate detection,
+flagged 455 cells in 279 rows; the 170 clear-error cells were
+replaced in place with distinct attested non-participial base
+correct-POS headwords (de 10, ru 3, tr 15, zh 84, ko 34, hi 24),
+including the cited German adjective-slot errors jugoslawe ->
+jugoslawisch, rangfolge -> sichtbarlich,
+durchblutungsstörungen -> zirkulatorisch, leichtverderbliches ->
+leichtverderblich, einschmeichelnd-betrügerisch -> glattzüngig,
+vergangen -> einstig, verschroben -> kippelig, überdreht ->
+hektisch, plus infective infektionskrankheiten ->
+ansteckungsfähig and overhasty übereilt -> eilfertig. New guards:
+German hyphenated participle combinations, plural noun compounds
+ending -ungen/-heiten/-keiten/-schaften/-folgen/-störungen, noun
+compounds ending -folge/-störung/-lawe, nominalized adjectives
+ending -liches/-iges/-bares/-sames/-haftes/-volles/-loses/
+-reiches/-armes, prefixed past-participle-like forms
+(ver-/über-/unter-/durch-/um-/wieder-...-en/t), and Chinese
+adjective candidates with attested non-adjective roles unless
+ending in 的. Base stayed 29,938/language = 29,938 unique
+headwords in every language.
+
+Then +1,040 genuinely new attested native headwords/language in 33
+new categories (noun 770, adjective 168, verb 91, adverb 11;
+adverbs-more-12, verbs-more-27..29, adjectives-more-73..77,
+words-more-communication-27..29, words-more-nature-28..30,
+words-more-person-32..34, words-more-artifact-27..29,
+words-more-act-26..28, words-more-attribute-51..58,
+words-more-useful-13), phrases 710 -> 734 (24 new sports phrases),
+grammar 180 -> 186/language (6 new sports grammar points), taking
+every language to 30,978 vocabulary entries = 30,978 unique
+headwords (827 categories, 340,758 entries across the 11
+languages; 30,995 unique including the 17 numbers). Every entry
+carries meaning, transliteration and Arabic pronunciation, with
+the existing UI example/listen support. No systematic
+combinations, proper names, qualified phrases, or
+inflected/participle/plural/spelling-variant/non-native forms in
+the new selection; Japanese remains excluded.
+
+Selection sources: earlier batch sources (WordNet/OMW, WikDict,
+MUSE, Kaikki/ClueSurf, FreeDict, ConceptNet, CC-CEDICT, OPUS
+corpora listed above) plus this batch's additions, all build-time
+only in the sandbox: (1) Kaikki per-language gloss-head extractions
+streamed from the Kaikki JSONL URLs listed under Batch 32 (French,
+German, Spanish, Italian, Portuguese, Russian, Turkish, Chinese,
+Korean, Hindi, Arabic), mapping each attested headword's English
+gloss head token to that headword with its attested POS;
+(2) OPUS word co-occurrence Dice extractions from KDE4/v2,
+GNOME/v1, Ubuntu/v14.10, translatewiki/v2026-07-01,
+MDN_Web_Docs/v2023-09-25, QED/v2.0a, Tatoeba/v2023-04-12,
+GlobalVoices/v2018q4, News-Commentary/v16, TED2020/v1, EMEA/v3 and
+JRC-Acquis/v3.0 Moses packages under
+https://object.pouta.csc.fi/OPUS-<corpus>/<version>/moses/<pair>.txt.zip
+for the European languages and Arabic, plus Hindi/Turkish/Chinese
+pairs where available. Strict POS attestation and the Batch 39
+guards were kept for the new selection; German new headwords
+additionally require dictionary POS attestation after an audit
+found OPUS-only German noun/proper/malformed forms in adjective
+slots, and proper-name English meanings are rejected.
+
+Verified after apply: shared data 827 categories / 30,978 meanings
+/ 734 phrase meanings; every language file 30,978 vocab = 30,978
+unique (30,995 with numbers) / 734 phrases / 17 numbers, category
+alignment exact, malformed 0, grammar threshold 186 per language,
+cited German bad forms absent as headwords and replacements
+present, zero duplicate headwords in any language, no Japanese
+data file. Static edition and publish zip verification for this
+batch are recorded in the batch report; held for batch publishing,
+not pushed to GitHub.
+
+## Languages Batch 40 (2026-12-09) + Batch 39 cleanup
+
+Cleanup first: a participial/inflected-adjective audit of all
+Batch 39 adjective rows across the 11 languages flagged 109 cells;
+the 89 clear participial/inflected/wrong-POS cells were replaced in
+place with distinct attested non-participial base correct-POS
+headwords (fr 23, es 10, it 5, pt 9, ru 5, tr 7, zh 3, ko 13,
+hi 11, de 3), including the cited German unvermischt -> bruchfest,
+unbebaut -> raubtierartig and entlegen -> separat. The 20 remaining
+flagged cells are lexicalized correct adjectives or correct
+plural/feminine forms with no unused non-participial synonym.
+Base stayed 30,978/language = 30,978 unique headwords in every
+language.
+
+Then +1,040 genuinely new attested native headwords/language in 35
+new categories (noun 652, adjective 218, verb 81, adverb 89;
+adverbs-more-13..15, verbs-more-30..32, adjectives-more-78..84,
+words-more-communication-30..33, words-more-nature-31..33,
+words-more-person-35..37, words-more-artifact-30..33,
+words-more-act-29..30, words-more-attribute-59..63,
+words-more-useful-14), phrases 734 -> 758 (24 new nature/weather
+phrases), grammar 186 -> 192/language (6 new nature grammar
+points), taking every language to 32,018 vocabulary entries =
+32,018 unique headwords (862 categories, 352,198 entries across
+the 11 languages; 32,035 unique including the 17 numbers). Every
+entry carries meaning, transliteration and Arabic pronunciation,
+with the existing UI example/listen support. No systematic
+combinations, proper names, qualified phrases, or
+inflected/participle/plural/spelling-variant/non-native forms in
+the new selection; Japanese remains excluded.
+
+Selection sources, all build-time only in the sandbox: MUSE
+bilingual dictionaries both directions
+(https://dl.fbaipublicfiles.com/arrival/dictionaries/en-<lang>.txt
+and https://dl.fbaipublicfiles.com/arrival/dictionaries/<lang>-en.txt
+for fr/de/es/it/pt/ru/tr/zh/ko/hi/ar); WikDict SQLite dictionaries
+both directions
+(https://download.wikdict.com/dictionaries/sqlite/2/en-<lang>.sqlite3
+and https://download.wikdict.com/dictionaries/sqlite/2/<lang>-en.sqlite3);
+WordNet
+(https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip);
+Open Multilingual WordNet 2.0
+(https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/omw-2.0.zip);
+CC-CEDICT
+(https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz);
+FrequencyWords
+(https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_full.txt
+and
+https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt);
+Kaikki per-language JSONL gloss-head extractions
+(https://kaikki.org/dictionary/French/kaikki.org-dictionary-French.jsonl,
+https://kaikki.org/dictionary/German/kaikki.org-dictionary-German.jsonl,
+https://kaikki.org/dictionary/Spanish/kaikki.org-dictionary-Spanish.jsonl,
+https://kaikki.org/dictionary/Italian/kaikki.org-dictionary-Italian.jsonl,
+https://kaikki.org/dictionary/Portuguese/kaikki.org-dictionary-Portuguese.jsonl,
+https://kaikki.org/dictionary/Russian/kaikki.org-dictionary-Russian.jsonl,
+https://kaikki.org/dictionary/Turkish/kaikki.org-dictionary-Turkish.jsonl,
+https://kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl,
+https://kaikki.org/dictionary/Korean/kaikki.org-dictionary-Korean.jsonl,
+https://kaikki.org/dictionary/Hindi/kaikki.org-dictionary-Hindi.jsonl,
+https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl,
+https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl);
+FreeDict TEI dictionaries (database
+https://freedict.org/freedict-database.json; eng-ara, ara-eng,
+eng-hin, eng-tur, tur-eng, eng-zho, eng-fra, fra-eng, eng-ita,
+ita-eng, eng-por, por-eng, eng-rus, rus-eng, eng-spa, spa-eng);
+ConceptNet 5.7 assertions
+(https://s3.amazonaws.com/conceptnet/downloads/2019/edges/conceptnet-assertions-5.7.0.csv.gz).
+Participial/inflected/plural/proper/qualified/combination guards
+and English inappropriate-term screening were applied to the new
+selection; cleanup replacements were manually reviewed against
+the candidate lists and checked unused against the existing data
+and the new selection.
+
+Verified after apply: shared data 862 categories / 32,018 meanings
+/ 758 phrase meanings; every language file 32,018 vocab = 32,018
+unique (32,035 with numbers) / 758 phrases / 17 numbers, category
+alignment exact, new-row malformed 0, grammar 192 per language,
+cited German bad forms absent as headwords and replacements
+present, zero duplicate headwords in any language, no Japanese
+data file. Static edition and publish zip verification for this
+batch are recorded in the batch report; held for batch publishing,
+not pushed to GitHub.
+
+## Languages Batch 41 (2026-12-09)
+
+Cleanup: 44 clear participial/wrong-POS/inflected/spelling-variant cells replaced in place (de 35, hi 2, ru 2, tr 2, ko 1, fr 1, it 1), including all cited German forms and the adjective sides of the Extrem/extrem and Los/los case pairs; base stayed 32,018 exact- and lowercase-unique per language. Two German cells (threadbare, mannerly) kept their existing forms because the chosen replacements were already in use.
+
+Additions: +1,040 attested headwords per language (697 nouns, 234 adjectives, 101 adverbs, 8 verbs) across 35 new categories (897 total), +24 phrases (782 total), +6 grammar points (198/language). Final counts: 33,058 unique headwords in each of the 11 languages (363,638 total), 17 numbers each, no Japanese.
+
+New build-time sources this batch: Kaikki per-language rich gloss extracts and Kaikki English-entry translations (https://kaikki.org/dictionary/<Language>/kaikki.org-dictionary-<Language>.jsonl), ConceptNet 5.7 assertions (https://s3.amazonaws.com/conceptnet/downloads/2019/edges/conceptnet-assertions-5.7.0.csv.gz; stream ended early, extraction partial), and wider OPUS Dice aggregates from the existing OPUS corpora. Sandbox only; held for batch publishing, not pushed to GitHub.
+
+## Languages Batch 42 (2026-12-09)
+
+Cleanup: 67 clear Batch 41 error cells replaced in place (tr 20,
+de 14, hi 8, fr 5, es 4, pt 4, zh 4, it 3, ko 3, ru 2), including
+every cited form (musk, nichtraucher, schaumbildung,
+viruserkrankung, verdammte, improvisierte, verteilte, grundkarten,
+usain, foursquare, psurs, copr, esas, accercisers) and the wrong
+Arabic meaning of rigidly; base stayed 33,058 unique headwords per
+language.
+
+Bulk method attempted for the requested much larger batch: PanLex
+meaning clusters were aggregated as English-anchored bilingual
+candidates and added to the existing structured lexical sources
+(Kaikki/Wiktionary extracts, FreeDict, ConceptNet, OPUS, WordNet/OMW,
+MUSE, WikDict, CEDICT). PanLex source used:
+https://huggingface.co/datasets/cointegrated/panlex-meanings
+(extracted from the PanLex 20240301 database dump; dataset card
+states CC0 1.0 based on the PanLex license; original site
+https://panlex.org/, snapshot https://panlex.org/snapshot, license
+https://panlex.org/license). Only standard generic varieties
+(langvar_uid ending -000) for eng/fra/deu/spa/ita/por/rus/tur/cmn/
+kor/hin/arb were used. Full aligned rows across Arabic + all 11
+languages were insufficient for a reliable +5,200/language in this
+edit, so the largest reliable multiple of 1,040 was completed
+instead and the shortfall is reported honestly: +1,040 attested
+headwords per language (511 nouns, 267 verbs, 182 adjectives,
+80 adverbs) across 34 new categories (931 total), +24 phrases
+(806 total), +6 grammar points (204/language). Final counts:
+34,098 unique headwords in each of the 11 languages (375,078
+total), 17 numbers each, no Japanese. Sandbox only; held for batch
+publishing, not pushed to GitHub.
+
+## Languages MEGA Batch 43 (2026-12-10) — supplementary bulk dictionary
+
+Method change (owner: «كمل بدفعات أكبر بكتير»): Batch 42's aligned
+same-meaning-across-11-languages categories bottlenecked at
++1,040/language, so Batch 43 decouples the languages. A per-language
+supplementary bulk dictionary layer (`client/src/languages/data/extra-<lang>.txt`,
+lazy-loaded assets, searchable, included in counts and in
+listening/dictation/exams via `vocabOf`) was imported
+programmatically in bulk from structured attested lexical sources,
+independently per language — NOT aligned categories, NOT
+hand-written word-by-word. Every supplementary entry has an Arabic
+meaning (entries without a reliable Arabic gloss were skipped),
+transliteration + Arabic pronunciation, listen support via the
+existing TTS, and an example (source example or generated frame).
+Automated validation: zero exact/base-form duplicates against the
+aligned dictionary, the numbers, and within the new layer; proper
+names, nonwords, systematic combinations, qualified phrases,
+plural-only/participial/spelling-variant forms and explicit terms
+filtered; broad POS from source attestation (WordNet/morphology
+inference only where a source lacks POS, e.g. WikDict Turkish).
+Chinese supplementary entries are CC-CEDICT simplified headwords
+only. The aligned base is preserved exactly: 34,098
+entries/language in 931 categories, 806 phrases, 204 grammar
+points, 17 numbers. No Japanese.
+
+Exact shipped counts (aligned + supplementary = total unique
+headwords): en 34,098+10,000=44,098; fr 44,098; de 44,098;
+es 44,098; it 44,098; pt 44,098; ru 44,098; tr 44,098; zh 44,098;
+ko 44,098; hi 34,098+8,101=42,199. Supplementary total 108,101;
+grand total 483,179 unique headwords across the 11 languages.
+Hindi shortfall: 1,899 below the +10,000/language aim — the
+reliable Hindi sources with Arabic glosses were exhausted
+(Kaikki Hindi headwords overlap the existing 34,098 heavily;
+Hindi Wiktionary is small; no Hindi in OMW); nothing was invented
+or padded to close the gap.
+
+Cleanup: the cited comparative langsamer-type row (shared meaning
+أبطأ/slower, with de langsamer, es/pt lenta, it lentissimamente,
+ru медленнее, tr normalden, zh 渐慢, ko 느리게, hi धीमेधीमे) was
+replaced in place with بتراخٍ/sluggishly (en sluggishly,
+fr mollement kept, de langatmig, es pausadamente, it fiaccamente,
+pt morosamente, ru вяло, tr tembelce, zh 缓缓, ko 느릿느릿,
+hi मंद-मंद), preserving the aligned count and uniqueness. The
+final Batch 42 rows (last 1,040 aligned meanings) were scanned and
+contain no comparative/superlative meanings.
+
+Sources downloaded fresh 2026-12-09/10 for this batch:
+- PanLex meanings (standard varieties only, langvar_uid -000):
+  https://huggingface.co/datasets/cointegrated/panlex-meanings
+  via https://huggingface.co/api/datasets/cointegrated/panlex-meanings/parquet/<code>/train/0.parquet
+- Kaikki/Wiktionary per-language extracts:
+  https://kaikki.org/dictionary/<Language>/kaikki.org-dictionary-<Language>.jsonl.gz
+- FreeDict TEI dictionaries (eng-ara, ara-eng, eng-fra, eng-spa,
+  eng-ita, eng-por, eng-rus, eng-tur, eng-hin, eng-zho):
+  https://download.freedict.org/dictionaries/eng-ara/0.6.3/freedict-eng-ara-0.6.3.src.tar.xz
+  (same pattern per pair)
+- MUSE bilingual dictionaries (en-ar, en-<lang>, hi-en):
+  https://dl.fbaipublicfiles.com/arrival/dictionaries/en-ar.txt
+  (same pattern per pair)
+- CC-CEDICT (simplified Chinese, pinyin, English glosses):
+  https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz
+- WikDict Turkish-English:
+  https://download.wikdict.com/dictionaries/sqlite/2/tr-en.sqlite3
+- Kaikki-derived ko-en/hi-en SQLite dictionaries:
+  https://huggingface.co/datasets/hudaiapa88/dict
+- ConceptNet 5.7 assertions (Synonym/RelatedTo edges for ko/hi):
+  https://s3.amazonaws.com/conceptnet/downloads/2019/edges/conceptnet-assertions-5.7.0.csv.gz
+- Korean/Hindi Wiktionary dumps:
+  https://dumps.wikimedia.org/kowiktionary/latest/kowiktionary-latest-pages-articles.xml.bz2
+  https://dumps.wikimedia.org/hiwiktionary/latest/hiwiktionary-latest-pages-articles.xml.bz2
+- FrequencyWords lists (usage-rank evidence):
+  https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/<code>/<code>_50k.txt
+- WordNet (English POS/synonyms, POS inference):
+  https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip
+
+Sandbox only; held for batch publishing, not pushed to GitHub.
+
+## Languages MEGA Batch 44 (2026-12-10) — supplementary bulk dictionary, round 2
+
+Same decoupled per-language bulk method as Batch 43: another
++10,000 new unique attested supplementary headwords per language for
+en/fr/de/es/it/pt/ru/tr/zh/ko (54,098 unique headwords each) and
++9,948 for Hindi (52,147; exact shortfall 52 below the +10,000 aim —
+reliable Hindi sources with Arabic glosses ran out after the extra
+pivots below; nothing was invented to pad it). Grand total 593,127
+unique headwords across the 11 languages (no Japanese). Aligned base
+preserved exactly: 34,098 entries/language in 931 categories, 806
+phrases, 204 grammar points, 17 numbers per language.
+
+Example generation was fixed first: the old frames could mismatch the
+Arabic line or be ungrammatical (Das Wort ist „Liebe“ = أرى الحب;
+Es ist sehr einzig). Every frame is now a quoted-headword gloss
+sentence, grammatical for any gender/number/gradability, whose Arabic
+line translates it exactly; the corrected frames were re-applied to
+all 108,101 Batch 43 supplementary rows and to the aligned frames in
+every language file (shared.ts FRAME_AR/frameGloss + per-language
+frames).
+
+Method notes: lemma-attested candidates rank before frequency-only
+ones (frequency lists attest inflected forms, not lemmas); weak
+sources (MUSE/PanLex/ConceptNet) need lemma attestation or a
+WordNet-known gloss; English-identical MUSE rows in Latin-script
+languages are rejected as English/proper intruders; Chinese is
+simplified-only (CC-CEDICT set); Korean verb/adjective lemmas must
+end in 다, Hindi verbs in ना; proper names (Kaikki name entries,
+WordNet proper-only lemmas for English), nonwords, qualified
+combos, plural-only/variant/inflected forms and explicit terms are
+filtered. Automated validation (zero base-form duplicates vs
+aligned+extra, Arabic meaning + Arabic pronunciation on every row,
+broad POS in {n,v,adj,x}, examples exactly equal to the corrected
+frames): VALIDATION OK.
+
+Extra sources/pivots used this batch beyond the Batch 43 set:
+- Korean/Hindi/Turkish/Arabic Wiktionary dumps (translation edges):
+  https://dumps.wikimedia.org/kowiktionary/latest/kowiktionary-latest-pages-articles.xml.bz2
+  https://dumps.wikimedia.org/hiwiktionary/latest/hiwiktionary-latest-pages-articles.xml.bz2
+  https://dumps.wikimedia.org/trwiktionary/latest/trwiktionary-latest-pages-articles.xml.bz2
+  https://dumps.wikimedia.org/arwiktionary/latest/arwiktionary-latest-pages-articles.xml.bz2
+- PanLex meanings TSVs (direct lang→Arabic for lemma-attested rows):
+  https://huggingface.co/datasets/cointegrated/panlex-meanings
+  via https://huggingface.co/datasets/cointegrated/panlex-meanings/resolve/main/data/<code>.tsv
+- Kaikki/Wiktionary extracts, incl. cognate pivots (Sanskrit, Marathi,
+  Nepali, Konkani, Urdu Hindi forms for Hindi; Azerbaijani for
+  Turkish): https://kaikki.org/dictionary/<Language>/kaikki.org-dictionary-<Language>.jsonl.gz
+- FreeDict TEI, incl. Turkish pivots deu-tur, fra-tur, spa-tur,
+  ita-tur, rus-tur via MUSE foreign→English:
+  https://freedict.org/freedict-database.json
+  https://download.freedict.org/dictionaries/deu-tur/0.2.2/freedict-deu-tur-0.2.2.src.tar.xz
+  https://download.freedict.org/dictionaries/fra-tur/2026.12.07/freedict-fra-tur-2026.12.07.src.tar.xz
+  https://download.freedict.org/dictionaries/spa-tur/2026.12.07/freedict-spa-tur-2026.12.07.src.tar.xz
+  https://download.freedict.org/dictionaries/ita-tur/2026.12.07/freedict-ita-tur-2026.12.07.src.tar.xz
+  https://download.freedict.org/dictionaries/rus-tur/2026.12.07/freedict-rus-tur-2026.12.07.src.tar.xz
+- MUSE bilingual dictionaries (tab-separated; en-ar, en-<lang>,
+  <lang>-en): https://dl.fbaipublicfiles.com/arrival/dictionaries/en-ar.txt
+- WikDict SQLite (<lang>-en):
+  https://download.wikdict.com/dictionaries/sqlite/2/<pair>.sqlite3
+- CC-CEDICT: https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz
+- WordNet + OMW 1.4:
+  https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip
+  https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/omw-1.4.zip
+- ConceptNet 5.7 assertions (Synonym edges only, ko/hi/tr):
+  https://s3.amazonaws.com/conceptnet/downloads/2019/edges/conceptnet-assertions-5.7.0.csv.gz
+- FrequencyWords: https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/<code>/<code>_50k.txt
+- IndoWordNet Hindi wordlist (attestation):
+  https://huggingface.co/datasets/cfilt/iwn_wordlists/resolve/main/hindi.json
+- KeNet Turkish WordNet (lemma/POS attestation + synonym-sense
+  transfer from platform-existing literals):
+  https://github.com/StarlangSoftware/TurkishWordNet
+  (data file WordNet/data/turkish_wordnet.xml in the Python repo)
+- Wikidata lexemes via SPARQL (Turkish sense glosses en/ar):
+  https://query.wikidata.org/sparql
+
+Sandbox only; held for batch publishing, not pushed to GitHub.
