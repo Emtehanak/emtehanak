@@ -33,6 +33,7 @@
 // ============================================================================
 
 import { edgeSynthesize } from "./edgeTts";
+import type { TtsLang } from "./ttsVoices";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabasePublic";
 
 const FN_URL = `${SUPABASE_URL}/functions/v1/tts`;
@@ -47,9 +48,27 @@ const FN_TIMEOUT_MS = 22_000;
 let fnMissingUntil = 0;
 let fnDownUntil = 0;
 
-type FnResult = { kind: "ok"; url: string } | { kind: "missing" } | { kind: "fail" };
+type FnResult =
+  | { kind: "ok"; url: string }
+  | { kind: "missing" }
+  | { kind: "outdated" }
+  | { kind: "fail" };
 
-async function fnAttempt(text: string, lang: "ar" | "en"): Promise<FnResult> {
+/** Languages beyond Arabic/English need the updated `tts` Edge
+ *  Function (supabase/functions/tts): the previously deployed
+ *  version only knows ar/en and silently voices EVERY other lang
+ *  with the Arabic voice — verified live 2026-12-08 (a French and a
+ *  Japanese request returned the same Arabic-voice MP3). Teaching a
+ *  student French pronounced by an Arabic voice is worse than no
+ *  audio, so the updated function stamps every answer with an
+ *  `X-Voice-Lang` header and this client REFUSES function audio for
+ *  a new language unless the header proves the right voice spoke.
+ *  Until the owner redeploys the function, those languages fall
+ *  through to the direct Edge path (which speaks them correctly in
+ *  Microsoft Edge) and otherwise report failure honestly. */
+let fnOutdatedUntil = 0;
+
+async function fnAttempt(text: string, lang: TtsLang): Promise<FnResult> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), FN_TIMEOUT_MS);
   try {
@@ -65,6 +84,10 @@ async function fnAttempt(text: string, lang: "ar" | "en"): Promise<FnResult> {
     });
     if (res.status === 404 || res.status === 501) return { kind: "missing" };
     if (!res.ok) return { kind: "fail" };
+    if (lang !== "ar" && lang !== "en" && res.headers.get("x-voice-lang") !== lang) {
+      try { await res.body?.cancel(); } catch { /* already closed */ }
+      return { kind: "outdated" };
+    }
     const blob = await res.blob();
     if (blob.size === 0) return { kind: "fail" };
     return { kind: "ok", url: URL.createObjectURL(blob) };
@@ -75,8 +98,9 @@ async function fnAttempt(text: string, lang: "ar" | "en"): Promise<FnResult> {
   }
 }
 
-async function fnSynthesize(text: string, lang: "ar" | "en"): Promise<string | null> {
+async function fnSynthesize(text: string, lang: TtsLang): Promise<string | null> {
   if (Date.now() < fnMissingUntil || Date.now() < fnDownUntil) return null;
+  if (lang !== "ar" && lang !== "en" && Date.now() < fnOutdatedUntil) return null;
   // Three attempts with growing backoff: the function's cold start,
   // a dropped request or a brief upstream resource squeeze must not
   // cost the student the natural voice for this sentence — a single
@@ -91,6 +115,14 @@ async function fnSynthesize(text: string, lang: "ar" | "en"): Promise<string | n
     }
     if (r.kind === "missing") {
       fnMissingUntil = Date.now() + 60_000;
+      return null;
+    }
+    if (r.kind === "outdated") {
+      // The deployed function predates the languages section. Do not
+      // keep asking it for new languages (every answer would be the
+      // Arabic voice); recheck in a few minutes in case the owner
+      // redeploys it mid-session.
+      fnOutdatedUntil = Date.now() + 5 * 60_000;
       return null;
     }
     if (attempt < 2) await new Promise((res) => window.setTimeout(res, attempt === 0 ? 600 : 1500));
@@ -123,7 +155,7 @@ function evictIfNeeded(): void {
  * the last resort). Successes are cached per exact text; failures
  * are NOT cached, so asking again really retries the chain.
  */
-export function neuralSynthesize(text: string, lang: "ar" | "en"): Promise<string | null> {
+export function neuralSynthesize(text: string, lang: TtsLang): Promise<string | null> {
   const clean = text.replace(/\s+/g, " ").trim().slice(0, 280);
   if (!clean) return Promise.resolve(null);
   const key = `${lang}|${clean}`;

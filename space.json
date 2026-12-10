@@ -2,7 +2,7 @@
   "entry": "client/dist/index.html",
   "managedCronJobs": [],
   "name": "منصة امتحانك",
-  "platformVersion": 32,
+  "platformVersion": 33,
   "runtime": "typescript",
   "slug": "mns-mthnk-2"
 }

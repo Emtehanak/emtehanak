@@ -33,8 +33,16 @@
 //      (TrustedClientToken query parameter)
 //   2. api.msedgeservices.com …/cognitiveservices/websocket/v1
 //      (Ocp-Apim-Subscription-Key query parameter)
-// Voices: ar-EG-SalmaNeural (real Egyptian Arabic neural voice) and
-// en-US-AvaNeural — the same voices the client-side path used.
+// Voices: ar-EG-SalmaNeural (real Egyptian Arabic neural voice),
+// en-US-AvaNeural, and — since the languages section (تعليم اللغات,
+// 2026-12-08) — a native neural voice for French, German, Spanish,
+// Italian, Portuguese, Russian, Turkish, Mandarin Chinese,
+// Korean and Hindi (see VOICES below; mirrors
+// client/src/ttsVoices.ts). Every answer is stamped X-Voice-Lang so
+// the client can prove the right voice spoke: the previous
+// deployment voiced every unknown lang with the Arabic voice, and
+// the client now refuses such audio for the new languages until
+// this updated file is redeployed (one paste, see REDEPLOY below).
 //
 // ROUND 4 — BOUNDED RESOURCE USE (2026-12-05): after the round-3
 // redeploy, a live POST with the site's own anon key ran ~2.5
@@ -119,9 +127,23 @@ const UPSTREAMS: { host: string; path: string; authParam: string }[] = [
     authParam: "Ocp-Apim-Subscription-Key",
   },
 ];
+// Every language the platform speaks, each with its own native
+// neural voice. This table mirrors client/src/ttsVoices.ts — keep
+// the two in sync. The languages section (تعليم اللغات) speaks
+// French with a French voice, Korean with a Korean voice, etc.
 const VOICES: Record<string, { voice: string; xmlLang: string }> = {
   ar: { voice: "ar-EG-SalmaNeural", xmlLang: "ar-EG" },
   en: { voice: "en-US-AvaNeural", xmlLang: "en-US" },
+  fr: { voice: "fr-FR-DeniseNeural", xmlLang: "fr-FR" },
+  de: { voice: "de-DE-KatjaNeural", xmlLang: "de-DE" },
+  es: { voice: "es-ES-ElviraNeural", xmlLang: "es-ES" },
+  it: { voice: "it-IT-ElsaNeural", xmlLang: "it-IT" },
+  pt: { voice: "pt-BR-FranciscaNeural", xmlLang: "pt-BR" },
+  ru: { voice: "ru-RU-SvetlanaNeural", xmlLang: "ru-RU" },
+  tr: { voice: "tr-TR-EmelNeural", xmlLang: "tr-TR" },
+  zh: { voice: "zh-CN-XiaoxiaoNeural", xmlLang: "zh-CN" },
+  ko: { voice: "ko-KR-SunHiNeural", xmlLang: "ko-KR" },
+  hi: { voice: "hi-IN-SwaraNeural", xmlLang: "hi-IN" },
 };
 
 // ---------- resource envelope (round 4 — see the header note) ----------
@@ -165,6 +187,10 @@ const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  // The client checks X-Voice-Lang to prove the right language's
+  // voice spoke (an older deployment of this function voiced every
+  // unknown lang with the Arabic voice).
+  "Access-Control-Expose-Headers": "x-voice-lang",
 };
 
 function json(status: number, body: unknown): Response {
@@ -711,7 +737,7 @@ const textDecoder = new TextDecoder();
 async function synthesizeOn(
   upstream: typeof UPSTREAMS[number],
   text: string,
-  lang: "ar" | "en",
+  lang: string,
   gec: string,
   deadline: Deadline,
 ): Promise<Uint8Array<ArrayBuffer>> {
@@ -769,7 +795,7 @@ async function synthesizeOn(
   }
 }
 
-async function synthesize(text: string, lang: "ar" | "en"): Promise<Uint8Array<ArrayBuffer>> {
+async function synthesize(text: string, lang: string): Promise<Uint8Array<ArrayBuffer>> {
   const total = new Deadline(Date.now() + TOTAL_DEADLINE_MS);
   const gec = secMsGecV2Cached();
   const failures: string[] = [];
@@ -791,8 +817,9 @@ async function synthesize(text: string, lang: "ar" | "en"): Promise<Uint8Array<A
 // anonymous open proxy for arbitrary callers who never saw the site.
 // The anon key is public by design — it is printed in the site's own
 // bundle — so this gate is an abuse deterrent, not a credential
-// check; the real abuse limits are unchanged (POST only, ar/en
-// only, text capped at 500 chars, bounded synthesis time).
+// check; the real abuse limits are unchanged (POST only, the fixed
+// VOICES language list only, text capped at 500 chars, bounded
+// synthesis time).
 //
 // A presented key is accepted when EITHER:
 //   1. it exactly matches the SUPABASE_ANON_KEY Supabase injected
@@ -853,13 +880,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json(400, { error: "bad_json" });
   }
   const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim().slice(0, 500) : "";
-  const lang = body.lang === "en" ? "en" : "ar";
+  const lang = typeof body.lang === "string" && body.lang in VOICES ? body.lang : "ar";
   if (!text) return json(400, { error: "empty_text" });
   try {
     const mp3 = await synthesize(text, lang);
     return new Response(mp3, {
       status: 200,
-      headers: { ...CORS, "Content-Type": "audio/mpeg", "Cache-Control": "no-store" },
+      headers: {
+        ...CORS,
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "no-store",
+        "X-Voice-Lang": lang,
+      },
     });
   } catch (e) {
     return json(502, { error: e instanceof Error ? e.message.slice(0, 200) : "synthesis_failed" });
