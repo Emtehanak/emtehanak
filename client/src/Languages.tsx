@@ -24,6 +24,12 @@
 // paying real account points through recordChallengeResult
 // (kind "languages", 2 points per correct answer). Progress and
 // per-language badges persist on the device.
+//
+// Dictionaries download ONCE per language on first open and are
+// saved on the device (Cache Storage / IndexedDB, see
+// languages/index.ts): later opens are instant and dictionary
+// search works offline. Opening this section downloads nothing;
+// «تنزيل كل اللغات» and clear-cache live on the home cards page.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -42,6 +48,7 @@ Shapes, Smartphone, Smile, Snail,
 Snowflake, Soup, Sparkles, Squirrel, Star, Stethoscope, Store, Sun, Ticket,
 TrainFront, TreePine, Trophy, Type, Umbrella, Users, UtensilsCrossed,
 Volume2, Watch, Waves, Wheat, Wind, Wrench, X, Zap,
+CheckCircle2, Download, Trash2, WifiOff,
 type LucideIcon,
 } from "lucide-react";
 import { api } from "./api";
@@ -49,8 +56,11 @@ import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import { neuralSynthesize } from "./neuralTts";
 import {
-CATEGORIES, LANGUAGES, NUMBER_VALUES, PHRASE_MEANINGS, countsOf, loadLanguages, parseEntry,
-vocabOf, type LanguageData, type VocabEntry,
+CATEGORIES, DICT_INFO, LANGUAGE_METAS, LANGUAGES, NUMBER_VALUES, PHRASE_MEANINGS,
+SHARED_DOWNLOAD_BYTES, allLanguagesLoaded, clearDictCache, dictCacheStatus,
+isLanguageLoaded, loadAllLanguages, loadLanguage, loadedLanguage, parseEntry,
+vocabOf, type DictCacheStatus, type DictProgress, type LanguageData,
+type LanguageMeta, type VocabEntry,
 } from "./languages/index";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
@@ -58,6 +68,11 @@ const arDigits = (s: string) =>
   s.replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)] ?? d);
 const fmtNum = (lang: Lang, n: number) =>
   lang === "ar" ? arDigits(String(n)) : String(n);
+/** Approximate megabytes for download sizes (one decimal). */
+const fmtMB = (lang: Lang, bytes: number) => {
+  const mb = (bytes / 1_000_000).toFixed(1);
+  return lang === "ar" ? `${arDigits(mb)} ميجا` : `${mb} MB`;
+};
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -798,16 +813,21 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
   const [listenScore, setListenScore] = useState({ right: 0, total: 0 });
   const [dictSeed, setDictSeed] = useState(0);
   const [dictResult, setDictResult] = useState<boolean | null>(null);
-  const [dataReady, setDataReady] = useState(LANGUAGES.length > 0);
-  const [dataError, setDataError] = useState(false);
+  // Local dictionary cache state: which languages are saved on
+  // this device, and any in-flight first-time download.
+  const [cacheStatus, setCacheStatus] = useState<Record<string, DictCacheStatus>>({});
+  const [downloading, setDownloading] = useState<
+    { id: string; progress: DictProgress | null } | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [storageNote, setStorageNote] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    let live = true;
-    loadLanguages()
-      .then(() => { if (live) setDataReady(true); })
-      .catch(() => { if (live) setDataError(true); });
-    return () => { live = false; };
+  const refreshCacheStatus = useCallback(() => {
+    dictCacheStatus().then(setCacheStatus).catch(() => { /* status is best-effort */ });
   }, []);
+  useEffect(() => { refreshCacheStatus(); }, [refreshCacheStatus]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -822,11 +842,15 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
     });
   };
 
-  const totalWords = LANGUAGES.reduce((n, l) => n + countsOf(l).vocab, 0);
-  const totalUnique = LANGUAGES.reduce((n, l) => n + countsOf(l).uniqueHeadwords, 0);
+  const totalWords = LANGUAGE_METAS.reduce((n, m) => n + (DICT_INFO[m.id]?.vocab ?? 0), 0);
+  const totalUnique = LANGUAGE_METAS.reduce((n, m) => n + (DICT_INFO[m.id]?.uniqueHeadwords ?? 0), 0);
   const examsDone = Object.keys(store.best).length;
+  const cachedCount = LANGUAGE_METAS.filter((m) => cacheStatus[m.id]?.cached).length;
+  const totalDownloadBytes =
+    LANGUAGE_METAS.reduce((n, m) => n + (DICT_INFO[m.id]?.downloadBytes ?? 0), 0)
+    + SHARED_DOWNLOAD_BYTES;
 
-  const openLanguage = (data: LanguageData) => {
+  const enterLanguage = (data: LanguageData) => {
     setSelected(data);
     setTab("letters");
     setSearch("");
@@ -835,6 +859,79 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
     setListenPicked(null);
     setDictResult(null);
     speaker.stop();
+  };
+
+  /** Open a language: instant from the device cache/memory when it
+   *  was downloaded before; otherwise download it once (progress
+   *  screen) and save it on the device for every later open. */
+  const openLanguage = (meta: LanguageMeta) => {
+    setDownloadError(null);
+    setStorageNote(null);
+    const ready = loadedLanguage(meta.id);
+    if (ready) { enterLanguage(ready); return; }
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setDownloading({ id: meta.id, progress: null });
+    loadLanguage(meta.id, (progress) => {
+      setDownloading((d) => (d && d.id === meta.id ? { id: meta.id, progress } : d));
+    }, ctrl.signal)
+      .then((res) => {
+        setDownloading(null);
+        refreshCacheStatus();
+        if (!res.stored) {
+          setStorageNote(L(lang,
+            "اشتغل القاموس، لكن الجهاز رفض حفظه (مساحة ممتلئة أو تخزين محظور) — سيُحمّل مرة أخرى في الزيارة القادمة.",
+            "The dictionary works, but the device refused to save it (full storage or blocked) — it will download again next visit."));
+        }
+        enterLanguage(res.data);
+      })
+      .catch((e: unknown) => {
+        setDownloading(null);
+        refreshCacheStatus();
+        if ((e as { name?: string })?.name === "AbortError") return;
+        setDownloadError(meta.id);
+      });
+  };
+
+  /** «تنزيل كل اللغات»: sequential, cancellable, explicit only. */
+  const downloadAll = () => {
+    setDownloadError(null);
+    setStorageNote(null);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setDownloading({ id: "all", progress: null });
+    loadAllLanguages((progress) => {
+      setDownloading((d) => (d && d.id === "all" ? { id: "all", progress } : d));
+    }, ctrl.signal)
+      .then((results) => {
+        setDownloading(null);
+        refreshCacheStatus();
+        if (results.some((r) => !r.stored)) {
+          setStorageNote(L(lang,
+            "بعض القواميس لم تُحفظ على الجهاز (مساحة ممتلئة أو تخزين محظور) — ستُحمّل مرة أخرى عند الحاجة.",
+            "Some dictionaries could not be saved on the device (full storage or blocked) — they will download again when needed."));
+        }
+      })
+      .catch((e: unknown) => {
+        setDownloading(null);
+        refreshCacheStatus();
+        if ((e as { name?: string })?.name === "AbortError") return;
+        setDownloadError("all");
+      });
+  };
+
+  const cancelDownload = () => { abortRef.current?.abort(); };
+
+  const clearCache = () => {
+    setClearing(true);
+    clearDictCache()
+      .then(() => {
+        setConfirmClear(false);
+        setSelected(null);
+        refreshCacheStatus();
+      })
+      .catch(() => { /* indicators refresh below either way */ })
+      .finally(() => { setClearing(false); refreshCacheStatus(); });
   };
 
   const header = (title: string, onBack: () => void) => (
@@ -864,27 +961,104 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
     </p>
   );
 
-  // Dictionary asset files load on open (see languages/index.ts).
-  if (!dataReady) {
+  // First-time download progress (per language, or download-all).
+  // Cached languages never see this screen: they open instantly
+  // from the device, online or offline.
+  if (downloading) {
+    const prog = downloading.progress;
+    const meta = LANGUAGE_METAS.find((m) => m.id === (prog?.langId ?? downloading.id));
+    const pct = prog && prog.totalBytes > 0
+      ? Math.min(100, Math.round((prog.loadedBytes / prog.totalBytes) * 100))
+      : 0;
+    const approxBytes = meta
+      ? (DICT_INFO[meta.id]?.downloadBytes ?? 0) + SHARED_DOWNLOAD_BYTES
+      : totalDownloadBytes;
+    const fromDevice = prog?.phase === "cache";
     return (
-      <main className="screen-in mx-auto flex min-h-dvh w-full max-w-2xl flex-col items-center justify-center gap-4 px-4 pb-10 pt-safe text-center">
-        {dataError ? (
-          <>
-            <p className="text-base text-ink">{L(lang, "تعذر تحميل بيانات اللغات. تحقق من الاتصال وحاول مرة أخرى.", "Could not load the language data. Check your connection and try again.")}</p>
-            <button type="button" className="rounded-full bg-accent px-5 py-2 font-bold text-white"
-              onClick={() => { setDataError(false); loadLanguages().then(() => setDataReady(true)).catch(() => setDataError(true)); }}>
-              {L(lang, "حاول مرة أخرى", "Try again")}
-            </button>
-            <button type="button" className="text-dim underline" onClick={onClose}>
-              {L(lang, "رجوع", "Back")}
-            </button>
-          </>
-        ) : (
-          <p className="text-base text-dim">{L(lang, "جارٍ تحميل القاموس…", "Loading the dictionary…")}</p>
-        )}
+      <main className="screen-in mx-auto w-full max-w-2xl px-4 pb-10 pt-safe">
+        {header(L(lang, "تعليم اللغات", "Learn Languages"), cancelDownload)}
+        <section className="rounded-3xl border border-line bg-surface p-5 text-center shadow-sm"
+          role="status" aria-live="polite">
+          <Download className="mx-auto h-10 w-10 text-accent" />
+          <h2 className="mt-2 font-display text-lg font-black text-ink">
+            {downloading.id === "all"
+              ? L(lang, "جارٍ تنزيل كل اللغات…", "Downloading all languages…")
+              : fromDevice
+                ? L(lang, `جارٍ فتح قاموس ${meta?.nameAr ?? ""} من جهازك…`,
+                    `Opening the ${meta?.nameEn ?? ""} dictionary from your device…`)
+                : L(lang, `جارٍ تنزيل قاموس ${meta?.nameAr ?? ""}…`,
+                    `Downloading the ${meta?.nameEn ?? ""} dictionary…`)}
+          </h2>
+          {downloading.id === "all" && prog && meta && (
+            <p className="mt-1 text-sm font-bold text-dim">
+              {L(lang, meta.nameAr, meta.nameEn)} · {fmtNum(lang, prog.langIndex + 1)}/{fmtNum(lang, prog.langCount)}
+            </p>
+          )}
+          <div className="mx-auto mt-4 h-3.5 w-full max-w-md overflow-hidden rounded-full"
+            style={{ background: "var(--surface-2)" }}
+            role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+            aria-label={L(lang, "تقدم التنزيل", "Download progress")}>
+            <div className="h-full rounded-full transition-all duration-300"
+              style={{ width: `${Math.max(pct, 2)}%`, background: "var(--accent)" }} />
+          </div>
+          <p className="mt-2 font-display text-base font-black text-ink">
+            {fmtNum(lang, pct)}٪
+            {!fromDevice && prog?.phase !== "parse" && (
+              <span className="text-sm font-bold text-dim">
+                {" "}· {fmtMB(lang, (pct / 100) * approxBytes)} / {fmtMB(lang, approxBytes)}
+              </span>
+            )}
+          </p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-dim">
+            {prog?.phase === "parse"
+              ? L(lang, "جارٍ تجهيز القاموس…", "Preparing the dictionary…")
+              : fromDevice
+                ? L(lang, "القاموس محفوظ على جهازك، فلا حاجة للاتصال.",
+                    "The dictionary is saved on your device, so no connection is needed.")
+                : L(lang,
+                    "التنزيل يحدث مرة واحدة فقط: بعدها يُحفظ القاموس على جهازك ويفتح فورًا كل مرة، ويعمل البحث فيه حتى بدون نت.",
+                    "This download happens only once: afterwards the dictionary is saved on your device, opens instantly every time, and search works even offline.")}
+          </p>
+          <button type="button" onClick={cancelDownload}
+            className="mt-4 rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink">
+            {L(lang, "إلغاء التنزيل", "Cancel download")}
+          </button>
+        </section>
       </main>
     );
   }
+
+  const downloadErrorNote = downloadError && (
+    <section className="rounded-3xl border border-line p-4 shadow-sm" role="alert"
+      style={{ background: "var(--gold-soft)" }}>
+      <p className="flex items-start gap-2 text-sm font-bold leading-relaxed text-ink">
+        <WifiOff className="mt-0.5 h-5 w-5 shrink-0" />
+        {L(lang,
+          "تعذر تنزيل القاموس — تحقق من الاتصال وحاول مرة أخرى. القواميس المحمّلة على جهازك من قبل تعمل بدون نت.",
+          "Could not download the dictionary — check your connection and try again. Dictionaries already saved on your device work offline.")}
+      </p>
+      <div className="mt-3 flex gap-2">
+        <button type="button"
+          onClick={() => {
+            const id = downloadError;
+            setDownloadError(null);
+            if (id === "all") downloadAll();
+            else {
+              const meta = LANGUAGE_METAS.find((m) => m.id === id);
+              if (meta) openLanguage(meta);
+            }
+          }}
+          className="rounded-full px-5 py-2.5 font-display text-sm font-black"
+          style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+          {L(lang, "حاول مرة أخرى", "Try again")}
+        </button>
+        <button type="button" onClick={() => setDownloadError(null)}
+          className="rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink">
+          {L(lang, "إغلاق", "Dismiss")}
+        </button>
+      </div>
+    </section>
+  );
 
   // ---------------- mixed exam page ----------------
   if (mixedOpen) {
@@ -893,10 +1067,32 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
         {header(L(lang, "امتحان اللغات المختلط", "Mixed Languages Exam"), () => setMixedOpen(false))}
         <div className="flex flex-col gap-4">
           {audioNote}
-          <ExamRunner lang={lang} token={token} speaker={speaker}
-            title={L(lang, "امتحان كل اللغات", "All-Languages Exam")}
-            build={buildMixedExam}
-            onDone={(pct) => update((s) => ({ ...s, mixedBest: Math.max(s.mixedBest, pct) }))} />
+          {downloadErrorNote}
+          {allLanguagesLoaded() ? (
+            <ExamRunner lang={lang} token={token} speaker={speaker}
+              title={L(lang, "امتحان كل اللغات", "All-Languages Exam")}
+              build={buildMixedExam}
+              onDone={(pct) => update((s) => ({ ...s, mixedBest: Math.max(s.mixedBest, pct) }))} />
+          ) : (
+            <section className="rounded-3xl border border-line bg-surface p-5 text-center shadow-sm">
+              <Trophy className="mx-auto h-10 w-10 text-accent" />
+              <h2 className="mt-2 font-display text-lg font-black text-ink">
+                {L(lang, "امتحان كل اللغات", "All-Languages Exam")}
+              </h2>
+              <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-dim">
+                {L(lang,
+                  `هذا الامتحان يسأل من اللغات الإحدى عشرة كلها، فيحتاج قواميسها على جهازك (${fmtNum(lang, cachedCount)}/${fmtNum(lang, LANGUAGE_METAS.length)} محمّلة الآن). التنزيل مرة واحدة فقط، وبعدها يعمل الامتحان والبحث بدون نت.`,
+                  `This exam asks from all eleven languages, so it needs their dictionaries on your device (${cachedCount}/${LANGUAGE_METAS.length} downloaded now). It downloads once; afterwards the exam and search work offline.`)}
+              </p>
+              <button type="button" onClick={downloadAll}
+                className="mt-4 inline-flex items-center gap-2 rounded-full px-6 py-3 font-display text-base font-black"
+                style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+                <Download className="h-5 w-5" />
+                {L(lang, `تنزيل كل اللغات (${fmtMB(lang, totalDownloadBytes)})`,
+                  `Download all languages (${fmtMB(lang, totalDownloadBytes)})`)}
+              </button>
+            </section>
+          )}
         </div>
       </main>
     );
@@ -918,21 +1114,82 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
               <Trophy className="h-4 w-4 shrink-0 text-accent" />
               <div className="h-2.5 flex-1 rounded-full" style={{ background: "var(--surface-2)" }}>
                 <div className="h-2.5 rounded-full transition-all duration-500"
-                  style={{ width: `${(examsDone / LANGUAGES.length) * 100}%`, background: "var(--accent)" }} />
+                  style={{ width: `${(examsDone / LANGUAGE_METAS.length) * 100}%`, background: "var(--accent)" }} />
               </div>
               <span className="text-sm font-bold text-dim">
-                {fmtNum(lang, examsDone)}/{fmtNum(lang, LANGUAGES.length)} {L(lang, "لغة امتُحنت", "languages examined")}
+                {fmtNum(lang, examsDone)}/{fmtNum(lang, LANGUAGE_METAS.length)} {L(lang, "لغة امتُحنت", "languages examined")}
               </span>
             </div>
             {examsDone >= 6 && (
               <p className="pop-in mt-3 flex items-center gap-2 rounded-2xl p-3 font-display text-sm font-black text-ink"
                 style={{ background: "var(--gold-soft)" }} role="status">
                 <Award className="h-5 w-5 shrink-0" style={{ color: "var(--gold)" }} />
-                {examsDone >= LANGUAGES.length
+                {examsDone >= LANGUAGE_METAS.length
                   ? L(lang, "شارة «سفير اللغات» — امتحنت في اللغات الإحدى عشرة كلها!", "The “Languages Ambassador” badge — you examined in all eleven languages!")
                   : L(lang, "شارة «رحّالة اللغات» — امتحنت في ست لغات أو أكثر!", "The “Languages Traveller” badge — six or more languages examined!")}
               </p>
             )}
+          </section>
+
+          {downloadErrorNote}
+          {storageNote && (
+            <p className="rounded-2xl p-3 text-sm font-bold text-ink" role="alert"
+              style={{ background: "var(--gold-soft)" }}>
+              {storageNote}
+            </p>
+          )}
+
+          <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm"
+            aria-label={L(lang, "القواميس على الجهاز", "Dictionaries on this device")}>
+            <p className="flex items-center gap-2 font-display text-sm font-black text-ink">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" />
+              {L(lang,
+                `القواميس المحمّلة على جهازك: ${fmtNum(lang, cachedCount)} من ${fmtNum(lang, LANGUAGE_METAS.length)}`,
+                `Dictionaries saved on your device: ${cachedCount} of ${LANGUAGE_METAS.length}`)}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-dim">
+              {L(lang,
+                "كل لغة تُنزّل مرة واحدة فقط عند أول فتح لها، ثم تُحفظ على الجهاز وتفتح فورًا كل مرة ويعمل البحث فيها بدون نت. لن يُنزّل شيء تلقائيًا.",
+                "Each language downloads only once, the first time you open it, then stays saved on the device: instant opens and offline search. Nothing downloads automatically.")}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {cachedCount < LANGUAGE_METAS.length && (
+                <button type="button" onClick={downloadAll}
+                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 font-display text-sm font-black"
+                  style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+                  <Download className="h-4 w-4" />
+                  {L(lang, `تنزيل كل اللغات (${fmtMB(lang, totalDownloadBytes)})`,
+                    `Download all languages (${fmtMB(lang, totalDownloadBytes)})`)}
+                </button>
+              )}
+              {cachedCount > 0 && !confirmClear && (
+                <button type="button" onClick={() => setConfirmClear(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink">
+                  <Trash2 className="h-4 w-4" />
+                  {L(lang, "مسح القواميس المحمّلة", "Clear downloaded dictionaries")}
+                </button>
+              )}
+              {confirmClear && (
+                <>
+                  <span className="w-full text-sm font-bold text-ink" role="alert">
+                    {L(lang,
+                      "سيُمسح كل قاموس محمّل من الجهاز، وستحتاج اللغات للتنزيل من جديد عند فتحها. متأكد؟",
+                      "Every downloaded dictionary will be removed from the device and languages will download again when opened. Are you sure?")}
+                  </span>
+                  <button type="button" onClick={clearCache} disabled={clearing}
+                    className="rounded-full px-4 py-2.5 font-display text-sm font-black disabled:opacity-50"
+                    style={{ background: "var(--bad)", color: "#fff" }}>
+                    {clearing
+                      ? L(lang, "جارٍ المسح…", "Clearing…")
+                      : L(lang, "نعم، امسحها", "Yes, clear them")}
+                  </button>
+                  <button type="button" onClick={() => setConfirmClear(false)} disabled={clearing}
+                    className="rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink">
+                    {L(lang, "إلغاء", "Cancel")}
+                  </button>
+                </>
+              )}
+            </div>
           </section>
 
           <button type="button" onClick={() => setMixedOpen(true)}
@@ -952,8 +1209,15 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
           </button>
 
           <div className="grid grid-cols-2 gap-3">
-            {LANGUAGES.map((data) => {
-              const counts = countsOf(data);
+            {LANGUAGE_METAS.map((data) => {
+              const info = DICT_INFO[data.id];
+              const counts = {
+                uniqueHeadwords: info?.uniqueHeadwords ?? 0,
+                vocab: info?.vocab ?? 0,
+                scriptItems: data.script.reduce(
+                  (n, sec) => n + sec.items.filter((it) => it[0] !== "").length, 0),
+              };
+              const cached = cacheStatus[data.id]?.cached ?? isLanguageLoaded(data.id);
               const best = store.best[data.id];
               const badge = badgeOf(best);
               return (
@@ -981,6 +1245,22 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
                     <span className="mt-1.5 block text-xs font-bold text-dim">
                       {fmtNum(lang, counts.uniqueHeadwords)} {L(lang, "كلمة فريدة", "unique words")} · {fmtNum(lang, counts.vocab)} {L(lang, "مدخل", "entries")} · {fmtNum(lang, counts.scriptItems)} {L(lang, "حرف/رمز", "letters")}
                     </span>
+                    <span className="mt-1.5 flex items-center gap-1 text-xs font-black"
+                      style={{ color: cached ? "var(--good)" : "var(--dim)" }}>
+                      {cached ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          {L(lang, "محمّل على الجهاز ✓", "Saved on device ✓")}
+                          {" · "}{fmtMB(lang, info?.downloadBytes ?? 0)}
+                        </>
+                      ) : (
+                        <>
+                          <Download className="h-3.5 w-3.5 shrink-0" />
+                          {L(lang, "يُحمّل أول مرة فقط", "Downloads once, first open")}
+                          {" · "}{fmtMB(lang, (info?.downloadBytes ?? 0) + (cachedCount > 0 ? 0 : SHARED_DOWNLOAD_BYTES))}
+                        </>
+                      )}
+                    </span>
                     {best !== undefined ? (
                       <span className="mt-1.5 flex items-center gap-1 text-xs font-black"
                         style={{ color: badge?.color ?? "var(--dim)" }}>
@@ -1005,8 +1285,16 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
 
   // ---------------- one language ----------------
   const data = selected;
-  const vocab = vocabOf(data);
-  const counts = countsOf(data);
+  const needsVocab = tab === "vocab" || tab === "writing" || tab === "listening" || tab === "exam";
+  const vocab = needsVocab ? vocabOf(data) : [];
+  const dictInfo = DICT_INFO[data.id];
+  const counts = {
+    uniqueHeadwords: dictInfo?.uniqueHeadwords ?? 0,
+    vocab: dictInfo?.vocab ?? 0,
+    extra: dictInfo?.extra ?? data.extra.length,
+    numbers: data.numbers.length,
+    phrases: data.phrases.length,
+  };
   const tabs: { id: Tab; ar: string; en: string; icon: LucideIcon }[] = [
     { id: "letters", ar: "الحروف", en: "Letters", icon: Type },
     { id: "numbers", ar: "الأرقام", en: "Numbers", icon: Hash },
@@ -1019,7 +1307,7 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
   ];
 
   const searchNorm = search.trim().toLowerCase();
-  const visibleVocab = searchNorm
+  const visibleVocab = tab !== "vocab" ? [] : searchNorm
     ? vocab.filter((v) =>
         v.word.toLowerCase().includes(searchNorm) ||
         v.translit.toLowerCase().includes(searchNorm) ||
@@ -1027,18 +1315,21 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
         v.meaningEn.toLowerCase().includes(searchNorm))
     : vocab.filter((v) => v.categoryId === category);
 
-  const listenWord = vocab[(listenSeed * 37 + 11) % vocab.length]!;
+  // Only rendered on the listening tab, where vocab is built.
+  const listenWord = vocab[(listenSeed * 37 + 11) % Math.max(1, vocab.length)]!;
   // Options must stay put while the student chooses — derived
   // deterministically from the seed, never reshuffled by an
   // unrelated re-render.
   const listenOptions = (() => {
+    if (!vocab.length) return [];
     const pool = [...new Set(vocab.map((v) => v.meaningAr).filter((m) => m !== listenWord.meaningAr))];
     const start = (listenSeed * 29 + 5) % pool.length;
     const opts = [0, 1, 2].map((i) => pool[(start + i * 47) % pool.length]!);
     opts.splice(listenSeed % 4, 0, listenWord.meaningAr);
     return opts;
   })();
-  const dictWord = vocab[(dictSeed * 53 + 7) % vocab.length]!;
+  // Only rendered on the writing tab, where vocab is built.
+  const dictWord = vocab[(dictSeed * 53 + 7) % Math.max(1, vocab.length)]!;
   // Traceable glyphs: "A a" charts trace the capital, single
   // letters/characters trace as themselves; long sound labels
   // (digraphs longer than 2) stay in the chart only.
@@ -1087,6 +1378,12 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
         </nav>
 
         {audioNote}
+        {storageNote && (
+          <p className="rounded-2xl p-3 text-sm font-bold text-ink" role="alert"
+            style={{ background: "var(--gold-soft)" }}>
+            {storageNote}
+          </p>
+        )}
 
         {tab === "letters" && (
           <div className="flex flex-col gap-4">
