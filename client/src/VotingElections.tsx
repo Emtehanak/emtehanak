@@ -27,21 +27,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, BarChart3, BookOpen, Check, ChevronLeft, ChevronRight, Flag,
-  GraduationCap, Landmark, Lightbulb, Map as MapIcon, Moon, RotateCcw,
-  Scale, ShieldCheck, Sun, Trophy, Users, Vote, X,
+Award, BarChart3, BookOpen, Check, ChevronLeft, ChevronRight, Flag,
+GraduationCap, Landmark, Lightbulb, Map as MapIcon, Moon, RotateCcw,
+Scale, ShieldCheck, Sun, Trophy, Users, Vote, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import {
-  CANDIDATES, COUNTING_SCENARIOS, COUNTING_SYSTEMS, COALITION_PARTIES,
-  DISTRICT_SCENARIOS,
-  PARTIES, PRECINCT_SUN, BOUNDARY_PLANS, boundaryOutcome, condorcetWinner,
-  countElection, districtOutcome, evaluateCoalition, thresholdOutcome,
-  type BoundaryPlanId, type CandidateId, type CoalitionPartyId,
-  type CountingScenarioId, type CountingSystem, type DistrictScenarioId,
-  type DistrictSystem, type PartyId,
+CANDIDATES, COUNTING_SCENARIOS, COUNTING_SYSTEMS, COALITION_PARTIES,
+DISTRICT_SCENARIOS,
+PARTIES, PRECINCT_SUN, BOUNDARY_PLANS, boundaryOutcome, condorcetWinner,
+countElection, districtOutcome, evaluateCoalition, thresholdOutcome,
+type BoundaryPlanId, type CandidateId, type CoalitionPartyId,
+type CountingScenarioId, type CountingSystem, type DistrictScenarioId,
+type DistrictSystem, type PartyId,
 } from "./votingModel";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);

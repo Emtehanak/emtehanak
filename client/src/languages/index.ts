@@ -7,9 +7,9 @@
 // «اعمل كله عدا الياباني»).
 
 import {
-  CATEGORIES, PHRASE_MEANINGS, baseHeadword, countsOf, fillTranslit, parseMeanings,
-  setSharedData, vocabOf, type Category, type ExtraEntry, type LanguageData,
-  type LanguageMeta, type Pos,
+CATEGORIES, PHRASE_MEANINGS, baseHeadword, countsOf, fillTranslit, parseMeanings,
+setSharedData, vocabOf, type Category, type ExtraEntry, type LanguageData,
+type LanguageMeta, type Pos,
 } from "./shared";
 import sharedDataUrl from "./data/shared.txt" with { type: "file" };
 import extraEnUrl from "./data/extra-en.txt" with { type: "file" };

@@ -11,11 +11,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
 Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Bird, Blocks, Bone, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
-CircuitBoard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, Dices, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
+CircuitBoard, Clapperboard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, Dices, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
 Gauge, Hand, Heart, Hexagon, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, Layers, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
-Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Sigma, Sprout,
-Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, ScanSearch, Search, ScrollText, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, ShieldPlus, Speech, SpellCheck, Star, Sun, Timer,
-ThermometerSun, TrafficCone, TrainFront, Trash2, TrendingUp, Triangle, Trophy, Type, Upload, UserRound, Users, Volume2, Vote, Waves, X, Zap,
+Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Podcast, Sigma, Sprout,
+Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, ScanSearch, Search, ScrollText, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, ShieldPlus, Sparkles, Speech, SpellCheck, Star, Sun, Timer,
+ThermometerSun, TrafficCone, TrainFront, Trash2, TrendingUp, Triangle, Trophy, Type, Upload, UserRound, Users, Volume2, Vote, Wallet, Waves, X, Zap,
 } from "lucide-react";
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
 import { QuestsScreen, SocialScreen, TournamentScreen } from "./Social";
@@ -119,11 +119,13 @@ import { CryptographyScreen } from "./Cryptography";
 import { WaterDesalinationScreen } from "./WaterDesalination";
 import { SoilLabScreen } from "./SoilLab";
 import { VotingElectionsScreen } from "./VotingElections";
-// Languages section is lazy-loaded: its dictionary data (11 languages,
-// 74098 words each, Hindi 63739) is several MB and must not weigh down first load.
-const LanguagesScreen = lazy(() =>
-  import("./Languages").then((m) => ({ default: m.LanguagesScreen })),
-);
+import { BudgetBankScreen } from "./BudgetBank";
+import { HomeDesignScreen } from "./HomeDesign";
+import { StockMarketScreen } from "./StockMarket";
+import { PodcastWorkshopScreen } from "./PodcastWorkshop";
+import { RestaurantScreen } from "./Restaurant";
+import { PerfumeLabScreen } from "./PerfumeLab";
+import { ShortFilmWorkshopScreen } from "./ShortFilmWorkshop";
 import { LogicPuzzlesScreen } from "./LogicPuzzles";
 import { StoryWorkshopScreen } from "./StoryWorkshop";
 import { ColorMixLabScreen } from "./ColorMixLab";
@@ -175,6 +177,11 @@ import illusPlant from "./assets/illus/illus-plant.webp";
 import illusSolar from "./assets/illus/illus-solar.webp";
 import illusCounting from "./assets/illus/illus-counting.webp";
 import illusWater from "./assets/illus/illus-water.webp";
+// Languages section is lazy-loaded: its dictionary data (11 languages,
+// 74098 words each, Hindi 63739) is several MB and must not weigh down first load.
+const LanguagesScreen = lazy(() =>
+  import("./Languages").then((m) => ({ default: m.LanguagesScreen })),
+);
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -3524,6 +3531,13 @@ export function App() {
   const [seasonsOpen, setSeasonsOpen] = useState(false);
   const [moonPhasesOpen, setMoonPhasesOpen] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [homeDesignOpen, setHomeDesignOpen] = useState(false);
+  const [stockMarketOpen, setStockMarketOpen] = useState(false);
+  const [podcastOpen, setPodcastOpen] = useState(false);
+  const [restaurantOpen, setRestaurantOpen] = useState(false);
+  const [perfumeOpen, setPerfumeOpen] = useState(false);
+  const [shortFilmOpen, setShortFilmOpen] = useState(false);
   const [measureOpen, setMeasureOpen] = useState(false);
   const [cellOpen, setCellOpen] = useState(false);
   const [computerOpen, setComputerOpen] = useState(false);
@@ -3575,7 +3589,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || fossilsOpen || oceanOpen || pendulumOpen || greenhouseOpen || mapsOpen || populationOpen || frictionOpen || egyptTrainOpen || tidesOpen || hamzaOpen || airPressureOpen || trafficOpen || rockCycleOpen || immuneOpen || probabilityOpen || logicGatesOpen || earthLayersOpen || forensicOpen || hieroglyphsOpen || internetOpen || naturalSelectionOpen || osmosisOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen || languagesOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || fossilsOpen || oceanOpen || pendulumOpen || greenhouseOpen || mapsOpen || populationOpen || frictionOpen || egyptTrainOpen || tidesOpen || hamzaOpen || airPressureOpen || trafficOpen || rockCycleOpen || immuneOpen || probabilityOpen || logicGatesOpen || earthLayersOpen || forensicOpen || hieroglyphsOpen || internetOpen || naturalSelectionOpen || osmosisOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || budgetOpen || homeDesignOpen || stockMarketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen || languagesOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4377,6 +4391,23 @@ export function App() {
         { id: "traffic", kw: "مدينة المرور Traffic City التقنية والهندسة والمدن Tech, Engineering & Cities الهندسة وبناء المدن Engineering & City Building مرور اشارات سيارات traffic cars signals", icon: TrafficCone, title: lang === "ar" ? "مدينة المرور" : "Traffic City", desc: lang === "ar" ? "مدينة صغيرة شغالة قدامك بإشاراتها وعربياتها: تقاطع حي بدورة إشارة حقيقية (أخضر وأصفر ولحظة الكل أحمر) وعربيات بتقف في طابور عند الخط الأبيض، وزر عبور مشاة بيحجزلك دورك الآمن وتعدّي على الخطوط البيضاء — و١٢ علامة مرور حقيقية مرسومة زي ما هي في الشارع (قف وافسح الطريق وممنوع الدخول والسرعة القصوى وممر المشاة ومنطقة المدارس وأعمال الطريق والطريق الزلق والدوار) بعائلاتها ومعانيها ولعبة «خمّن العلامة» — ومحطة قيادة آمنة بفيزياء حقيقية: مسافة رد الفعل ومسافة الفرملة حسب السرعة وحالة السائق (منتبه أو تعبان أو بيبص في الموبايل) والطريق الناشف أو المبلول، لحد ما مسافة التوقف تعدّي ٩٠ مترًا. و٦ بطاقات تعلّم (ألوان الإشارة، العبور الآمن، عائلات العلامات، حزام الأمان، الموبايل والسرعة، العجل والليل) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «بطل السلامة المرورية»" : "A little city running in front of you with its signals and cars: a living intersection on the real signal cycle (green, amber and the all-red pause) with cars queuing at the white line, and a pedestrian button that books your safe turn across the zebra — 12 real road signs drawn as they look on the street (stop, give way, no entry, speed limit, pedestrian crossing, school zone, roadworks, slippery road, roundabout) with their families and meanings plus the Guess the Sign game — and a safe-driving station on real physics: reaction and braking distance by speed, driver state (alert, tired or on the phone) and dry or wet road, until the stopping distance passes 90 metres. Six learn cards (signal colours, safe crossing, sign families, seatbelts, phones & speed, bikes & night) six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the Road Safety Champion badge for finishing all six challenges", open: () => setTrafficOpen(true) },
         { id: "desalination", kw: "محطة تحلية المياه Water Desalination Station التقنية والهندسة والمدن Tech, Engineering & Cities الهندسة وبناء المدن Engineering & City Building تحلية مياه بحر desalination water sea", icon: Droplets, title: lang === "ar" ? "محطة تحلية المياه" : "Water Desalination Station", desc: lang === "ar" ? "من ماء بحر ملوحته ٣٥ ألف ملجم/لتر إلى ماء شرب أقل من ٥٠٠: استكشف مراحل الترشيح والمعالجة السبع — مصفاة المأخذ والترويب والترشيح الدقيق والمرشح الخرطوشي ٥ ميكرومتر وإزالة الكلور ومضاد الترسب ومضخة الضغط العالي مع استرجاع الطاقة وغشاء التناضح العكسي وإعادة الأملاح والتطهير — ثم رتّبها بنفسك من بطاقات مخلوطة، وشغّل غرفة تحكم التناضح: ظبط ملوحة المصدر (بئر وبحر ومتوسط وبحر أحمر) والضغط والاسترداد والحرارة وحالة الغشاء واسترجاع الطاقة وشاهد الضغط الأسموزي والدفع الصافي وملوحة الماء العذب والمحلول المركز والطاقة بالكيلوواط·ساعة لكل متر مكعب، وتتبّع المحلول الملحي المركز بموازنة ملح دقيقة وأطنان ملح يوميًا وخفّفه بموزّع بحري، ووازِن الماء النهائي بالحموضة والقلوية والكالسيوم والكلور المتبقي، مع ٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مهندس تحلية المياه»" : "From 35,000 mg/L seawater to drinking water under 500: explore the seven filtration and treatment stages — intake screens, coagulation and fine filtration, the 5 µm cartridge filter, dechlorination and antiscalant, the high-pressure pump with energy recovery, the reverse-osmosis membrane, and remineralisation and disinfection — then rebuild them in order from shuffled cards, and run the RO control room: set source salinity (brackish well, sea, Mediterranean, Red Sea), pressure, recovery, temperature, membrane state and energy recovery and watch osmotic pressure, net driving pressure, permeate and brine salinity and kWh per cubic metre, track the brine with exact salt mass balance and tonnes of salt per day and dilute it through an offshore diffuser, and balance the finished water by pH, alkalinity, calcium and chlorine residual, with six learn cards, six challenges and an 8-question final quiz, 2 real account points per correct answer, your progress saved on your device and the Water Desalination Engineer badge for finishing all six challenges", open: () => setDesalinationOpen(true) },
         { id: "bridge", kw: "بناء الجسور Bridge Building التقنية والهندسة والمدن Tech, Engineering & Cities الهندسة وبناء المدن Engineering & City Building جسور كوبري bridge", icon: Landmark, title: lang === "ar" ? "بناء الجسور" : "Bridge Building", desc: lang === "ar" ? "ابنِ جسرًا جمالونيًا فوق نهر عرضه ٦٠ متر: وصّل أعضاء بين العقد على شبكة ٧×٣ (تكلفة العضو طوله بالمتر وسعته ٢٠٠ كيلونيوتن) واختبره بشاحنة حقيقية — المحاكاة بتحلّ المنشأة بطريقة العناصر المحدودة فعليًا (مصفوفة صلابة للعقد الفعالة وحل غاوسي): الشكل من غير مثلثات آلية بتنهار فورًا، والعضو اللي يعدّي ١٠٠٪ من إجهاده بينكسر والجسر بيقع قدامك، وكل عضو بيتلوّن بإجهاده الحقيقي وهو الشاحنة بتعدي (أخضر وأصفر وبرتقالي وأحمر)، والجسر الأعلى أقوى بجد لأن قوة الوتر = العزم ÷ الارتفاع. ٦ مهام (وزن شاحنة × ميزانية) اتأكدت قابليتها للحل ضد المحلّل نفسه: النهر الهادئ ٧٠ ك.ن بميزانية ٢١٠ بيعدّيها برات الطابق الواحد (أخطر عضو ١٥٠)، والجسر الأسطوري ٢١٠ ك.ن محتاج التصميم ذا الطبقتين وحده (١٨٤ من ٢٠٠)، مع ٣ تصميمات جاهزة للدراسة (برات أساسي وشاهق وذو طبقتين) ولعب حر بوزن شاحنة من اختيارك، و٦ بطاقات تعلّم (المثلث أقوى شكل، الشد والضغط، تشريح الجمالون، ليه الأعلى أقوى، الهندسة بأقل تكلفة، معامل الأمان) واختبار ختامي من ٦ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص المحطات التلات واكسب شارة «مهندس الجسور»" : "Build a truss bridge over a 60 m river: connect members between nodes on a 7×3 grid (a member costs its length in metres, capacity 200 kN) and load-test it with a real truck — the simulation solves your structure with the actual finite-element method (a stiffness matrix over the active nodes, Gaussian elimination): a shape without triangles is a mechanism and collapses at once, a member past 100% stress snaps and the bridge falls in front of you, every member is coloured by its true stress as the truck crosses (green, yellow, orange, red), and a taller bridge is genuinely stronger because chord force = moment ÷ height. Six missions (truck weight × budget) verified solvable against the solver itself: the Calm River (70 kN, budget 210) is crossed by the one-storey Pratt (worst member 150), while the Legendary Bridge (210 kN) needs the two-tier design alone (184 of 200) — with 3 ready designs to study (basic Pratt, tall Pratt, two-tier), free play with a truck weight of your choice, 6 learn cards (the triangle as the strongest shape, tension & compression, truss anatomy, why taller is stronger, engineering at the least cost, the safety factor) and a 6-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Bridge Engineer” badge for finishing all three stations", open: () => setBridgeOpen(true) },
+      ] },
+    ] },
+    { id: "lifeskills", icon: Wallet, title: lang === "ar" ? "مهارات الحياة والإبداع" : "Life Skills & Creativity", desc: lang === "ar" ? "الفلوس والأعمال وتصميم البيت ومهارات عملية لحياتك اليومية" : "Money, business, home design and practical skills for everyday life", subfolders: [
+      { id: "life-money", icon: Wallet, title: lang === "ar" ? "الفلوس والأعمال" : "Money & Business", desc: lang === "ar" ? "الميزانية والبنك وسوق الأسهم وإدارة فلوسك بذكاء" : "Budgeting, banking, the stock market and managing your money wisely", cards: [
+        { id: "budget-bank", kw: "محاكاة الميزانية والبنك Budget & Bank Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business ميزانية بنك مرتب ادخار فائدة مركبة قرض بطاقة ائتمانية budget bank salary savings compound interest loan credit card", icon: Wallet, title: lang === "ar" ? "محاكاة الميزانية والبنك" : "Budget & Bank Simulation", desc: lang === "ar" ? "أول مرتب افتراضي في حياتك: وزّعه بمنزلقات على الإيجار والأكل والمواصلات والفواتير والخروجات والتسوق والادخار، وراقب قاعدة ٥٠/٣٠/٢٠ لحظة بلحظة — وبعدين محطة ادخار بمنحنى فائدة مركبة حقيقي قدام الفائدة البسيطة وقاعدة ٧٢، ومختبر قرض بيحسب القسط الشهري وإجمالي الفائدة بالمعادلة الحقيقية فتشوف تقصير المدة بيوفّر كام، ومحطة فخ البطاقة الائتمانية: الحد الأدنى بس قدام دفعة ثابتة، محاكاة شهر بشهر لحد آخر جنيه. و٦ بطاقات تعلّم (٥٠/٣٠/٢٠ وادفع لنفسك الأول والفائدة المركبة وصندوق الطوارئ وتكلفة القرض والبطاقة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مدير الميزانية»" : "Your first virtual salary: split it with sliders over rent, food, transport, bills, outings, shopping and savings while watching the 50/30/20 rule live — then a savings station with a real compound-interest curve against simple interest and the rule of 72, a loan lab computing the monthly payment and total interest by the true formula so you see what shortening the term saves, and the credit-card trap station: minimum-only versus a fixed payment, simulated month by month to the last pound. Plus 6 learn cards (50/30/20, pay yourself first, compound interest, the emergency fund, loan cost and the card), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the “Budget Manager” badge for finishing all six challenges", open: () => setBudgetOpen(true) },
+        { id: "stock-market", kw: "محاكاة سوق الأسهم Stock Market Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business أسهم بورصة محفظة استثمار تنويع توزيعات أرباح مخاطرة شراء بيع stock market shares portfolio investing diversification dividends risk buy sell", icon: TrendingUp, title: lang === "ar" ? "محاكاة سوق الأسهم" : "Stock Market Simulation", desc: lang === "ar" ? "محفظة افتراضية ١٠٠٬٠٠٠ جنيه و٨ شركات وهمية من قطاعات مختلفة (تقنية وأكل وطاقة وأدوية ونقل وتجارة وزراعة وبنوك) لكل واحدة تذبذبها وتوزيعاتها: اشتري وبيع برسوم سمسرة حقيقية ٠٫٢٥٪، وعدّي الأيام وشوف الأخبار بتحرّك الأسعار والرسوم البيانية، واقبض توزيعات الأرباح كل ٣٠ يوم، وراقب متوسط سعر شرائك ومكسبك وخسارتك لحظة بلحظة. ودرجة تنويع بتحكم على محفظتك (قطاعات وتركيز) ومختبر انهيار بيوريك سهم واحد وقع ٤٠٪ قدام سلة موزعة، و٦ بطاقات تعلّم (السهم حتة من الشركة وليه الأسعار بتتحرك والتنويع والمخاطرة والعائد والتوزيعات والرسوم والوقت) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، ومحفظتك وتقدّمك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «مستثمر ذكي»" : "A virtual 100,000 EGP portfolio and 8 fictional companies across different sectors (tech, food, energy, pharma, transport, retail, agriculture and banking), each with its own volatility and dividends: buy and sell with a real 0.25% brokerage fee, advance the days and watch news move prices and charts, collect dividends every 30 days, and track your average buy price and profit/loss live. Plus a diversification score judging your portfolio (sectors and concentration), a crash lab showing one share falling 40% against a diversified basket, 6 learn cards (a share is a piece of the company, why prices move, diversification, risk & return, dividends, fees & time), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your portfolio and progress saved on your device and the “Smart Investor” badge for finishing all six challenges", open: () => setStockMarketOpen(true) },
+        { id: "restaurant", kw: "محاكاة إدارة مطعم Restaurant Management Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business مطعم منيو أسعار زباين رضا عمالة شيف ويتر مخزون هالك ربح تسويق نقطة تعادل restaurant menu prices customers satisfaction staff chef waiter inventory waste profit marketing break-even", icon: ChefHat, title: lang === "ar" ? "محاكاة إدارة مطعم" : "Restaurant Management Simulation", desc: lang === "ar" ? "افتح مطعمك المصري واديره يوم بيوم: منيو ٨ أطباق من الكشري والفول والطعمية للملوخية والمشويات والبيتزا والبرجر، كل طبق بتكلفة مكونات تقريبية وسعر مرجعي — ارفع ووطّي الأسعار وشوف الطلب ورضا الزباين بيتحركوا بمرونة كل طبق، وشيل أطباق من المنيو أو رجّعها. وظّف شيفات وويترز على قد الزحمة (طاقة مطبخ وسرعة خدمة قدام أجور)، اشتري مخزون المكونات بسعر الجملة وخلي بالك إن ٢٪ من اللي يفضل بيبوظ كل ليلة، وسوّق باعتدال لأن كل جنيه زيادة بيجيب أقل. كل يوم تقرير كامل: زباين وإيراد ومكونات وأجور وإيجار وتسويق وهالك ورضا، وأحداث حقيقية بتحرّك الطلب (يوم ماتش ومطرة ومطعم منافس وسعر مورّد)، وسمعتك بتتبني وبتجيب زباين بكرة، ونقطة تعادل محسوبة لحظة بلحظة. و٦ بطاقات تعلّم (تكلفة الأكل والتسعير والثابت والمتغير والمخزون والهالك والعمالة والسمعة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، ومطعمك وتقدّمك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «مدير مطعم محترف»" : "Open your Egyptian restaurant and run it day by day: an 8-dish menu from koshary and foul & taameya to molokhia, mixed grill, pizza and burgers, each dish with an illustrative ingredient cost and a reference price — raise and lower prices and watch demand and satisfaction move with each dish's elasticity, and drop dishes from the menu or bring them back. Hire chefs and waiters to match the rush (kitchen capacity and service speed against wages), buy ingredient stock at wholesale prices knowing 2% of what's left spoils every night, and market in moderation because each extra pound brings less. Every day brings a full report — customers, revenue, ingredients, wages, rent, marketing, waste and satisfaction — with real events moving demand (match day, rain, a rival restaurant, supplier prices), a reputation that builds tomorrow's customers, and a live break-even calculation. Plus 6 learn cards (food cost, pricing, fixed vs variable costs, inventory & waste, staffing, reputation), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your restaurant and progress saved on your device and the “Master Restaurateur” badge for finishing all six challenges", open: () => setRestaurantOpen(true) },
+      ] },
+      { id: "life-home", icon: Home, title: lang === "ar" ? "البيت والتصميم" : "Home & Design", desc: lang === "ar" ? "صمّم شقتك وفرّشها واحسب تكلفتها" : "Design your apartment, furnish it and price it", cards: [
+        { id: "home-design", kw: "ورشة تصميم منزل Home Design Workshop مهارات الحياة والإبداع Life Skills & Creativity البيت والتصميم Home & Design تصميم منزل شقة مخطط غرف أثاث فرش مساحة تكلفة متر تشطيب شمس اتجاهات home design apartment floor plan rooms furniture area cost finishing sunlight", icon: Home, title: lang === "ar" ? "ورشة تصميم منزل" : "Home Design Workshop", desc: lang === "ar" ? "صمّم شقتك زي المهندسين: مخطط بالمتر الحقيقي — عرض الشقة وعمقها بمنزلقات و٧ غرف تشغّلها وتغيّر مقاس كل واحدة فتترسم لحظة بلحظة بمساحاتها ونسبة الاستغلال وتنبيه لو الغرف خرجت بره الحدود — وبعدين صالة ٥×٤ متر تفرّشها بالضغط على الأرضية بأثاث بمقاسات حقيقية (كنبة مترين وكرسي ٨٠ سم) مع تدوير ومنع تراكب ونسبة تغطية تحكم على مساحة المشي، ومحطة مساحة وتكلفة: المساحة × سعر المتر بثلاثة مستويات تشطيب وتوزيع التكلفة على الهيكل والتشطيبات والسباكة والكهرباء والتراخيص والادخار الشهري اللي يوصّلك، ومحطة شمس واتجاهات توجّه فيها كل غرفة شمالًا وشرقًا وجنوبًا وغربًا وتاخد درجة راحة من ١٠٠. و٦ بطاقات تعلّم (مقياس الرسم والمساحة والتهوية والفراغات الرطبة وممرات الحركة والتكلفة بالمتر) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مهندس التصميم»" : "Design your apartment like an architect: a floor plan in real metres — apartment width and depth on sliders and 7 rooms you switch on and resize, redrawn live with their areas, the used percentage and a warning if rooms spill outside the bounds — then a 5×4 m living room you furnish by tapping the floor with real-sized pieces (a 2 m sofa, an 80 cm armchair), with rotation, overlap checks and a coverage percentage judging your walking space, an area & cost station (area × price per metre at three finishing levels, the cost split over structure, finishing, plumbing & electric and permits, and the monthly saving that gets you there), and a sun & directions station where you face each room north, east, south or west for a comfort score out of 100. Plus 6 learn cards (drawing scale, area, ventilation, wet rooms, walking paths and cost per metre), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the “Design Engineer” badge for finishing all six challenges", open: () => setHomeDesignOpen(true) },
+      ] },
+      { id: "life-media", icon: Podcast, title: lang === "ar" ? "الإبداع والإعلام" : "Creativity & Media", desc: lang === "ar" ? "بودكاست وإنتاج صوتي وصناعة محتوى بصوتك" : "Podcasts, audio production and making content with your voice", cards: [
+        { id: "podcast-workshop", kw: "ورشة إنتاج بودكاست Podcast Production Workshop مهارات الحياة والإبداع Life Skills & Creativity الإبداع والإعلام Creativity & Media بودكاست تسجيل ميكروفون سكربت مقدمة مؤثرات صوتية حلقة ملقن podcast recording microphone script intro jingle sound effects episode teleprompter", icon: Podcast, title: lang === "ar" ? "ورشة إنتاج بودكاست" : "Podcast Production Workshop", desc: lang === "ar" ? "استوديو بودكاست كامل في جيبك: خطّط حلقتك (اسم برنامج وعنوان وتصنيف و٥ فقرات بدقايقها تتقارن بالطول المستهدف ونرد أفكار لو محتار)، واكتب السكربت بقوالب جاهزة وعدّاد كلمات ووقت كلام تقريبي (١٣٠ كلمة ≈ دقيقة) ومراجعة افتتاحية وملقّن بيتمرّر لوحده، وبعدين سجّل بصوتك الحقيقي بالميكروفون مع مقياس مستوى صوت وإيقاف مؤقت — و٤ مقدمات موسيقية و٦ مؤثرات صوتية بتتسجل جوه الحلقة نفسها. ولو الميكروفون مقفول أو مش متاح، فيه شرح واضح ومؤقّت تدريب ورفع تسجيل جاهز. حلقاتك بتتحفظ بصوتها في مكتبة على جهازك: اسمع ونزّل وعلّم منشورة. و٦ بطاقات تعلّم (أول ٣٠ ثانية والكتابة للأذن وسر الميكروفون والأوضة الهادية وبصمة المقدمة والنشر والحقوق) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وخلّص التحديات الستة واكسب شارة «صانع البودكاست»" : "A full podcast studio in your pocket: plan your episode (show name, title, category and 5 segments with minutes checked against your target length, plus an idea dice when you're stuck), write the script with ready templates, a word counter, speaking-time estimate (130 words ≈ 1 minute), hook checks and an auto-scrolling teleprompter, then record with your real voice through the microphone with a level meter and pause — with 4 intro jingles and 6 sound effects captured inside the episode itself. If the microphone is blocked or unavailable, you get a clear explanation, a practice timer and an upload path. Episodes save with their audio to a library on your device: play, download and mark published. Plus 6 learn cards (the first 30 seconds, writing for the ear, the microphone secret, the quiet room, your intro fingerprint, publishing & rights), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer and the “Podcast Creator” badge for finishing all six challenges", open: () => setPodcastOpen(true) },
+        { id: "short-film", kw: "ورشة صناعة فيلم قصير Short Film Workshop مهارات الحياة والإبداع Life Skills & Creativity الإبداع والإعلام Creativity & Media فيلم سينما مخرج سيناريو ستوري بورد لقطات زوايا كاميرا تصوير موبايل مونتاج مؤثرات انتقالات تدرج لوني ترجمة short film cinema director script storyboard shots camera angles phone shooting editing effects transitions colour grade subtitles", icon: Clapperboard, title: lang === "ar" ? "ورشة صناعة فيلم قصير" : "Short Film Workshop", desc: lang === "ar" ? "اصنع فيلمك من أول فكرة لحد التصدير: سيناريو بثلاثة فصول وستوري بورد مشهد مشهد — كل مشهد بنوع لقطته ومدته وحوارُه ومدة الفيلم المتوقعة ووقت الحوار — وكادر تفاعلي تتعلم فيه ٧ أنواع لقطات (واسعة جدًا وواسعة ومتوسطة وقريبة وقريبة جدًا وفوق الكتف ووجهة نظر) و٥ زوايا كاميرا وقاعدة الأثلاث، ومحطة تصوير بالموبايل: قائمة تحضير من ١٠ بنود ومحاكاة اتجاهات النور على الوش وحاسبة جودة وإطارات ومساحة، ومحطة مونتاج بخط زمن متناسب مع مشاهدك وانتقالات وتدرّج لوني بمعاينة حية وموسيقى وترجمة وجودة تصدير وحجم ملف متوقع. و٦ بطاقات تعلّم (الفصول الثلاثة وورّي ما تحكيش ولغة اللقطات وقاعدة الـ١٨٠ درجة والصوت نصف الفيلم والأمان والحقوق) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وخطة فيلمك وتقدّمك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «المخرج الصغير»" : "Make your film from first idea to export: a three-act script and a scene-by-scene storyboard — every scene with its shot type, duration and dialogue, plus estimated runtime and dialogue time — an interactive frame teaching 7 shot types (extreme wide, wide, medium, close-up, extreme close-up, over-the-shoulder, POV) and 5 camera angles with the rule of thirds, a phone-shooting station with a 10-point prep checklist, a lighting-direction simulator and a quality/frame-rate/storage calculator, and an editing station with a proportional timeline of your scenes, transitions, a live-previewed colour grade, music, subtitles, export quality and expected file size. Plus 6 learn cards (the three acts, show don't tell, shot language, the 180-degree rule, sound is half the film, safety & rights), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your film plan and progress saved on your device and the “Little Director” badge for finishing all six challenges", open: () => setShortFilmOpen(true) },
+      ] },
+      { id: "life-craft", icon: Sparkles, title: lang === "ar" ? "الحرف والإبداع اليدوي" : "Crafts & Handmade Creativity", desc: lang === "ar" ? "اصنع حاجات بإيدك: عطور وخلطات وحرف تعيش معاك" : "Make things with your own hands: perfumes, blends and crafts that stay with you", cards: [
+        { id: "perfume-lab", kw: "مختبر تركيب العطور Perfume Blending Lab مهارات الحياة والإبداع Life Skills & Creativity الحرف والإبداع اليدوي Crafts & Handmade Creativity عطر عطور زيوت عطرية نوتات عليا قلب قاعدية هرم النوتات مثبتات ثبات فوحان تطاير تركيز برغموت ورد ياسمين عود مسك فانيليا صندل perfume blending essential oils top heart base notes pyramid fixatives longevity sillage evaporation concentration bergamot rose jasmine oud musk vanilla sandalwood", icon: FlaskConical, title: lang === "ar" ? "مختبر تركيب العطور" : "Perfume Blending Lab", desc: lang === "ar" ? "اخلط ١٢ زيتًا عطريًا بالنقط على هرم النوتات: ٤ عليا منعشة (برغموت وليمون ونعناع وبرتقال) بتطير في دقايق، و٤ قلب زهري (ورد وياسمين ولافندر وجيرانيوم) هو شخصية العطر، و٤ قاعدية تقيلة (صندل وفانيليا ومسك أبيض وعود) بتثبّت الريحة ساعات — وراقب نسب الطبقات قدام قاعدة ٣٠/٥٠/٢٠ ودرجة التناسق وبصمة العائلات العطرية، مع ٤ وصفات جاهزة. وبعدين محاكاة تطاير كاملة: كل زيت بيتبخر بنصف عمره، فتشوف منحنيات الطبقات عبر ١٢ ساعة والريحة بتتغير من الافتتاحية للقلب للذيل، مع ثبات متوقع بالساعات ودرجة فوحان. واختار تركيزك (كولونيا وتواليت وبرفان ومركز) واحسب زجاجة ٥٠ مل: زيت وكحول ونقط وتكلفة تقريبية، وسمّي عطرك واحفظه على رف إبداعاتك. و٦ بطاقات تعلّم (هرم النوتات والتطاير والتركيزات والمثبتات والفوحان مقابل الثبات والأمان والتخفيف) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وخلطتك وإبداعاتك وتقدّمك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «صانع العطور المحترف»" : "Blend 12 essential oils by drops across the note pyramid: 4 fresh top notes (bergamot, lemon, mint, orange) that fly off in minutes, 4 floral heart notes (rose, jasmine, lavender, geranium) that are the perfume's character, and 4 heavy base notes (sandalwood, vanilla, white musk, oud) that fix the scent for hours — watching the layer ratios against the 30/50/20 guideline, a harmony score and the scent-family fingerprint, with 4 ready recipes. Then a full evaporation simulation: every oil decays at its own half-life, so you see the layer curves across 12 hours and the smell change from opening to heart to dry-down, with expected longevity in hours and a sillage score. Pick your concentration (cologne, toilette, parfum, extrait) and price a 50 ml bottle — oil, alcohol, drops and illustrative cost — then name your perfume and save it to your creations shelf. Plus 6 learn cards (the note pyramid, evaporation, concentrations, fixatives, sillage vs longevity, safety & dilution), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your blend, creations and progress saved on your device and the “Master Perfumer” badge for finishing all six challenges", open: () => setPerfumeOpen(true) },
       ] },
     ] },
     { id: "compete", icon: Trophy, title: lang === "ar" ? "الألعاب والتحديات والمسابقات" : "Games, Challenges & Contests", desc: lang === "ar" ? "البطولات والتحديات السريعة والألعاب الذهنية والمهام" : "Tournaments, quick challenges, mind games and quests", subfolders: [
@@ -6025,6 +6056,173 @@ export function App() {
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         <VotingElectionsScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
           onClose={() => setVotingOpen(false)} />
+      </div>
+    );
+  }
+
+  // Budget & bank simulation (محاكاة الميزانية والبنك): a virtual
+  // first salary split by sliders against the 50/30/20 rule, a
+  // compound-vs-simple savings curve with the rule of 72, a loan
+  // lab with the true amortising payment and total interest, and
+  // the credit-card minimum-payment trap simulated month by
+  // month. Six learn cards, six challenges and an 8-question
+  // final quiz paying real points server-side through
+  // recordChallengeResult (kind "budget"). Progress persists on
+  // the device; finishing all six challenges earns the Budget
+  // Manager badge. Opened from the new life-skills section's
+  // money & business sub-folder. (Life-skills queue #1 of 7,
+  // 2026-12-11; held for the batch publish.)
+  if (budgetOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <BudgetBankScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setBudgetOpen(false)} />
+      </div>
+    );
+  }
+
+  // Home design workshop (ورشة تصميم منزل): a floor plan in real
+  // metres with resizable rooms shelf-packed live into the apartment
+  // rectangle, a 5x4 m living room furnished by tapping the floor
+  // with real-sized pieces (rotation, overlap checks, coverage
+  // verdict), an area x price-per-metre cost station with finishing
+  // levels and a monthly-saving horizon, and a sunlight/orientation
+  // station scoring each room's compass direction. Six learn cards,
+  // six challenges and an 8-question final quiz paying real points
+  // server-side through recordChallengeResult (kind "homedesign").
+  // Progress persists on the device; finishing all six challenges
+  // earns the Design Engineer badge. Opened from the life-skills
+  // section's home & design sub-folder. (Life-skills queue #2 of 7,
+  // 2026-12-11; held for the batch publish.)
+  if (homeDesignOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <HomeDesignScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setHomeDesignOpen(false)} />
+      </div>
+    );
+  }
+
+  // Stock-market simulation (محاكاة سوق الأسهم): a virtual
+  // 100,000 EGP portfolio and eight fictional companies across
+  // eight sectors, each with its own drift, volatility and
+  // dividend yield — live ticks, day-by-day news shocks, quarterly
+  // dividends every 30 days, a real 0.25% brokerage fee, average
+  // cost and P/L per holding, a diversification score and a crash
+  // lab. Six learn cards, six challenges and an 8-question final
+  // quiz paying real points server-side through
+  // recordChallengeResult (kind "stockmarket"). Portfolio and
+  // progress persist on the device; finishing all six challenges
+  // earns the Smart Investor badge. Opened from the life-skills
+  // section's money & business sub-folder. (Life-skills queue #3
+  // of 7, 2026-12-11; held for the batch publish.)
+  if (stockMarketOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <StockMarketScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setStockMarketOpen(false)} />
+      </div>
+    );
+  }
+
+  // Podcast production workshop (ورشة إنتاج بودكاست): plan an
+  // episode (show, title, category, segment rundown checked
+  // against the target length, idea dice), write the script
+  // (templates, word count, 130-wpm speaking time, hook checks,
+  // auto-scrolling teleprompter), then record with the real
+  // microphone through MediaRecorder — level meter, pause/resume,
+  // and synthesized intro jingles + sound effects mixed into the
+  // recording itself. Graceful fallback (explanation, practice
+  // timer, upload) when the mic is unavailable. Episodes persist
+  // on the device (metadata in localStorage, audio in IndexedDB)
+  // in a playable/downloadable library. Six learn cards, six
+  // challenges and an 8-question final quiz paying real points
+  // server-side through recordChallengeResult (kind "podcast");
+  // finishing all six challenges earns the Podcast Creator badge.
+  // Opened from the life-skills section's creativity & media
+  // sub-folder. (Life-skills queue #4 of 7, 2026-12-11; held for
+  // the batch publish.)
+  if (podcastOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <PodcastWorkshopScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setPodcastOpen(false)} />
+      </div>
+    );
+  }
+
+  // Restaurant management simulation (محاكاة إدارة مطعم): an
+  // 8-dish Egyptian menu with illustrative ingredient costs, reference
+  // prices and per-dish demand elasticity; chefs/waiters with
+  // capacity vs wages, perishable wholesale stock (2% nightly
+  // spoilage), diminishing-returns marketing, daily events,
+  // satisfaction feeding reputation and tomorrow's demand, a full
+  // daily P&L report and a live break-even. Six learn cards, six
+  // challenges and an 8-question final quiz paying real points
+  // server-side through recordChallengeResult (kind "restaurant");
+  // finishing all six challenges earns the Master Restaurateur
+  // badge. Opened from the life-skills section's money & business
+  // sub-folder. (Life-skills queue #5 of 7, 2026-12-11; held for
+  // the batch publish.)
+  if (restaurantOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <RestaurantScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setRestaurantOpen(false)} />
+      </div>
+    );
+  }
+
+
+  // Perfume blending lab (مختبر تركيب العطور): 12 essential oils
+  // blended by drops across the top/heart/base note pyramid with
+  // layer ratios against the 30/50/20 guideline, a harmony score
+  // and a scent-family fingerprint; an evaporation simulation
+  // decaying every oil at its own half-life across 12 hours with
+  // longevity and sillage readouts; concentration choice with the
+  // 50 ml bottle maths and illustrative cost; named creations on a
+  // device shelf. Six learn cards, six challenges and an
+  // 8-question final quiz paying real points server-side through
+  // recordChallengeResult (kind "perfume"); finishing all six
+  // challenges earns the Master Perfumer badge. Opened from the
+  // life-skills section's crafts & handmade creativity sub-folder.
+  // (Life-skills queue #6 of 7, 2026-12-11; held for the batch
+  // publish.)
+  if (perfumeOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <PerfumeLabScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setPerfumeOpen(false)} />
+      </div>
+    );
+  }
+
+  // Short film workshop (ورشة صناعة فيلم قصير): a three-act script
+  // and scene-by-scene storyboard with shot types, durations,
+  // dialogue and estimated runtime; an interactive frame teaching
+  // 7 shot types and 5 camera angles with the rule-of-thirds grid;
+  // a phone-shooting station (10-point checklist, lighting-direction
+  // simulator, resolution/frame-rate storage calculator); and an
+  // editing station with a proportional timeline, transitions, a
+  // live-previewed colour grade, music, subtitles and export size.
+  // Six learn cards, six challenges and an 8-question final quiz
+  // paying real points server-side through recordChallengeResult
+  // (kind "shortfilm"); finishing all six challenges earns the
+  // Little Director badge. Opened from the life-skills section's
+  // creativity & media sub-folder. (Life-skills queue #7 of 7,
+  // 2026-12-11; held for the batch publish.)
+  if (shortFilmOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <ShortFilmWorkshopScreen lang={lang} theme={theme} onToggleTheme={toggleTheme} token={token}
+          onClose={() => setShortFilmOpen(false)} />
       </div>
     );
   }

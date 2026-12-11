@@ -18,19 +18,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, BookOpen, Check, ChevronLeft, ChevronRight, Crown, Flag,
-  Flower2, GraduationCap, Hexagon, Lightbulb, Moon, Navigation,
-  RotateCcw, Sun, Trophy, Users, X,
+Award, BookOpen, Check, ChevronLeft, ChevronRight, Crown, Flag,
+Flower2, GraduationCap, Hexagon, Lightbulb, Moon, Navigation,
+RotateCcw, Sun, Trophy, Users, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import {
-  CASTES, CROPS, FLOWERS_PER_TRIP, FORAGERS_PER_HIVE, HONEY_WATER_PCT,
-  NECTAR_LOAD_MG, QUEEN_EGGS_PER_DAY, WORKER_JOBS, danceType,
-  distanceFromWaggle, foodBearing, fruitSetPct, honeyFromNectarKg,
-  normAngle, tripsForHoneyKg, waggleDurationSec, waterEvaporatedKg,
-  workerJobAt, type CasteId, type Crop,
+CASTES, CROPS, FLOWERS_PER_TRIP, FORAGERS_PER_HIVE, HONEY_WATER_PCT,
+NECTAR_LOAD_MG, QUEEN_EGGS_PER_DAY, WORKER_JOBS, danceType,
+distanceFromWaggle, foodBearing, fruitSetPct, honeyFromNectarKg,
+normAngle, tripsForHoneyKg, waggleDurationSec, waterEvaporatedKg,
+workerJobAt, type CasteId, type Crop,
 } from "./beeModel";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);

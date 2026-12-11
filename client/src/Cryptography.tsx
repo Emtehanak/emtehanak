@@ -22,18 +22,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, BarChart3, BookOpen, Check, ChevronLeft, ChevronRight, Copy,
-  Flag, GraduationCap, KeyRound, Languages, Lightbulb, Lock, Mail,
-  Moon, RotateCcw, ShieldCheck, Sun, Trophy, X,
+Award, BarChart3, BookOpen, Check, ChevronLeft, ChevronRight, Copy,
+Flag, GraduationCap, KeyRound, Languages, Lightbulb, Lock, Mail,
+Moon, RotateCcw, ShieldCheck, Sun, Trophy, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import {
-  AES256_LOG10, alphabetOf, analyseKey, caesarDecrypt, caesarEncrypt,
-  caesarKeyCount, expectedFreq, keyWeaknesses, letterCounts,
-  log10Factorial, mostCommonLetter, rankShifts, strengthBand,
-  type AlphabetId, type KeyWeakness,
+AES256_LOG10, alphabetOf, analyseKey, caesarDecrypt, caesarEncrypt,
+caesarKeyCount, expectedFreq, keyWeaknesses, letterCounts,
+log10Factorial, mostCommonLetter, rankShifts, strengthBand,
+type AlphabetId, type KeyWeakness,
 } from "./cryptographyModel";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);

@@ -21,20 +21,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, BookOpen, Check, ChevronLeft, ChevronRight, Droplets, Flag,
-  FlaskConical, GraduationCap, Leaf, Lightbulb, Moon, Pause, Play,
-  RotateCcw, Sun, Trophy, Waves, X, Zap,
+Award, BookOpen, Check, ChevronLeft, ChevronRight, Droplets, Flag,
+FlaskConical, GraduationCap, Leaf, Lightbulb, Moon, Pause, Play,
+RotateCcw, Sun, Trophy, Waves, X, Zap,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import {
-  ISOTONIC_PCT, MEMBRANE_PORES, MEMBRANE_X, MOLECULES,
-  POTATO_CONCENTRATIONS, SEAWATER_PCT, TANK_H, TANK_W,
-  cellState, countSides, diffusionRate, equilibriumConcentration,
-  makeParticles, netDirection, potatoIsotonicMol, potatoMassChangePct,
-  stepParticles,
-  type CellKind, type MembraneRoute, type Particle, type SolutionType,
+ISOTONIC_PCT, MEMBRANE_PORES, MEMBRANE_X, MOLECULES,
+POTATO_CONCENTRATIONS, SEAWATER_PCT, TANK_H, TANK_W,
+cellState, countSides, diffusionRate, equilibriumConcentration,
+makeParticles, netDirection, potatoIsotonicMol, potatoMassChangePct,
+stepParticles,
+type CellKind, type MembraneRoute, type Particle, type SolutionType,
 } from "./osmosisModel";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);

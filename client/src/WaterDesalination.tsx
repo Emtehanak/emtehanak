@@ -25,18 +25,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, Beaker, BookOpen, Check, ChevronLeft, ChevronRight, Droplets,
-  Factory, Filter, Flag, Gauge, GraduationCap, Leaf, Lightbulb, Moon,
-  RotateCcw, Scale, ShieldCheck, Sparkles, Sun, Trophy, Waves, X, Zap,
+Award, Beaker, BookOpen, Check, ChevronLeft, ChevronRight, Droplets,
+Factory, Filter, Flag, Gauge, GraduationCap, Leaf, Lightbulb, Moon,
+RotateCcw, Scale, ShieldCheck, Sparkles, Sun, Trophy, Waves, X, Zap,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import {
-  BRACKISH_TDS, DRINKING_TDS_TARGET, MEDITERRANEAN_TDS, RED_SEA_TDS,
-  SEAWATER_TDS, brinePlan, brineTds, judgePostTreatment,
-  osmoticPressureBar, runReverseOsmosis,
-  type MembraneState, type PostTreatment, type RoInput,
+BRACKISH_TDS, DRINKING_TDS_TARGET, MEDITERRANEAN_TDS, RED_SEA_TDS,
+SEAWATER_TDS, brinePlan, brineTds, judgePostTreatment,
+osmoticPressureBar, runReverseOsmosis,
+type MembraneState, type PostTreatment, type RoInput,
 } from "./desalinationModel";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);

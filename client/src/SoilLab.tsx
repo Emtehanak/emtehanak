@@ -26,17 +26,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Award, Beaker, BookOpen, Check, ChevronLeft, ChevronRight, Droplets,
-  Flag, FlaskConical, GraduationCap, Layers, Leaf, Lightbulb, Moon,
-  RotateCcw, Scale, ShieldCheck, Sprout, Sun, Trophy, X,
+Award, Beaker, BookOpen, Check, ChevronLeft, ChevronRight, Droplets,
+Flag, FlaskConical, GraduationCap, Layers, Leaf, Lightbulb, Moon,
+RotateCcw, Scale, ShieldCheck, Sprout, Sun, Trophy, X,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import {
-  CROPS, IRRIGATION_EFFICIENCY, amendmentFor, classifyPh,
-  classifyTexture, growCrop, phAvailability, runBucket, textureProps,
-  type CropId, type IrrigationMethod, type TextureClass,
+CROPS, IRRIGATION_EFFICIENCY, amendmentFor, classifyPh,
+classifyTexture, growCrop, phAvailability, runBucket, textureProps,
+type CropId, type IrrigationMethod, type TextureClass,
 } from "./soilModel";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);

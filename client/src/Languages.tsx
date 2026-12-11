@@ -6,9 +6,13 @@
 // Japanese deliberately excluded by the owner), each with: a full
 // script chart with Arabic pronunciation, numbers, a searchable
 // dictionary across 931 categories plus a per-language
-// supplementary bulk dictionary (Batch 44 MEGA, 2026-12-10:
-// 54098 unique headwords each for en/fr/de/es/it/pt/ru/tr/zh/ko,
-// 52147 for Hindi, entries equal unique headwords exactly in
+// supplementary bulk dictionary (Batch 51 QUALITY-FIRST,
+// 2026-12-10: Batch 50 semantically revalidated with strict
+// direct-pair evidence; unreliable rows removed/replaced and no
+// reliable +10,000 additions remained in any language, so exact
+// unique totals are en 104920, fr 104608, de 106126, es 104231,
+// it 103757, pt 102828, ru 106386, tr 100484, zh 104384,
+// ko 104303, hi 84701; entries equal unique headwords exactly in
 // every language, 806 phrases and 204 grammar points per
 // language) (every word with Arabic meaning,
 // transliteration, Arabic pronunciation, an example sentence and a
@@ -24,29 +28,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Apple, Armchair, Award, Baby, Banknote, BarChart3, Backpack, Banana, Bath, Beef, Bird, BookOpen,
-  Briefcase, Bug, Building, Bus, CakeSlice, Calculator, Calendar, Car, Cat, Check,
-  ChevronLeft, ChevronRight, Citrus, ClipboardList, Clock, Cloud, CloudRain, Code,
-  Coffee, Crown, Dog, DoorOpen, Droplet, Ear, Egg, Eye, File, Fish, Flame, Flower2,
-  Footprints, Glasses, Globe, GraduationCap, Grape, Hammer, Hand, Hash, Heart,
-  HeartPulse, Hotel, House, Key, Lamp, Landmark, Languages as LanguagesIcon,
-  Map as MapIcon, MapPin,
-  Milk, Moon, Mountain, NotebookPen, Palette, Pen, PenLine, Pencil,
-  PersonStanding, Plane,
-  Rabbit, RotateCcw, School, Search, Shield, Ship, Shirt, ShoppingBag,
-  Shapes, Smartphone, Smile, Snail,
-  Snowflake, Soup, Sparkles, Squirrel, Star, Stethoscope, Store, Sun, Ticket,
-  TrainFront, TreePine, Trophy, Type, Umbrella, Users, UtensilsCrossed,
-  Volume2, Watch, Waves, Wheat, Wind, Wrench, X, Zap,
-  type LucideIcon,
+Apple, Armchair, Award, Baby, Banknote, BarChart3, Backpack, Banana, Bath, Beef, Bird, BookOpen,
+Briefcase, Bug, Building, Bus, CakeSlice, Calculator, Calendar, Car, Cat, Check,
+ChevronLeft, ChevronRight, Citrus, ClipboardList, Clock, Cloud, CloudRain, Code,
+Coffee, Crown, Dog, DoorOpen, Droplet, Ear, Egg, Eye, File, Fish, Flame, Flower2,
+Footprints, Glasses, Globe, GraduationCap, Grape, Hammer, Hand, Hash, Heart,
+HeartPulse, Hotel, House, Key, Lamp, Landmark, Languages as LanguagesIcon,
+Map as MapIcon, MapPin,
+Milk, Moon, Mountain, NotebookPen, Palette, Pen, PenLine, Pencil,
+PersonStanding, Plane,
+Rabbit, RotateCcw, School, Search, Shield, Ship, Shirt, ShoppingBag,
+Shapes, Smartphone, Smile, Snail,
+Snowflake, Soup, Sparkles, Squirrel, Star, Stethoscope, Store, Sun, Ticket,
+TrainFront, TreePine, Trophy, Type, Umbrella, Users, UtensilsCrossed,
+Volume2, Watch, Waves, Wheat, Wind, Wrench, X, Zap,
+type LucideIcon,
 } from "lucide-react";
 import { api } from "./api";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import { neuralSynthesize } from "./neuralTts";
 import {
-  CATEGORIES, LANGUAGES, NUMBER_VALUES, PHRASE_MEANINGS, countsOf, loadLanguages, parseEntry,
-  vocabOf, type LanguageData, type VocabEntry,
+CATEGORIES, LANGUAGES, NUMBER_VALUES, PHRASE_MEANINGS, countsOf, loadLanguages, parseEntry,
+vocabOf, type LanguageData, type VocabEntry,
 } from "./languages/index";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
