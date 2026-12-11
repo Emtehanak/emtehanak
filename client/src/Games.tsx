@@ -17,7 +17,7 @@ import {
 BadgeCheck, Bird, Bomb, Bone, Brain, CircuitBoard, ScanSearch, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
 Crown, Dices, Droplets, Feather, Flame, Gamepad2, Gauge, Globe, TrafficCone, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
 Magnet, Medal, Moon, Network, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShieldPlus, ShoppingBag, Sigma, SpellCheck, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, TrainFront, Triangle, Trophy, Type,
-Users, Volume2, VolumeX, Vote, Wallet, Waves, X, Zap, Hexagon, KeyRound, Languages, Home, TrendingUp, Podcast, ChefHat, FlaskConical, Clapperboard,
+Users, Volume2, VolumeX, Vote, Wallet, Waves, X, Zap, Hexagon, KeyRound, Languages, Home, TrendingUp, Podcast, ChefHat, FlaskConical, Clapperboard, Volleyball, AudioLines, Ambulance, Camera, Shirt, PawPrint, Orbit, Pyramid, TreePalm, Biohazard, Mic, Car, Map,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { DuelHome } from "./Duel";
@@ -253,6 +253,34 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: FlaskConical, title: lang === "ar" ? "اختبار مختبر تركيب العطور" : "Perfume blending lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "shortfilm":
       return { Icon: Clapperboard, title: lang === "ar" ? "اختبار ورشة صناعة فيلم قصير" : "Short film workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "football":
+      return { Icon: Volleyball, title: lang === "ar" ? "اختبار محاكاة إدارة فريق كرة قدم" : "Football manager simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "musicstudio":
+      return { Icon: AudioLines, title: lang === "ar" ? "اختبار أستوديو تأليف موسيقى" : "Music composition studio quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "gamemaker":
+      return { Icon: Gamepad2, title: lang === "ar" ? "اختبار ورشة صناعة ألعاب فيديو" : "Video game maker workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "emergency":
+      return { Icon: Ambulance, title: lang === "ar" ? "اختبار محاكاة غرفة الطوارئ" : "Emergency room simulation quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "photography":
+      return { Icon: Camera, title: lang === "ar" ? "اختبار ورشة التصوير الفوتوغرافي" : "Photography workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "fashion":
+      return { Icon: Shirt, title: lang === "ar" ? "اختبار ورشة تصميم الأزياء" : "Fashion design workshop quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "reserve":
+      return { Icon: PawPrint, title: lang === "ar" ? "اختبار إدارة المحمية الطبيعية" : "Nature reserve management quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "mars":
+      return { Icon: Orbit, title: lang === "ar" ? "اختبار بناء مستعمرة على المريخ" : "Mars colony quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "pyramid":
+      return { Icon: Pyramid, title: lang === "ar" ? "اختبار بناء الهرم الأكبر" : "Great Pyramid builder quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "island":
+      return { Icon: TreePalm, title: lang === "ar" ? "اختبار النجاة على جزيرة مهجورة" : "Desert-island survival quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "epidemic":
+      return { Icon: Biohazard, title: lang === "ar" ? "اختبار مكافحة وباء في مدينة" : "Epidemic control quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "dubbing":
+      return { Icon: Mic, title: lang === "ar" ? "اختبار أستوديو دبلجة الكرتون" : "Cartoon dubbing studio quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "racecar":
+      return { Icon: Car, title: lang === "ar" ? "اختبار هندسة سيارة سباق" : "Race-car engineering quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "fantasyworld":
+      return { Icon: Map, title: lang === "ar" ? "اختبار بناء عالم خيالي وخرائطه" : "Fantasy world builder quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "languages":
       return { Icon: Languages, title: lang === "ar" ? "امتحان تعليم اللغات" : "Languages exam", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "airpressure":
