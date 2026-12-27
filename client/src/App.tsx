@@ -210,6 +210,9 @@ import illusWater from "./assets/illus/illus-water.webp";
 const LanguagesScreen = lazy(() =>
   import("./Languages").then((m) => ({ default: m.LanguagesScreen })),
 );
+const VideosScreen = lazy(() =>
+  import("./Videos").then((m) => ({ default: m.VideosScreen })),
+);
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -3551,6 +3554,7 @@ export function App() {
   const [soilOpen, setSoilOpen] = useState(false);
   const [votingOpen, setVotingOpen] = useState(false);
   const [languagesOpen, setLanguagesOpen] = useState(false);
+  const [videosOpen, setVideosOpen] = useState(false);
   const [languagesView, setLanguagesView] = useState<"home" | "mixed">("home");
   const [soundLabOpen, setSoundLabOpen] = useState(false);
   const [energyCityOpen, setEnergyCityOpen] = useState(false);
@@ -3645,7 +3649,7 @@ export function App() {
   const anyFullScreen = labOpen || exploreOpen || codingOpen || featuresOpen || speedOpen || multRaceOpen || cityOpen
     || companionStudioOpen || shareCardOpen || gamesOpen || socialOpen || questsOpen
     || tournamentOpen || notificationsOpen || placementOpen || assistantOpen
-    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || fossilsOpen || oceanOpen || pendulumOpen || greenhouseOpen || mapsOpen || populationOpen || frictionOpen || egyptTrainOpen || tidesOpen || hamzaOpen || airPressureOpen || trafficOpen || rockCycleOpen || immuneOpen || probabilityOpen || logicGatesOpen || earthLayersOpen || forensicOpen || hieroglyphsOpen || internetOpen || naturalSelectionOpen || osmosisOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || budgetOpen || homeDesignOpen || stockMarketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen || footballOpen || musicStudioOpen || gameMakerOpen || emergencyOpen || photographyOpen || fashionOpen || reserveOpen || marsOpen || pyramidOpen || islandOpen || epidemicOpen || dubbingOpen || raceCarOpen || fantasyOpen || cairoMetroOpen || restorationOpen || atcOpen || robotRaceOpen || redSeaOpen || amusementOpen || antarcticOpen || animationOpen || suezOpen || damOpen || weatherBalloonOpen || glassOpen || fishFarmOpen || hotAirOpen || podcastOpen || restaurantOpen || perfumeOpen || shortFilmOpen || languagesOpen;
+    || pathOpen || nightOpen || summaryOpen || mindMapOpen || storiesOpen || studyRoomsOpen || examChallengeOpen || homeworkOpen || essayOpen || irabOpen || wordProblemOpen || handwritingOpen || photoTranslateOpen || tripsOpen || termsOpen || lawsOpen || chemLabOpen || circuitOpen || timelineOpen || geometryOpen || escapeOpen || plantOpen || crosswordOpen || volcanoOpen || waterCycleOpen || buoyancyOpen || projectileOpen || magnetOpen || bridgeOpen || photoOpen || fractionsOpen || starMapOpen || cyberOpen || rhetoricOpen || poetryOpen || calligraphyOpen || primesOpen || geneticsOpen || fossilsOpen || oceanOpen || pendulumOpen || greenhouseOpen || mapsOpen || populationOpen || frictionOpen || egyptTrainOpen || tidesOpen || hamzaOpen || airPressureOpen || trafficOpen || rockCycleOpen || immuneOpen || probabilityOpen || logicGatesOpen || earthLayersOpen || forensicOpen || hieroglyphsOpen || internetOpen || naturalSelectionOpen || osmosisOpen || soundLabOpen || opticsOpen || funcGraphOpen || seasonsOpen || moonPhasesOpen || marketOpen || budgetOpen || homeDesignOpen || stockMarketOpen || measureOpen || cellOpen || computerOpen || heartPulseOpen || engineeringCityOpen || robotLabOpen || flightOpen || kitchenChemOpen || spaceOpen || treasureOpen || nileOpen || museumOpen || weatherOpen || logicPuzzlesOpen || storyWorkshopOpen || colorMixOpen || speedReadOpen || signLangOpen || sentenceBuilderOpen || countryGuessOpen || wordBuildOpen || chessPuzzlesOpen || atlasOpen || communityOpen || achievementOpen || voiceSearchOpen || oralExamOpen || enChatOpen || smartNotesOpen || recitationOpen || dialogueOpen || announcementsOpen || reportOpen || footballOpen || musicStudioOpen || gameMakerOpen || emergencyOpen || photographyOpen || fashionOpen || reserveOpen || marsOpen || pyramidOpen || islandOpen || epidemicOpen || dubbingOpen || raceCarOpen || fantasyOpen || cairoMetroOpen || restorationOpen || atcOpen || robotRaceOpen || redSeaOpen || amusementOpen || antarcticOpen || animationOpen || suezOpen || damOpen || weatherBalloonOpen || glassOpen || fishFarmOpen || hotAirOpen || podcastOpen || restaurantOpen || perfumeOpen || shortFilmOpen || languagesOpen || videosOpen;
   useEffect(() => {
     if (!anyFullScreen) return;
     // The page scrolls inside the fixed [data-generated-space-root]
@@ -4290,6 +4294,9 @@ export function App() {
   type FeatureGroup = { id: string; icon: typeof Bot; title: string; desc: string; subfolders: FeatureSubfolder[] };
   const featureGroups: FeatureGroup[] = [
     { id: "study", icon: Bot, title: lang === "ar" ? "المذاكرة والمساعد" : "Study & Assistant", desc: lang === "ar" ? "المساعد الذكي وخطتك وملخصاتك ومساعدة الواجب" : "The smart assistant, your plan, summaries and homework help", subfolders: [
+      { id: "study-videos", icon: Clapperboard, title: lang === "ar" ? "المراجعات والفيديوهات" : "Revisions & Videos", desc: lang === "ar" ? "فيديوهات شرح ومراجعات نهائية لكل الصفوف واللغات والبرمجة ومدارس اللغات" : "Explanation videos and final revisions for every grade, languages, programming and language schools", cards: [
+        { id: "videos", kw: "المراجعات والفيديوهات Revisions and Videos المذاكرة والمساعد Study and Assistant فيديو فيديوهات مراجعة نهائية شرح دروس يوتيوب مدرستنا لغات برمجة مدارس لغات math science video revision youtube lessons", icon: Clapperboard, title: lang === "ar" ? "المراجعات والفيديوهات" : "Revisions & Videos", desc: lang === "ar" ? "فيديوهات شرح ومراجعات نهائية مجانية من قنوات تعليمية معروفة لكل الصفوف من أولى ابتدائي لثالثة ثانوي في المواد الأساسية، وفيديوهات تعليم اللغات الإحدى عشرة، والبرمجة من الأطفال سكراتش لبايثون والويب والمتقدم، ومدارس اللغات Math وScience وEnglish — صفّي بصفك ومادتك وابحث واضغط أي فيديو لتشغيله هنا" : "Free explanation and final-revision videos from well-known educational channels for every grade from Primary 1 to Secondary 3 in the core subjects, plus videos for the 11 languages, programming from kids' Scratch to Python, web and advanced, and language schools Math, Science and English — filter by grade and subject, search, and tap any video to play it here", open: () => setVideosOpen(true) },
+      ] },
       { id: "study-assistant", icon: Bot, title: lang === "ar" ? "المساعد والشرح" : "Assistant & Explanations", desc: lang === "ar" ? "اسأل الروبوت واتكلم معاه صوت وصورة" : "Ask the robot and talk with it by voice and photo", cards: [
         { id: "assistant", kw: "المساعد الذكي Smart Assistant المذاكرة والمساعد Study & Assistant المساعد والشرح Assistant & Explanations روبوت ذكاء اصطناعي اسأل شرح ai robot chat", icon: Bot, title: t(lang, "assistantTitle"), desc: t(lang, "assistantDesc"), open: () => { setAssistantSeed(null); setAssistantOpen(true); } },
         { id: "oral-exam", kw: "امتحان شفوي مع الروبوت Oral Exam with the Robot المذاكرة والمساعد Study & Assistant المساعد والشرح Assistant & Explanations شفوي صوت روبوت oral voice", icon: MessagesSquare, title: lang === "ar" ? "امتحان شفوي مع الروبوت" : "Oral Exam with the Robot", desc: lang === "ar" ? "الروبوت يسألك أسئلة المادة بصوته، وانت تجاوب بصوتك بكلماتك — وهو يقيّم إجابتك ويصححها لك فوراً" : "The robot asks you the subject's questions out loud, you answer with your voice in your own words — and it grades and corrects you on the spot", open: () => (user ? setOralExamOpen(true) : setAuthOpen(true)) },
@@ -6123,6 +6130,22 @@ export function App() {
   // real neural-voice pronunciation for every word, finger-tracing
   // writing practice, listening practice and points-paying exams
   // (per-language + mixed). Japanese is deliberately excluded.
+  // المراجعات والفيديوهات (2026-12-27): curated free YouTube
+  // lessons — final revisions, lesson explanations for every grade,
+  // the 11 languages, programming, and language-school subjects.
+  // Lazy youtube-nocookie embeds on tap; both editions.
+  if (videosOpen) {
+    return (
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
+        <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <Suspense fallback={<div className="flex min-h-dvh items-center justify-center text-dim">{lang === "ar" ? "جارٍ تحميل الفيديوهات…" : "Loading videos…"}</div>}>
+          <VideosScreen lang={lang} theme={theme} onToggleTheme={toggleTheme}
+            onClose={() => setVideosOpen(false)} />
+        </Suspense>
+      </div>
+    );
+  }
+
   if (languagesOpen) {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">

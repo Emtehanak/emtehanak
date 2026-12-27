@@ -56,12 +56,16 @@ import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
 import { neuralSynthesize } from "./neuralTts";
 import {
-CATEGORIES, DICT_INFO, LANGUAGE_METAS, LANGUAGES, NUMBER_VALUES, PHRASE_MEANINGS,
+CATEGORIES, DICT_INFO, LANGUAGE_METAS, LANGUAGES, PHRASE_MEANINGS,
 SHARED_DOWNLOAD_BYTES, allLanguagesLoaded, clearDictCache, dictCacheStatus,
 isLanguageLoaded, loadAllLanguages, loadLanguage, loadedLanguage, parseEntry,
 vocabOf, type DictCacheStatus, type DictProgress, type LanguageData,
 type LanguageMeta, type VocabEntry,
 } from "./languages/index";
+import {
+MILLION_WORD, NUMBER_LANDMARKS, NUMBER_NOTES, ORDINALS, numberWord, numbersRange,
+type NumberWord,
+} from "./languages/numbers";
 
 const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
 const arDigits = (s: string) =>
@@ -450,6 +454,32 @@ function buildLanguageExam(data: LanguageData): ExamQ[] {
     explainAr: `الكلمة هي ${w.word} (${w.arPron}) = ${w.meaningAr}`,
     explainEn: `The word is ${w.word} (${w.translit}) = ${w.meaningEn}`,
   }));
+  // Numbers: digit -> word and listen -> digit (complete 0-100 +
+  // thousands, from the numbers generator).
+  const numA = [13, 17, 21, 42, 58, 73, 86, 99][Math.floor(Math.random() * 8)]!;
+  const numB = [120, 345, 678, 1000, 2026, 5000][Math.floor(Math.random() * 6)]!;
+  const wordA = numberWord(data.id, numA);
+  const wordB = numberWord(data.id, numB);
+  qs.push({
+    kind: "vocab", data,
+    promptAr: `كيف نقول ${numA} بـ${data.nameAr}؟`,
+    promptEn: `How do you say ${numA} in ${data.nameEn}?`,
+    options: optionsOf(wordA.word,
+      [numA + 1, numA - 1, numA + 10, numA + 2].map((v) => numberWord(data.id, v).word)),
+    answer: wordA.word, speakText: wordA.word,
+    explainAr: `${numA} = ${wordA.word} (${wordA.arPron})`,
+    explainEn: `${numA} = ${wordA.word}`,
+  });
+  qs.push({
+    kind: "listen", data,
+    promptAr: "اسمع الرقم واختر قيمته", promptEn: "Listen and pick the number",
+    speakText: wordB.word,
+    options: optionsOf(String(numB),
+      [numB + 10, numB - 100, numB + 1000, numB + 1].map(String)),
+    answer: String(numB),
+    explainAr: `الرقم هو ${numB} = ${wordB.word} (${wordB.arPron})`,
+    explainEn: `The number is ${numB} = ${wordB.word}`,
+  });
   return shuffle(qs);
 }
 
@@ -787,6 +817,437 @@ function ExamRunner({ lang, token, title, build, onDone, speaker }: {
 }
 
 // ------------------------------------------------------------------
+// Numbers tab (2026-12-27): EVERY number 0-100 individually, the
+// hundreds/thousands/millions pattern, an explorer for any number
+// 0-999,999 with place-value decomposition, ordinals 1-10, counting
+// aloud, and a 10-question numbers quiz paying real points.
+// ------------------------------------------------------------------
+function NumberCard({ lang, data, speaker, n, label }: {
+  lang: Lang; data: LanguageData; speaker: ReturnType<typeof useSpeaker>;
+  n: NumberWord; label?: string;
+}) {
+  return (
+    <button type="button"
+      aria-label={L(lang, `اسمع الرقم ${n.value}: ${n.word}`, `Hear number ${n.value}: ${n.word}`)}
+      onClick={() => void speaker.speak(`num-${n.value}`, n.word, data.tts)}
+      className="flex items-center gap-2.5 rounded-2xl border border-line px-3 py-2.5 text-start"
+      style={{
+        background: speaker.speakingKey === `num-${n.value}`
+          ? "var(--accent-soft)" : "var(--surface)",
+      }}>
+      <span className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full px-1.5 font-display text-sm font-black"
+        style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+        {label ?? fmtNum(lang, n.value)}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span dir="ltr" className="block truncate text-start font-display text-base font-black text-ink"
+          style={{ fontFamily: data.fontFamily }}>{n.word}</span>
+        <span className="block truncate text-xs font-bold text-dim">
+          {n.translit ? <><span dir="ltr">{n.translit}</span> · </> : null}{n.arPron}
+          {n.native && (
+            <> · {L(lang, "بالكوري الأصلي", "native")}:{" "}
+              <span dir="ltr" style={{ fontFamily: data.fontFamily }}>{n.native.word}</span>{" "}
+              ({n.native.arPron})</>
+          )}
+        </span>
+      </span>
+      <Volume2 className="h-4 w-4 shrink-0 text-accent" />
+    </button>
+  );
+}
+
+interface NumQuizQ {
+  value: number;
+  mode: "hear" | "digit" | "word";
+  options: string[];
+  answer: string;
+}
+function buildNumbersQuiz(data: LanguageData): NumQuizQ[] {
+  const ranges: [number, number][] = [
+    [0, 20], [0, 20], [11, 30], [21, 60], [21, 100],
+    [51, 100], [100, 900], [101, 999], [1000, 9999], [10000, 999999],
+  ];
+  const modes: NumQuizQ["mode"][] = [
+    "hear", "digit", "word", "digit", "hear", "word", "digit", "hear", "word", "digit",
+  ];
+  return ranges.map(([lo, hi], i) => {
+    const value = lo + Math.floor(Math.random() * (hi - lo + 1));
+    const mode = modes[i]!;
+    const word = numberWord(data.id, value).word;
+    const distract = new Set<number>();
+    while (distract.size < 3) {
+      const delta = [1, -1, 2, -2, 10, -10, 100, -100][Math.floor(Math.random() * 8)]!;
+      const cand = value + delta * (value >= 10000 ? 100 : value >= 1000 ? 10 : 1);
+      if (cand >= 0 && cand !== value && cand <= 999999) distract.add(cand);
+    }
+    const values = shuffle([value, ...distract]);
+    return mode === "digit"
+      ? { value, mode, answer: word, options: values.map((v) => numberWord(data.id, v).word) }
+      : { value, mode, answer: String(value), options: values.map(String) };
+  });
+}
+
+function NumbersQuiz({ lang, data, speaker, token }: {
+  lang: Lang; data: LanguageData; speaker: ReturnType<typeof useSpeaker>;
+  token: string | null;
+}) {
+  const queryClient = useQueryClient();
+  const [questions, setQuestions] = useState<NumQuizQ[] | null>(null);
+  const [idx, setIdx] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [correct, setCorrect] = useState(0);
+  const [awarded, setAwarded] = useState<number | null>(null);
+  const startedAt = useRef(0);
+  const recorded = useRef(false);
+  const recordM = useMutation({
+    mutationFn: async (args: { correct: number; total: number; durationSec: number }) =>
+      await api.recordChallengeResult({
+        token: token ?? "", kind: "languages",
+        correct: args.correct, total: args.total,
+        durationSec: args.durationSec, localDate: localToday(),
+      }),
+    onSuccess: (res) => {
+      setAwarded(res.pointsAwarded);
+      void queryClient.invalidateQueries({ queryKey: ["gameStats"] });
+    },
+    onError: () => setAwarded(0),
+  });
+  const start = () => {
+    setQuestions(buildNumbersQuiz(data));
+    setIdx(0); setPicked(null); setCorrect(0); setAwarded(null);
+    startedAt.current = Date.now();
+    recorded.current = false;
+  };
+  const q = questions?.[idx];
+  const finished = questions !== null && idx >= questions.length;
+  useEffect(() => {
+    if (!finished || recorded.current || !questions) return;
+    recorded.current = true;
+    recordM.mutate({
+      correct, total: questions.length,
+      durationSec: Math.max(0, Math.round((Date.now() - startedAt.current) / 1000)),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+
+  if (!questions) {
+    return (
+      <section className="rounded-3xl border border-line bg-surface p-5 text-center shadow-sm">
+        <Hash className="mx-auto h-10 w-10 text-accent" />
+        <h2 className="mt-2 font-display text-lg font-black text-ink">
+          {L(lang, "تحدي الأرقام", "Numbers Challenge")}
+        </h2>
+        <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-dim">
+          {L(lang,
+            "١٠ أسئلة بتكبر معاك: من ٠ لحد مئات الآلاف — اسمع الرقم واختاره، أو شوف الرقم واختار كلمته. كل إجابة صحيحة بنقطتين حقيقيتين.",
+            "10 questions that grow with you: from 0 to hundreds of thousands — hear a number and pick it, or see a digit and pick its word. Every correct answer pays 2 real points.")}
+        </p>
+        <button type="button" onClick={start}
+          className="mt-4 rounded-full px-6 py-3 font-display text-base font-black"
+          style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+          {L(lang, "ابدأ تحدي الأرقام", "Start the numbers challenge")}
+        </button>
+      </section>
+    );
+  }
+  if (finished) {
+    return (
+      <section className="pop-in rounded-3xl border border-line bg-surface p-5 text-center shadow-sm">
+        <Award className="mx-auto h-12 w-12 text-accent" />
+        <h2 className="mt-2 font-display text-xl font-black text-ink">
+          {L(lang, "نتيجتك في الأرقام", "Your numbers score")}:{" "}
+          {fmtNum(lang, correct)}/{fmtNum(lang, questions.length)}
+        </h2>
+        <p className="mt-2 text-sm font-bold text-dim" role="status">
+          {awarded === null
+            ? L(lang, "جارٍ إضافة النقاط…", "Adding your points…")
+            : awarded > 0
+              ? L(lang, `كسبت ${fmtNum(lang, awarded)} نقطة على حسابك!`, `You earned ${awarded} account points!`)
+              : L(lang, "لم تُضف نقاط هذه المرة — أكمل التحدي في أكثر من ١٠ ثوانٍ لتكسب النقاط.",
+                  "No points this time — take more than 10 seconds to earn them.")}
+        </p>
+        <button type="button" onClick={start}
+          className="mt-4 rounded-full px-6 py-3 font-display text-base font-black"
+          style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+          {L(lang, "تحدٍّ جديد", "New challenge")}
+        </button>
+      </section>
+    );
+  }
+  if (!q) return null;
+  const nw = numberWord(data.id, q.value);
+  const isRight = picked !== null && picked === q.answer;
+  return (
+    <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-xs font-black text-dim">
+          {L(lang, "سؤال", "Question")} {fmtNum(lang, idx + 1)}/{fmtNum(lang, questions.length)}
+        </span>
+        <div className="h-2.5 flex-1 rounded-full" style={{ background: "var(--surface-2)" }}>
+          <div className="h-2.5 rounded-full transition-all duration-300"
+            style={{ width: `${(idx / questions.length) * 100}%`, background: "var(--accent)" }} />
+        </div>
+        <span className="text-xs font-black text-dim">
+          {fmtNum(lang, correct)} {L(lang, "صح", "correct")}
+        </span>
+      </div>
+      <p className="text-center font-display text-base font-black text-ink">
+        {q.mode === "hear"
+          ? L(lang, "اسمع الرقم واختر قيمته", "Listen and pick the number")
+          : q.mode === "digit"
+            ? L(lang, `كيف نقول ${fmtNum(lang, q.value)} بـ${data.nameAr}؟`,
+                `How do you say ${q.value} in ${data.nameEn}?`)
+            : L(lang, "ما قيمة هذا الرقم؟", "What number is this?")}
+      </p>
+      {q.mode === "word" && (
+        <p dir="ltr" className="mt-2 text-center font-display text-3xl font-black text-ink"
+          style={{ fontFamily: data.fontFamily }}>{nw.word}</p>
+      )}
+      {(q.mode === "hear" || picked !== null) && (
+        <div className="mt-3 flex justify-center">
+          <SpeakButton big k={`numquiz-${idx}`} text={nw.word} data={data} speaker={speaker}
+            label={L(lang, "اسمع الرقم", "Hear the number")} />
+        </div>
+      )}
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {q.options.map((opt) => {
+          const state = picked === null ? "idle"
+            : opt === q.answer ? "right" : opt === picked ? "wrong" : "dim";
+          return (
+            <button key={opt} type="button" disabled={picked !== null}
+              onClick={() => {
+                setPicked(opt);
+                if (opt === q.answer) setCorrect((c) => c + 1);
+              }}
+              className="flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-start font-display text-base font-bold"
+              style={{
+                borderColor: state === "right" ? "var(--good)" : state === "wrong" ? "var(--bad)" : "var(--border)",
+                background: state === "right" ? "var(--good-soft)" : state === "wrong" ? "var(--bad-soft)" : "var(--surface)",
+                color: "var(--text)", opacity: state === "dim" ? 0.55 : 1,
+                fontFamily: data.fontFamily,
+              }}>
+              <span dir="ltr">{q.mode === "digit" ? opt : fmtNum(lang, Number(opt))}</span>
+              {state === "right" && <Check className="h-5 w-5 shrink-0" style={{ color: "var(--good)" }} />}
+              {state === "wrong" && <X className="h-5 w-5 shrink-0" style={{ color: "var(--bad)" }} />}
+            </button>
+          );
+        })}
+      </div>
+      {picked !== null && (
+        <div className="pop-in mt-4 rounded-2xl p-3.5" role="status"
+          style={{ background: isRight ? "var(--good-soft)" : "var(--bad-soft)" }}>
+          <p className="font-display text-sm font-black text-ink">
+            {isRight ? L(lang, "إجابة صحيحة!", "Correct!") : L(lang, "إجابة خاطئة", "Not quite")}
+            {" — "}{fmtNum(lang, q.value)} ={" "}
+            <span dir="ltr" style={{ fontFamily: data.fontFamily }}>{nw.word}</span>{" "}
+            ({nw.arPron})
+          </p>
+          <button type="button"
+            onClick={() => { setPicked(null); setIdx((i) => i + 1); }}
+            className="mt-3 rounded-full px-5 py-2.5 font-display text-sm font-black"
+            style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+            {idx + 1 >= questions.length
+              ? L(lang, "عرض النتيجة", "See result")
+              : L(lang, "السؤال التالي", "Next question")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+type NumRange = "all" | "0-20" | "21-50" | "51-100" | "big" | "ordinal";
+function NumbersTab({ lang, data, speaker, token }: {
+  lang: Lang; data: LanguageData; speaker: ReturnType<typeof useSpeaker>;
+  token: string | null;
+}) {
+  const [range, setRange] = useState<NumRange>("all");
+  const [typed, setTyped] = useState("42");
+  const parsed = Math.max(0, Math.min(999999,
+    Math.floor(Number(typed.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))) || 0)));
+  const explored = numberWord(data.id, parsed);
+  const places = [100000, 10000, 1000, 100, 10, 1]
+    .map((place) => Math.floor(parsed / place) % 10 * place)
+    .filter((v) => v > 0);
+  const note = NUMBER_NOTES[data.id];
+  const ranges: { id: NumRange; ar: string; en: string }[] = [
+    { id: "all", ar: "٠ – ١٠٠ كلها", en: "All 0-100" },
+    { id: "0-20", ar: "٠ – ٢٠", en: "0-20" },
+    { id: "21-50", ar: "٢١ – ٥٠", en: "21-50" },
+    { id: "51-100", ar: "٥١ – ١٠٠", en: "51-100" },
+    { id: "big", ar: "المئات والآلاف", en: "Hundreds & thousands" },
+    { id: "ordinal", ar: "الترتيبية", en: "Ordinals" },
+  ];
+  const grid: NumberWord[] =
+    range === "all" ? numbersRange(data.id, 0, 100)
+    : range === "0-20" ? numbersRange(data.id, 0, 20)
+    : range === "21-50" ? numbersRange(data.id, 21, 50)
+    : range === "51-100" ? numbersRange(data.id, 51, 100)
+    : range === "big" ? NUMBER_LANDMARKS.map((v) => numberWord(data.id, v))
+    : [];
+  const million = MILLION_WORD[data.id];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+        <h2 className="flex items-center gap-2 font-display text-base font-black text-ink">
+          <Hash className="h-5 w-5 text-accent" />
+          {L(lang, `الأرقام بـ${data.nameAr} — كاملة من ٠ إلى ١٠٠`, `Numbers in ${data.nameEn} — complete, 0 to 100`)}
+        </h2>
+        {note && (
+          <p className="mt-1.5 text-sm leading-relaxed text-dim">{L(lang, note.ar, note.en)}</p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button"
+            onClick={() => void speaker.speak("count-20",
+              numbersRange(data.id, 0, 20).map((n) => n.word).join(", "), data.tts)}
+            className="flex items-center gap-1.5 rounded-full px-4 py-2.5 font-display text-sm font-black"
+            style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+            <Volume2 className="h-4 w-4" />
+            {L(lang, "عدّ معي من ٠ إلى ٢٠", "Count with me 0-20")}
+          </button>
+          <button type="button"
+            onClick={() => void speaker.speak("count-100",
+              numbersRange(data.id, 0, 100).map((n) => n.word).join(", "), data.tts)}
+            className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2.5 font-display text-sm font-black text-ink">
+            <Volume2 className="h-4 w-4 text-accent" />
+            {L(lang, "العدّ كاملًا حتى ١٠٠", "Full count to 100")}
+          </button>
+        </div>
+      </section>
+
+      <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm"
+        aria-label={L(lang, "مستكشف الأرقام", "Number explorer")}>
+        <h2 className="flex items-center gap-2 font-display text-base font-black text-ink">
+          <Search className="h-5 w-5 text-accent" />
+          {L(lang, "مستكشف الأرقام — اكتب أي رقم", "Number explorer — type any number")}
+        </h2>
+        <p className="mt-1 text-sm leading-relaxed text-dim">
+          {L(lang,
+            "من ٠ إلى ٩٩٩٩٩٩: اكتب الرقم وشوفه مكتوبًا بالحروف مع نطقه بالعربي واسمعه بصوت اللغة.",
+            "From 0 to 999,999: type a number and see it written out with its Arabic pronunciation, and hear it in the language's voice.")}
+        </p>
+        <div className="mt-3 flex items-center gap-2">
+          <button type="button" aria-label={L(lang, "إنقاص الرقم", "Decrease the number")}
+            onClick={() => setTyped(String(Math.max(0, parsed - 1)))}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface font-display text-xl font-black text-ink">
+            −
+          </button>
+          <input value={typed} inputMode="numeric" dir="ltr"
+            aria-label={L(lang, "اكتب رقمًا من ٠ إلى ٩٩٩٩٩٩", "Type a number from 0 to 999999")}
+            onChange={(e) => setTyped(e.target.value.replace(/[^0-9٠-٩]/g, "").slice(0, 6))}
+            className="min-h-12 w-full min-w-0 rounded-2xl border border-line bg-surface px-4 text-center font-display text-2xl font-black text-ink outline-none" />
+          <button type="button" aria-label={L(lang, "زيادة الرقم", "Increase the number")}
+            onClick={() => setTyped(String(Math.min(999999, parsed + 1)))}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface font-display text-xl font-black text-ink">
+            +
+          </button>
+          <button type="button" aria-label={L(lang, "رقم عشوائي", "Random number")}
+            onClick={() => setTyped(String(Math.floor(Math.random() * 1000000)))}
+            className="flex h-12 shrink-0 items-center gap-1.5 rounded-full px-4 font-display text-sm font-black"
+            style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+            <Sparkles className="h-4 w-4" />
+            {L(lang, "عشوائي", "Random")}
+          </button>
+        </div>
+        <div className="pop-in mt-3 rounded-2xl p-4 text-center" style={{ background: "var(--surface-2)" }}
+          role="status" aria-live="polite">
+          <p className="font-display text-sm font-black text-dim">{fmtNum(lang, parsed)}</p>
+          <p dir="ltr" className="mt-1 font-display text-3xl font-black leading-snug text-ink"
+            style={{ fontFamily: data.fontFamily }}>{explored.word}</p>
+          <p className="mt-1 text-sm font-bold text-dim">
+            {explored.translit && <><span dir="ltr">{explored.translit}</span> · </>}
+            {explored.arPron}
+          </p>
+          {explored.native && (
+            <p className="mt-1 text-sm font-bold text-dim">
+              {L(lang, "وبالكوري الأصلي (لعدّ الأشياء)", "Native Korean (for counting things)")}:{" "}
+              <span dir="ltr" className="font-display font-black text-ink"
+                style={{ fontFamily: data.fontFamily }}>{explored.native.word}</span>{" "}
+              ({explored.native.arPron})
+            </p>
+          )}
+          <div className="mt-3 flex justify-center">
+            <SpeakButton big k={`explore-${parsed}`} text={explored.word} data={data}
+              speaker={speaker} label={L(lang, `اسمع الرقم ${parsed}`, `Hear number ${parsed}`)} />
+          </div>
+          {places.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+              <span className="text-xs font-black text-dim">
+                {L(lang, "تفكيكه بالمنازل:", "Place values:")}
+              </span>
+              {places.map((v) => (
+                <button key={v} type="button"
+                  aria-label={L(lang, `اسمع ${v}`, `Hear ${v}`)}
+                  onClick={() => void speaker.speak(`place-${v}`, numberWord(data.id, v).word, data.tts)}
+                  className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-black text-ink">
+                  {fmtNum(lang, v)} ={" "}
+                  <span dir="ltr" style={{ fontFamily: data.fontFamily }}>
+                    {numberWord(data.id, v).word}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <nav className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1"
+        aria-label={L(lang, "نطاقات الأرقام", "Number ranges")}>
+        {ranges.map((r) => (
+          <button key={r.id} type="button" onClick={() => setRange(r.id)}
+            aria-pressed={range === r.id}
+            className="shrink-0 rounded-full px-3.5 py-2 font-display text-sm font-black"
+            style={{
+              background: range === r.id ? "var(--accent)" : "var(--surface-2)",
+              color: range === r.id ? "var(--on-accent, #fff)" : "var(--dim)",
+            }}>
+            {L(lang, r.ar, r.en)}
+          </button>
+        ))}
+      </nav>
+
+      {range === "ordinal" ? (
+        <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+          <h2 className="font-display text-base font-black text-ink">
+            {L(lang, "الأعداد الترتيبية: الأول، الثاني…", "Ordinal numbers: first, second…")}
+          </h2>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {(ORDINALS[data.id] ?? []).map(([word, arPron], i) => (
+              <NumberCard key={word} lang={lang} data={data} speaker={speaker}
+                n={{ value: i + 1, word, arPron }}
+                label={`${fmtNum(lang, i + 1)}${lang === "ar" ? "" : ["st", "nd", "rd"][i] ?? "th"}`} />
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {grid.map((n) => (
+              <NumberCard key={n.value} lang={lang} data={data} speaker={speaker} n={n} />
+            ))}
+            {range === "big" && million && (
+              <NumberCard lang={lang} data={data} speaker={speaker}
+                n={{ value: 1000000, word: million.word, arPron: million.arPron }}
+                label={fmtNum(lang, 1000000)} />
+            )}
+          </div>
+          {range === "big" && (
+            <p className="mt-3 text-sm leading-relaxed text-dim">
+              {L(lang,
+                "أي رقم بين دول؟ اكتبه في المستكشف فوق — بيتركّب من نفس القطع: مئات + عشرات + آحاد، وآلاف فوقها.",
+                "Any number in between? Type it in the explorer above — it is built from the same pieces: hundreds + tens + units, with thousands on top.")}
+            </p>
+          )}
+        </section>
+      )}
+
+      <NumbersQuiz lang={lang} data={data} speaker={speaker} token={token} />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
 // Main screen.
 // ------------------------------------------------------------------
 type Tab = "letters" | "numbers" | "vocab" | "phrases" | "grammar" | "writing" | "listening" | "exam";
@@ -1107,7 +1568,7 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
           <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
             <p className="text-sm leading-relaxed text-dim">
               {L(lang,
-                `إحدى عشرة لغة عالمية بحروفها وكلماتها ونطقها الحقيقي: ${fmtNum(lang, totalWords)} مدخلًا (${fmtNum(lang, totalUnique)} كلمة فريدة بدون تكرار) في قاموس قابل للبحث، كل كلمة بمعناها ونطقها المكتوب ومثال وزر سماع بصوت اللغة نفسها، مع تدريب كتابة بالتتبع بالإصبع وامتحانات بنقاط حقيقية.`,
+                `إحدى عشرة لغة عالمية بحروفها وكلماتها ونطقها الحقيقي: ${fmtNum(lang, totalWords)} مدخلًا (${fmtNum(lang, totalUnique)} كلمة فريدة بدون تكرار) في قاموس قابل للبحث، كل كلمة بمعناها ونطقها المكتوب ومثال وزر سماع بصوت اللغة نفسها، والأرقام كاملة من ٠ إلى ١٠٠ مع مستكشف لأي رقم حتى ٩٩٩٩٩٩ وتحدي أرقام، وتدريب كتابة بالتتبع بالإصبع وامتحانات بنقاط حقيقية.`,
                 `Eleven world languages with their scripts, words and real pronunciation: ${totalWords} entries (${totalUnique} unique headwords, no duplicates) in a searchable dictionary, every word with meaning, written pronunciation, an example and a listen button in the language's own voice, plus finger-tracing writing practice and exams paying real points.`)}
             </p>
             <div className="mt-3 flex items-center gap-2">
@@ -1292,7 +1753,7 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
     uniqueHeadwords: dictInfo?.uniqueHeadwords ?? 0,
     vocab: dictInfo?.vocab ?? 0,
     extra: dictInfo?.extra ?? data.extra.length,
-    numbers: data.numbers.length,
+    numbers: 101,
     phrases: data.phrases.length,
   };
   const tabs: { id: Tab; ar: string; en: string; icon: LucideIcon }[] = [
@@ -1357,8 +1818,8 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
           <div className="p-4">
             <p className="text-sm leading-relaxed text-dim">
               {L(lang,
-                `${data.scriptAr} · ${fmtNum(lang, counts.uniqueHeadwords)} كلمة فريدة (${fmtNum(lang, counts.vocab)} مدخلًا) في ${fmtNum(lang, CATEGORIES.length)} فئة وقاموس إضافي فيه ${fmtNum(lang, counts.extra)} كلمة · ${fmtNum(lang, counts.numbers)} رقمًا · ${fmtNum(lang, counts.phrases)} عبارة. اضغط أي حرف أو كلمة أو عبارة لتسمعها بصوت ${data.nameAr} الحقيقي.`,
-                `${data.scriptEn} · ${counts.uniqueHeadwords} unique words (${counts.vocab} entries) in ${CATEGORIES.length} categories plus a supplementary dictionary of ${counts.extra} words · ${counts.numbers} numbers · ${counts.phrases} phrases. Tap any letter, word or phrase to hear it in a real ${data.nameEn} voice.`)}
+                `${data.scriptAr} · ${fmtNum(lang, counts.uniqueHeadwords)} كلمة فريدة (${fmtNum(lang, counts.vocab)} مدخلًا) في ${fmtNum(lang, CATEGORIES.length)} فئة وقاموس إضافي فيه ${fmtNum(lang, counts.extra)} كلمة · الأرقام كاملة من ٠ إلى ١٠٠ ومستكشف حتى ٩٩٩٩٩٩ · ${fmtNum(lang, counts.phrases)} عبارة. اضغط أي حرف أو كلمة أو عبارة لتسمعها بصوت ${data.nameAr} الحقيقي.`,
+                `${data.scriptEn} · ${counts.uniqueHeadwords} unique words (${counts.vocab} entries) in ${CATEGORIES.length} categories plus a supplementary dictionary of ${counts.extra} words · complete numbers 0-100 plus an explorer to 999,999 · ${counts.phrases} phrases. Tap any letter, word or phrase to hear it in a real ${data.nameEn} voice.`)}
             </p>
           </div>
         </section>
@@ -1395,6 +1856,23 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
               <p className="mt-1.5 text-sm leading-relaxed text-dim">
                 {L(lang, data.writingAr, data.writingEn)}
               </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button"
+                  onClick={() => void speaker.speak("alphabet-all",
+                    (data.script[0]?.items ?? []).filter((it) => it[0] !== "")
+                      .map((it) => (it[0] ?? "").split(" ")[0]).join(", "),
+                    data.tts)}
+                  className="flex items-center gap-1.5 rounded-full px-4 py-2.5 font-display text-sm font-black"
+                  style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+                  <Volume2 className="h-4 w-4" />
+                  {L(lang, "اسمع الحروف كلها ورا بعض", "Hear the whole alphabet")}
+                </button>
+                <button type="button" onClick={() => setTab("writing")}
+                  className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2.5 font-display text-sm font-black text-ink">
+                  <PenLine className="h-4 w-4 text-accent" />
+                  {L(lang, "تدرّب على كتابتها بإصبعك", "Trace them with your finger")}
+                </button>
+              </div>
             </section>
             {data.script.map((section) => (
               <section key={section.titleEn} className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
@@ -1443,35 +1921,7 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
         )}
 
         {tab === "numbers" && (
-          <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
-            <h2 className="font-display text-base font-black text-ink">
-              {L(lang, "الأرقام", "Numbers")}
-            </h2>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {data.numbers.map((raw, i) => {
-                const n = parseEntry(raw);
-                return (
-                  <button key={raw} type="button"
-                    aria-label={L(lang, `اسمع الرقم ${NUMBER_VALUES[i]}`, `Hear number ${NUMBER_VALUES[i]}`)}
-                    onClick={() => void speaker.speak(`num-${i}`, n.word, data.tts)}
-                    className="flex items-center gap-2.5 rounded-2xl border border-line px-3 py-2.5 text-start">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display text-base font-black"
-                      style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
-                      {fmtNum(lang, NUMBER_VALUES[i] ?? i)}
-                    </span>
-                    <span className="min-w-0">
-                      <span dir="ltr" className="block truncate font-display text-base font-black text-ink"
-                        style={{ fontFamily: data.fontFamily }}>{n.word}</span>
-                      <span className="block truncate text-xs font-bold text-dim">
-                        {n.translit} · {n.arPron}
-                      </span>
-                    </span>
-                    <Volume2 className="ms-auto h-4 w-4 shrink-0 text-accent" />
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          <NumbersTab lang={lang} data={data} speaker={speaker} token={token} />
         )}
 
         {tab === "vocab" && (
