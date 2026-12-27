@@ -186,13 +186,14 @@ export function AssistantWidget({ lang, token, user }: {
   };
 
   const askM = useMutation({
-    mutationFn: async (args: { question: string }) =>
+    mutationFn: async (args: { question: string; history?: { role: "user" | "assistant"; text: string }[] }) =>
       await askAssistantSmart({
         token,
         lang,
         question: args.question,
         grade,
         subjectId: subject,
+        history: args.history,
       }),
     onSuccess: (res) => {
       setMessages((m) => [...m, { role: "assistant", text: res.answer, answerId: res.answerId, source: res.source }]);
@@ -255,9 +256,10 @@ export function AssistantWidget({ lang, token, user }: {
     if (question.length < 2) return;
     setFailed(false);
     setPhotoNeedsGemini(false);
+    const history = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     setMessages((m) => [...m, { role: "user", text: question }]);
     setInput("");
-    askM.mutate({ question });
+    askM.mutate({ question, history });
   };
 
   const onPhotoFile = async (file: File | undefined) => {
@@ -400,8 +402,8 @@ export function AssistantWidget({ lang, token, user }: {
         {/* Header: title + live status + voice toggle + subject chips + close */}
         <div className="border-b border-line px-3.5 pb-2.5 pt-3"
           style={{ background: "color-mix(in srgb, var(--accent-soft) 82%, transparent)" }}>
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="min-w-[9.5rem] flex-1">
               <h2 className="font-display text-base font-black leading-snug text-ink">
                 {t(lang, "assistantTitle")}
               </h2>

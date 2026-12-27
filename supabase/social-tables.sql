@@ -14,7 +14,11 @@
 -- study rooms, board matches, contests) still run over Supabase
 -- Realtime and need no tables.
 --
--- RLS is enabled with permissive authenticated policies, matching
+-- Table privileges (grants) for the authenticated API role are
+-- included below — without them PostgREST rejects every call with
+-- 42501 permission denied even when policies exist (the 2026-12-27
+-- friend-request bug). RLS is enabled with permissive authenticated
+-- policies, matching
 -- the project's current state for profiles / attempts /
 -- game_results / usage_minutes (see PUBLISHING.md). When you run
 -- the launch-time tightening (supabase/tighten-rls.sql), it also
@@ -157,6 +161,26 @@ create table if not exists public.community_answers (
   created_at timestamptz not null default now()
 );
 create index if not exists community_answers_question_idx on public.community_answers (question_id);
+
+
+-- Table privileges for the Data API roles. WITHOUT these grants every
+-- PostgREST call is rejected with 42501 "permission denied for table"
+-- even though the policies below exist — that is exactly the bug the
+-- owner hit on 2026-12-27 (adding a friend by code failed with a
+-- generic error): the tables and policies were created, the grants
+-- were not. RLS policies still decide which rows each role can touch.
+grant select, insert, update, delete on public.friend_requests        to authenticated;
+grant select, insert, update, delete on public.friendships            to authenticated;
+grant select, insert, update, delete on public.game_challenges        to authenticated;
+grant select, insert, update, delete on public.teams                  to authenticated;
+grant select, insert, update, delete on public.team_members           to authenticated;
+grant select, insert, update, delete on public.team_battles           to authenticated;
+grant select, insert, update, delete on public.team_battle_plays      to authenticated;
+grant select, insert, update, delete on public.exam_challenges        to authenticated;
+grant select, insert, update, delete on public.exam_challenge_answers to authenticated;
+grant select, insert, update, delete on public.community_questions    to authenticated;
+grant select, insert, update, delete on public.community_answers      to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
 
 -- Row Level Security: enabled on every table, with permissive
 -- authenticated policies (the project's current pre-tightening

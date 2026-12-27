@@ -565,6 +565,9 @@ function FriendsTab({ lang, token, user, onOpenDuel, onOpenBoardMatch, onOpenWor
       case "cannot_add_self": return t(lang, "friendsErrSelf");
       case "already_friends": return t(lang, "friendsErrAlready");
       case "already_invited": return t(lang, "friendsErrPending");
+      case "social_setup_required": return t(lang, "friendsErrSetup");
+      case "invite_failed": return t(lang, "friendsErrInviteFailed");
+      case "request_not_found": return t(lang, "friendsErrRequestGone");
       default: return t(lang, "friendsErrGeneric");
     }
   };

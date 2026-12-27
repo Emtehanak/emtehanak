@@ -122,7 +122,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
   };
 
   const askM = useMutation({
-    mutationFn: async (args: { question: string; referenceWhy?: string; referenceAnswer?: string; subjectName?: string }) =>
+    mutationFn: async (args: { question: string; referenceWhy?: string; referenceAnswer?: string; subjectName?: string; history?: { role: "user" | "assistant"; text: string }[] }) =>
       await askAssistantSmart({
         token: token ?? "",
         lang,
@@ -132,6 +132,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
         subjectLabel: args.subjectName,
         referenceWhy: args.referenceWhy,
         referenceAnswer: args.referenceAnswer,
+        history: args.history,
       }),
     onSuccess: (res) => {
       setMessages((m) => [...m, { role: "assistant", text: res.answer, answerId: res.answerId, source: res.source }]);
@@ -189,9 +190,10 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
     if (question.length < 2) return;
     setFailed(false);
     setPhotoNeedsGemini(false);
+    const history = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     setMessages((m) => [...m, { role: "user", text: question }]);
     setInput("");
-    askM.mutate({ question });
+    askM.mutate({ question, history });
   };
 
   const onPhotoFile = async (file: File | undefined) => {

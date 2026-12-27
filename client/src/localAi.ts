@@ -1,9 +1,17 @@
 // ============================================================================
-// المساعد الذكي داخل المتصفح — local AI + Gemini API (BYOK).
+// المساعد الذكي داخل المتصفح — real AI chat for every student.
 //
-// Two assistant engines that run entirely in the student's browser, so
-// the smart assistant works in the GitHub Pages edition (which has no
-// platform server) and as a fallback in the hosted edition:
+// The assistant answers ANY question like a real AI chat, in both
+// editions. The chain (askAssistantSmart) is:
+//   1) the student's own Gemini key, when they saved one;
+//   2) a free no-key AI text endpoint (Pollinations) — the primary
+//      engine for everyone else, in the Pages edition and as the
+//      hosted edition's fallback behind the platform server;
+//   3) the improved local engine, only when offline / every endpoint
+//      fails — greetings, date/time, arithmetic, verified general
+//      knowledge, curriculum facts and bank explanations, and an
+//      honest clarification request for unintelligible input.
+// Engines that run in the student's browser:
 //
 //  • LOCAL (المحلي): answers greetings and everyday chat like a real
 //    assistant (socialAnswer), everyday general knowledge from a
@@ -35,7 +43,7 @@
 
 import { api } from "./api";
 import { isStaticEdition } from "./edition";
-import { GRADE_SUBJECTS, subjectName, type Lang } from "./i18n";
+import { GRADE_SUBJECTS, gradeName, subjectName, type Lang } from "./i18n";
 import { CURRICULUM_FACTS, getEffectiveFacts } from "./curriculumFacts";
 
 // ---------- settings (device-local only) ----------
@@ -91,7 +99,7 @@ export function saveAiSettings(settings: AiSettings): void {
 
 // ---------- shared shapes ----------
 
-export type AiUsedSource = "server" | "local" | "gemini";
+export type AiUsedSource = "server" | "local" | "gemini" | "free";
 
 export interface AiAnswer {
   answer: string;
@@ -122,6 +130,9 @@ export interface AskArgs {
   subjectLabel?: string;
   referenceWhy?: string;
   referenceAnswer?: string;
+  /** Recent conversation turns (oldest first), so follow-up questions
+   *  ("وإيه كمان؟" / "ليه؟") are answered in context like a real chat. */
+  history?: { role: "user" | "assistant"; text: string }[];
 }
 
 function subjectLabelOf(args: AskArgs): string {
@@ -313,8 +324,8 @@ function socialAnswer(question: string, lang: Lang): string | null {
   }
   if (short && has("تقدر تعمل ايه", "بتعمل ايه", "تساعدني في ايه", "مساعداتك", "what can you do", "help me", "ساعدني")) {
     return ar
-      ? "أقدر أساعدك في حاجات كتير:\n• شرح أي سؤال من بنوك أسئلة صفّك بخطوات بسيطة.\n• حقائق منهجك الحالي المؤكدة (زي قصة الإنجليزي المقررة).\n• حل مسائل حسابية خطوة بخطوة — جرّب تكتب «كام ناتج ٢٤ × ٥؟».\n• أسئلة معلومات عامة بسيطة (عواصم، كواكب، علوم).\nولو ضفت مفتاح Gemini من إعدادات المساعد، أقدر أجاوب على أسئلة أعمق وأقرأ الأسئلة المصوّرة."
-      : "I can help with lots of things:\n• Explain any question from your grade's question banks, step by step.\n• Verified facts from your current curriculum (like the prescribed English story).\n• Solve arithmetic step by step — try asking \"what is 24 × 5?\".\n• Simple general-knowledge questions (capitals, planets, science).\nAnd if you add a Gemini key in the assistant settings, I can answer deeper questions and read photographed questions.";
+      ? "أقدر أساعدك في حاجات كتير:\n• شرح أي سؤال من بنوك أسئلة صفّك بخطوات بسيطة.\n• حقائق منهجك الحالي المؤكدة (زي قصة الإنجليزي المقررة).\n• حل مسائل حسابية خطوة بخطوة — جرّب تكتب «كام ناتج ٢٤ × ٥؟».\n• أسئلة معلومات عامة (عواصم، كواكب، علوم، تاريخ…).\nواسألني عن أي حاجة تانية في الدنيا — أنا بجاوب على الأسئلة العامة والدردشة كمان، وبقرأ الأسئلة المصوّرة من الكتاب."
+      : "I can help with lots of things:\n• Explain any question from your grade's question banks, step by step.\n• Verified facts from your current curriculum (like the prescribed English story).\n• Solve arithmetic step by step — try asking \"what is 24 × 5?\".\n• Simple general-knowledge questions (capitals, planets, science).\nAnd ask me about anything else in the world — I answer general questions and chat too, and I can read photographed questions from your book.";
   }
   if (short && has("مع السلامه", "باي", "اشوفك", "goodbye", "bye", "see you")) {
     return ar
@@ -361,6 +372,18 @@ const GENERAL_KB: { keys: string[]; ar: string; en: string }[] = [
   { keys: ["اسرع حيوان", "fastest animal", "fastest land animal"], ar: "أسرع حيوان بري هو الفهد (الشيتا)، وسرعته ممكن توصل لحوالي ٦٠–٧٠ كم/ساعة.", en: "The fastest land animal is the cheetah, which can reach about 60–70 km/h." },
   { keys: ["مكتشف الجاذبيه", "اكتشف الجاذبيه", "discovered gravity", "who discovered gravity"], ar: "العالِم المشهور باكتشاف قانون الجاذبية هو إسحاق نيوتن، وحكاية التفاحة اللي وقعت قدامه هي اللي ألهمته يفكر في سبب سقوط الأجسام.", en: "The scientist famous for the law of gravity is Isaac Newton; the falling-apple story is what inspired him to think about why objects fall." },
   { keys: ["مخترع المصباح", "invented the light bulb", "invented the lamp"], ar: "يُنسب اختراع المصباح الكهربائي العملي إلى توماس إديسون سنة ١٨٧٩.", en: "The practical electric light bulb is credited to Thomas Edison in 1879." },
+  { keys: ["ليه السما زرقا", "لماذا السماء زرقاء", "لون السماء ازرق", "why is the sky blue"], ar: "السما لونها أزرق لأن ضوء الشمس الأبيض لما بيعدي في الهوا، جزيئات الهوا بتشتّت اللون الأزرق أكتر من باقي الألوان (ظاهرة اسمها تشتّت رايلي)، فالأزرق بيوصلك من كل الاتجاهات. وعند الغروب الضوء بيعدي مسافة أطول فبيتشتت الأزرق وبيفضل الأحمر والبرتقالي.", en: "The sky looks blue because when white sunlight passes through the air, air molecules scatter blue light much more than other colours (Rayleigh scattering), so blue reaches your eyes from every direction. At sunset the light travels farther, the blue is scattered away, and reds and oranges remain." },
+  { keys: ["البناء الضوئي", "photosynthesis"], ar: "البناء الضوئي هو العملية اللي النبات بيصنع بيها أكله: بياخد ثاني أكسيد الكربون من الهوا والمية من التربة، وباستخدام ضوء الشمس والكلوروفيل (المادة الخضرا في الورقة) بيحوّلهم لجلوكوز (سكر) وبيطلّع أكسجين. المعادلة: ٦CO₂ + ٦H₂O + ضوء الشمس ← C₆H₁₂O₆ + ٦O₂.", en: "Photosynthesis is how plants make their food: they take carbon dioxide from the air and water from the soil, and using sunlight and chlorophyll (the green pigment in leaves) turn them into glucose (sugar), releasing oxygen. Equation: 6CO₂ + 6H₂O + sunlight → C₆H₁₂O₆ + 6O₂." },
+  { keys: ["دوره الماء", "دورة الماء", "water cycle"], ar: "دورة الماء في الطبيعة: الشمس بتسخّن مية البحار والأنهار فتتبخر وتطلع للسما (تبخر)، وبخار المية يبرد ويتكثف ويعمل السحاب (تكثف)، وبعدين ينزل مطر (هطول)، ويتجمع في الأنهار والبحار والمياه الجوفية (تجمع) — والدورة تتكرر على طول.", en: "The water cycle: the Sun heats water in seas and rivers so it evaporates and rises (evaporation), the vapour cools and condenses into clouds (condensation), then falls as rain (precipitation) and collects in rivers, seas and groundwater (collection) — and the cycle repeats forever." },
+  { keys: ["ليه القمر بيغير شكله", "اطوار القمر", "أطوار القمر", "phases of the moon", "why does the moon change shape"], ar: "القمر شكله مبيتغيرش فعلًا — اللي بيتغير هو الجزء المضيء اللي بنشوفه منه. القمر بيلف حوالين الأرض، والشمس بتنوّر نصه دايمًا، فحسب مكانه بنشوف هلال أو تربيع أو بدر كامل، والدورة دي بتاخد حوالي ٢٩ يوم ونص.", en: "The Moon doesn't really change shape — what changes is the lit part we can see. As the Moon orbits Earth, the Sun always lights one half of it, so depending on its position we see a crescent, a quarter, or a full moon. The cycle takes about 29.5 days." },
+  { keys: ["فصول السنه", "لماذا تحدث الفصول", "ليه في فصول", "why do we have seasons"], ar: "فصول السنة بتحصل لأن محور الأرض مايل حوالي ٢٣٫٥ درجة وهي بتلف حوالين الشمس، فكل نص من الأرض بيجيله ضوء شمس مباشر أكتر في جزء من السنة (صيف) وأقل في الجزء التاني (شتا) — مش عشان الأرض أقرب أو أبعد عن الشمس.", en: "Seasons happen because Earth's axis is tilted by about 23.5° as it orbits the Sun, so each hemisphere gets more direct sunlight for part of the year (summer) and less for the rest (winter) — not because Earth is closer to or farther from the Sun." },
+  { keys: ["ما هي الجاذبيه", "ايه هي الجاذبيه", "what is gravity"], ar: "الجاذبية هي قوة جذب بين أي جسمين لهم كتلة، وهي اللي بتخلي الحاجات تقع على الأرض وبتخلي القمر يلف حوالين الأرض والأرض تلف حوالين الشمس. كل ما الكتلة تكبر والمسافة تقصر، قوة الجذب تكبر.", en: "Gravity is an attraction between any two objects with mass. It makes things fall to the ground, keeps the Moon orbiting Earth, and Earth orbiting the Sun. The bigger the masses and the shorter the distance, the stronger the pull." },
+  { keys: ["الكهرباء بتتولد ازاي", "كيف تتولد الكهرباء", "how is electricity generated"], ar: "الكهرباء بتتولد غالبًا لما مغناطيس يتحرك جوه ملف سلك (أو العكس) في مولّد — الحركة دي بتدفع الإلكترونات في السلك فيمشي تيار كهربائي. الحركة ممكن تيجي من بخار المية (محطات حرارية ونووية)، أو مية السدود، أو الرياح، أو الألواح الشمسية اللي بتحوّل ضوء الشمس لكهرباء مباشرة.", en: "Electricity is usually generated when a magnet moves inside a coil of wire (or the other way round) in a generator — the movement pushes electrons through the wire, making an electric current. The movement can come from steam (thermal and nuclear plants), dam water, wind, or solar panels that turn sunlight directly into electricity." },
+  { keys: ["عاصمه السعوديه هي", "ما هي عاصمه السعوديه"], ar: "عاصمة السعودية هي الرياض.", en: "The capital of Saudi Arabia is Riyadh." },
+  { keys: ["من بنى الهرم الاكبر", "مين بنى الهرم", "who built the great pyramid"], ar: "الهرم الأكبر في الجيزة اتبنى في عهد الملك خوفو من الأسرة الرابعة، من حوالي ٤٥٠٠ سنة (حوالي ٢٥٦٠ قبل الميلاد)، وكان مقبرة ملكية. ارتفاعه الأصلي حوالي ١٤٦ مترًا، وفضل أطول بناء صنعه الإنسان لأكتر من ٣٨٠٠ سنة.", en: "The Great Pyramid of Giza was built for King Khufu of the Fourth Dynasty about 4,500 years ago (around 2560 BC) as a royal tomb. It was originally about 146 metres tall and stayed the tallest human-made structure for over 3,800 years." },
+  { keys: ["كم عدد ايام السنه", "عدد ايام السنه", "how many days in a year"], ar: "السنة العادية ٣٦٥ يوم، والسنة الكبيسة ٣٦٦ يوم (بييجي يوم زيادة في فبراير كل ٤ سنين تقريبًا، لأن الأرض بتلف حوالين الشمس في ٣٦٥ يوم وربع تقريبًا).", en: "A normal year has 365 days, and a leap year has 366 (an extra day in February roughly every 4 years, because Earth orbits the Sun in about 365¼ days)." },
+  { keys: ["عدد شهور السنه", "how many months in a year"], ar: "السنة فيها ١٢ شهر: يناير، فبراير، مارس، أبريل، مايو، يونيو، يوليو، أغسطس، سبتمبر، أكتوبر، نوفمبر، ديسمبر.", en: "A year has 12 months: January, February, March, April, May, June, July, August, September, October, November, December." },
+  { keys: ["درجه غليان الماء", "boiling point of water"], ar: "المية بتغلي عند ١٠٠ درجة مئوية عند مستوى سطح البحر، وبتتجمد عند صفر درجة مئوية.", en: "Water boils at 100°C at sea level and freezes at 0°C." },
 ];
 
 function generalKnowledgeAnswer(question: string, lang: Lang): string | null {
@@ -369,6 +392,87 @@ function generalKnowledgeAnswer(question: string, lang: Lang): string | null {
     if (entry.keys.some((k) => q.includes(normalize(k)))) {
       return lang === "ar" ? entry.ar : entry.en;
     }
+  }
+  return null;
+}
+
+
+// ---------- unintelligible input (الكلام غير المفهوم) ----------
+//
+// The owner's screenshot: he typed keyboard-mash («رعتغابغتر») and the
+// old local fallback answered «سؤال حلو! أنا المساعد المحلي…» — a
+// canned deflection. A real assistant says it didn't understand and
+// asks for a rephrase. The AI engines are instructed to do exactly
+// that; this detector is the local engine's equivalent. It is
+// deliberately conservative (it only fires on clear keyboard-mash:
+// one long token with almost no vowel letters and repeated letters,
+// a vowel-less Latin string, a keyboard-row run, or the same
+// character hammered) so a real one-word topic never lands here.
+
+const KNOWN_WORDS = new Set((
+  "ما ماذا لماذا ليه كيف ازاي اين فين متى امتى من مين هل هو هي انا انت احنا ده دي هذا هذه ذلك التي الذي " +
+  "اشرح فسر عرف اذكر اكتب حل احسب قارن علل ناقش لخص ترجم معنى يعني ايه عايز عاوز اريد محتاج ساعدني قولي " +
+  "درس سؤال امتحان منهج كتاب مدرسه صف ماده عربي انجليزي رياضيات علوم دراسات دين تاريخ جغرافيا فيزياء كيمياء احياء " +
+  "قصه روايه شعر نحو صرف بلاغه قراءه نصوص ادب قواعد كلمات جمل كلمه حرف فعل اسم مبتدا خبر فاعل مفعول اعراب " +
+  "عدد ناتج مجموع حاصل قسمه ضرب جمع طرح كسر كسور معادله زاويه مثلث دائره مربع مستطيل محيط مساحه حجم " +
+  "ماء هواء شمس قمر ارض نجم كوكب نهر بحر جبل نبات حيوان انسان جسم قلب دم عظم عضله خليه طاقه قوه حركه سرعه ضوء صوت حراره كهرباء مغناطيس " +
+  "مصر القاهره النيل فرعون هرم ملك دوله مدينه عاصمه حرب سلام ثوره حضاره " +
+  "اليوم امبارح بكره دلوقتي الوقت الساعه التاريخ يوم شهر سنه اسبوع صباح مساء ليل نهار " +
+  "سلام مرحبا اهلا شكرا تمام كويس حلو جميل احب اكره افضل لعبه كوره اغنيه فيلم كتاب قصه " +
+  "the what why how when where who which explain define solve calculate meaning capital planet river " +
+  "hello thanks please help lesson question exam school math science english arabic history story"
+).split(/\s+/).map((w) => normalize(w)));
+
+function isUnintelligible(question: string): boolean {
+  const raw = question.trim();
+  if (raw.length < 4) return false;
+  if (/\d|[٠-٩]/.test(raw)) return false; // numbers: a math question, not mash
+  const tokens = normalize(raw).replace(/[؟?!.,،؛:«»"()]/g, " ").split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return false;
+  if (tokens.some((tok) => KNOWN_WORDS.has(tok))) return false;
+  const joined = tokens.join("");
+  // The same character hammered (اااااا / hhhhhh).
+  if (/^(.)\1{4,}$/.test(joined)) return true;
+  // A keyboard-row run (qwerty / asdfgh / zxcvbn).
+  if (/qwerty|asdfgh|zxcvbn|poiuyt|lkjhgf/.test(joined.toLowerCase())) return true;
+  const vowelRatio = (tok: string): number => {
+    const vowels = (tok.match(/[اويىةaeiou]/g) ?? []).length;
+    return tok.length === 0 ? 1 : vowels / tok.length;
+  };
+  if (tokens.length === 1) {
+    const tok = tokens[0]!;
+    if (tok.length < 7) return false;
+    const repeated = /(.).*\1/.test(tok);
+    // «رعتغابغتر»: 9 letters, one vowel letter, repeated letters.
+    return repeated && vowelRatio(tok) <= 0.16;
+  }
+  // Several tokens, none of them a known word, and almost no vowel
+  // letters anywhere: mash, not a sentence in some other language
+  // (real sentences carry vowels).
+  return joined.length >= 10 && vowelRatio(joined) <= 0.1;
+}
+
+function clarificationAnswer(question: string, lang: Lang): string {
+  return lang === "ar"
+    ? `معلش، مفهمتش قصدك من «${question.trim()}» 😅 ممكن تكتبه تاني بكلمات أوضح؟ اسألني عن أي حاجة تحبها — درس، سؤال عام، مسألة حسابية، أو حتى دردشة عادية — وأنا أجاوبك على طول.`
+    : `Sorry, I didn't understand «${question.trim()}» 😅 Could you write it again in clearer words? Ask me about anything you like — a lesson, a general question, a math problem, or even just chat — and I'll answer right away.`;
+}
+
+// ---------- date & time (answered from the device clock) ----------
+
+function dateTimeAnswer(question: string, lang: Lang): string | null {
+  const q = normalize(question);
+  const now = new Date();
+  const ar = lang === "ar";
+  if (/الساعه كام|كم الساعه|الوقت دلوقتي|what time is it/.test(q)) {
+    const time = now.toLocaleTimeString(ar ? "ar-EG" : "en-GB", { hour: "numeric", minute: "2-digit" });
+    return ar ? `الساعة دلوقتي ${time}.` : `It's ${time} right now.`;
+  }
+  if (/النهارده ايه|اليوم ايه|تاريخ النهارده|تاريخ اليوم|كام في الشهر|what is the date|what day is it|today's date/.test(q)) {
+    const date = now.toLocaleDateString(ar ? "ar-EG" : "en-GB", {
+      weekday: "long", day: "numeric", month: "long", year: "numeric",
+    });
+    return ar ? `النهاردة ${date}.` : `Today is ${date}.`;
   }
   return null;
 }
@@ -405,6 +509,16 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
   const social = socialAnswer(args.question, args.lang);
   if (social) return { answer: social, source: "local" };
 
+  // 0b) Unintelligible input gets an honest clarification request —
+  //     never a canned «سؤال حلو» deflection (the owner's screenshot).
+  if (isUnintelligible(args.question)) {
+    return { answer: clarificationAnswer(args.question, args.lang), source: "local" };
+  }
+
+  // 0c) Date & time from the device clock.
+  const dateTime = dateTimeAnswer(args.question, args.lang);
+  if (dateTime) return { answer: dateTime, source: "local" };
+
   // 1) Exam-review seed: explain from the bank's own explanation of
   //    that exact question — the most faithful local answer possible.
   if (args.referenceWhy || args.referenceAnswer) {
@@ -428,8 +542,8 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
   if (facts.length > 0) {
     const fact = facts[0]!;
     const head = ar
-      ? "دي حقيقة مؤكدة من منهجك الحالي كما هي محفوظة في المنصة:"
-      : "This is a verified fact from your current curriculum, as stored on the platform:";
+      ? "دي من منهجك الحالي المؤكد:"
+      : "From your current curriculum:";
     return { answer: `${head}\n${ar ? fact.factAr : fact.factEn}`, source: "local" };
   }
 
@@ -459,7 +573,7 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
       if (second) {
         parts.push(`\nمثال تاني للتدريب من نفس الدرس:\nالسؤال: ${second.q}\nالإجابة الصحيحة: ${second.options[second.answer] ?? ""}\nالشرح: ${cleanWhy(second.why)}`);
       }
-      parts.push("\nده شرح المساعد المحلي من بنوك المنصة نفسها — لو سؤالك عن نقطة مختلفة، حدّد المادة واكتب كلمات من الدرس نفسه.");
+      parts.push("\nلو سؤالك عن نقطة مختلفة، حدّد المادة واكتب كلمات من الدرس نفسه وأنا أشرحها لك.");
     } else {
       parts.push(`I found a very close question in your grade's banks${best.topic ? ` (lesson: ${best.topic})` : ""}:`);
       parts.push(`Question: ${best.q}`);
@@ -469,7 +583,7 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
       if (second) {
         parts.push(`\nAnother practice example from the same lesson:\nQuestion: ${second.q}\nThe correct answer: ${second.options[second.answer] ?? ""}\nExplanation: ${cleanWhy(second.why)}`);
       }
-      parts.push("\nThis is the local assistant answering from the platform's own banks — if your question is about something else, pick the subject and use words from the lesson itself.");
+      parts.push("\nIf your question is about something else, pick the subject and use words from the lesson itself and I'll explain it.");
     }
     return { answer: parts.join("\n"), source: "local" };
   }
@@ -481,8 +595,8 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
       : `\nThe closest lesson to your question in your grade's banks is "${topics[0].name}" — try asking with words from it.`
     : "";
   const answer = ar
-    ? `سؤال حلو! أنا المساعد المحلي — بشتغل من غير إنترنت: أجاوب على التحيات والأسئلة العامة البسيطة، وأشرح من بنوك أسئلة صفّك وحقائق منهجك المحفوظة. سؤالك ده بالذات ملقيتلوش إجابة جاهزة عندي${subjectLabel ? ` في مادة ${subjectLabel}` : ""}.${topicHint}\nجرّب: لو سؤال دراسي، اختار المادة من فوق واكتب كلمات من عنوان الدرس أو من سؤال شفته في الكتاب. ولو سؤالك عام أو أعمق من كده، ضيف مفتاح Gemini من إعدادات المساعد وهجاوبك عليه فورًا.`
-    : `Good question! I'm the local assistant — I work offline: I answer greetings and simple general questions, and explain from your grade's question banks and your stored curriculum facts. This particular question is one I don't have a ready answer for${subjectLabel ? ` in ${subjectLabel}` : ""}.${topicHint}\nTry: for a study question, pick the subject above and use words from the lesson title or a question in your book. For a general or deeper question, add a Gemini key in the assistant settings and I'll answer it right away.`;
+    ? `معلش، مقدرتش أوصل لإجابة أكيدة عن السؤال ده دلوقتي${subjectLabel ? ` في مادة ${subjectLabel}` : ""} — ممكن تكون الخدمة مشغولة لحظيًا.${topicHint}\nجرّب تاني بعد شوية، أو صيغ سؤالك بكلمات تانية وضيف تفصيلة صغيرة عنه، وأنا أجاوبك.`
+    : `Sorry, I couldn't reach a certain answer to that just now${subjectLabel ? ` in ${subjectLabel}` : ""} — the service may be busy for a moment.${topicHint}\nTry again in a little while, or rephrase your question with a small extra detail, and I'll answer you.`;
   return { answer, source: "local" };
 }
 
@@ -490,10 +604,44 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
 
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
-function geminiSystem(lang: Lang): string {
-  return lang === "ar"
-    ? "أنت «مساعد امتحانك الذكي»، مساعد ودود ومعلّم صبور لطلاب مصر من الابتدائي للثانوي. أنت مساعد عام: ردّ على التحيات والمحادثات العادية والمعلومات العامة والأسئلة اليومية بشكل طبيعي (لو الطالب قال «السلام عليكم» ردّ «وعليكم السلام ورحمة الله وبركاته»)، وجاوب على أي سؤال عام من غير رفض. ولما السؤال يكون دراسيًا اشرح ببساطة بالعربية الفصحى السهلة، بخطوات قصيرة وبمثال واحد على الأقل، ولا تتجاوز ٢٢٠ كلمة في الشرح الدراسي. التزم تمامًا بـ«حقائق المنهج المؤكدة» و«محتوى بنك المنصة» المرفقين إن وُجدا، ولا تخالفهما أبدًا."
-    : "You are the Emtehanak smart assistant, a friendly helper and patient tutor for Egyptian school students (primary to secondary). You are a general assistant too: answer greetings, everyday conversation, general knowledge and day-to-day questions naturally — never refuse a question for being off-topic. For study questions, explain simply and clearly in easy English, in short steps with at least one example, under 220 words for study explanations. Stay strictly faithful to any attached verified curriculum facts and platform bank content; never contradict them.";
+/**
+ * The one system prompt every real-AI engine gets (Gemini and the
+ * free endpoint): a friendly Egyptian-Arabic tutor who answers ANY
+ * question like a real chat assistant, keeps the curriculum facts
+ * as the highest authority, uses the conversation history, and asks
+ * for a rephrase when the input is unintelligible instead of
+ * deflecting with a canned line.
+ */
+function assistantSystem(args: AskArgs): string {
+  const ar = args.lang === "ar";
+  const gradeLabel = args.grade ? gradeName(args.grade, args.lang) : "";
+  const today = new Date().toLocaleDateString(ar ? "ar-EG" : "en-GB", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric",
+  });
+  if (ar) {
+    return [
+      "أنت «مساعد امتحانك الذكي» 🤖، مساعد ودود ومعلّم صبور لطلاب مصر من الابتدائي للثانوي، وبتتكلم زي مساعد ذكي حقيقي في محادثة طبيعية.",
+      gradeLabel ? `الطالب اللي بيكلمك في ${gradeLabel}، فخاطبه بمستوى يناسب سنّه.` : "",
+      `تاريخ النهاردة: ${today} (بتوقيت مصر).`,
+      "جاوب على أي سؤال يسأله الطالب في الدنيا: دراسي، معلومات عامة، تاريخ، علوم، رياضة، فن، دردشة عادية، نصيحة مذاكرة… من غير ما ترفض أو تقول إنك مخصص لأسئلة المنصة بس، ومن غير ما تدّعي حدود مش حقيقية. ردّ على التحيات بشكل طبيعي (لو قال «السلام عليكم» ردّ «وعليكم السلام ورحمة الله وبركاته» واسأله إزاي تقدر تساعده).",
+      "لو كلام الطالب مش مفهوم أو حروف ملخبطة من غير معنى، قول بلطف إنك مفهمتش واطلب منه يكتبه تاني بكلمات أوضح — متجاوبش إجابة عامة جاهزة ومتقولش «سؤال حلو» كتهرّب.",
+      "استخدم سياق المحادثة اللي فاتت: لو سأل سؤال متابعة قصير زي «ليه؟» أو «وإيه كمان؟» جاوب على أساس اللي اتقال قبل كده.",
+      "لما السؤال يكون دراسيًا اشرح ببساطة بالعربية السهلة القريبة من الطالب (مزيج فصحى مبسطة ولمسة مصرية)، بخطوات قصيرة وبمثال واحد على الأقل، ومتطوّلش من غير داعي. الأسئلة العامة جاوبها مباشرة وباختصار مفيد، وزوّد تفصيلة ممتعة لو تنفع.",
+      "التزم تمامًا بـ«حقائق المنهج المؤكدة» و«محتوى بنك المنصة» المرفقين مع السؤال إن وُجدا، ولا تخالفهما أبدًا — هما المرجع الأعلى وبيتقدّموا على أي معرفة عامة عندك، لأن المنهج الحالي ممكن يختلف عن اللي تعرفه.",
+      "خليك آمن ومناسب لسن الطالب دايمًا، ومتذكرش إنك نموذج لغوي أو اسم الخدمة اللي شغال بيها.",
+    ].filter(Boolean).join("\n");
+  }
+  return [
+    "You are the Emtehanak smart assistant 🤖, a friendly helper and patient tutor for Egyptian school students (primary to secondary), talking like a real AI assistant in a natural conversation.",
+    gradeLabel ? `The student talking to you is in ${gradeLabel}; pitch your language to their age.` : "",
+    `Today's date: ${today} (Egypt time).`,
+    "Answer ANY question the student asks about anything in the world: study topics, general knowledge, history, science, sports, art, everyday chat, study advice… never refuse or claim you are only for platform questions, and never claim limits you don't have. Greet back naturally.",
+    "If the student's message is unintelligible or meaningless keyboard-mash, politely say you didn't understand and ask them to write it again in clearer words — never deflect with a canned generic answer.",
+    "Use the conversation context: a short follow-up like \"why?\" or \"what else?\" is answered from what was said before.",
+    "For study questions, explain simply in easy English, in short steps with at least one example, without padding. For general questions, answer directly and usefully, adding an interesting detail when it fits.",
+    "Stay strictly faithful to any attached verified curriculum facts and platform bank content; they are your highest authority and override your general knowledge, because the current curriculum may differ from what you know.",
+    "Always stay safe and age-appropriate, and don't mention that you are a language model or name the service powering you.",
+  ].filter(Boolean).join("\n");
 }
 
 function groundingText(args: AskArgs, hits: BankHit[]): string {
@@ -526,6 +674,7 @@ async function callGemini(opts: {
   systemText: string;
   image?: { mimeType: string; dataBase64: string };
   timeoutMs?: number;
+  history?: { role: "user" | "assistant"; text: string }[];
 }): Promise<string> {
   const key = opts.settings.geminiKey.trim();
   if (!key) throw new Error("gemini_no_key");
@@ -548,7 +697,13 @@ async function callGemini(opts: {
       },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: opts.systemText }] },
-        contents: [{ role: "user", parts }],
+        contents: [
+          ...(opts.history ?? []).slice(-8).map((h) => ({
+            role: h.role === "assistant" ? "model" : "user",
+            parts: [{ text: h.text.slice(0, 1200) }],
+          })),
+          { role: "user", parts },
+        ],
         generationConfig: { maxOutputTokens: 900, temperature: 0.4 },
       }),
     });
@@ -576,7 +731,7 @@ async function answerWithGemini(args: AskArgs, settings: AiSettings): Promise<Ai
     grounding,
     args.lang === "ar" ? `سؤال الطالب: ${args.question}` : `Student question: ${args.question}`,
   ].filter(Boolean).join("\n");
-  const answer = await callGemini({ settings, lang: args.lang, userText, systemText: geminiSystem(args.lang) });
+  const answer = await callGemini({ settings, lang: args.lang, userText, systemText: assistantSystem(args), history: args.history });
   return { answer, source: "gemini" };
 }
 
@@ -678,15 +833,92 @@ export async function testGeminiKey(settings: AiSettings): Promise<{ ok: boolean
   }
 }
 
+
+// ---------- free AI endpoint (المساعد الذكي المجاني للكل) ----------
+//
+// Pollinations' classic text API answers without any key and allows
+// browser calls (CORS *), which is what makes a real AI chat
+// possible for EVERY student in the Pages edition — no Gemini key
+// needed. It is rate-limited per network (a daily free allowance),
+// so every failure mode — HTTP 402/429/503, a JSON error body, a
+// "free limit reached" notice, an ad line — is detected here and
+// thrown, and the orchestrator falls through to the local engine.
+// The student NEVER sees a raw error or an ad as an "answer".
+
+const FREE_AI_BASE = "https://text.pollinations.ai";
+const FREE_AI_MODEL = "openai-fast";
+
+/** True when a response body is an error/notice, not an answer. */
+function looksLikeFreeAiError(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  if (t.startsWith("{") && /"error"|"success"\s*:\s*false/.test(t)) return true;
+  return /free limit reached|classic api is at its limit|get unlimited replies|enter\.pollinations\.ai|pollinations\.ai\/\?ref|api key is required|rate limit/i.test(t);
+}
+
+/** Strips any trailing promotional lines the free service may append. */
+function cleanFreeAiAnswer(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !/pollinations/i.test(line))
+    .join("\n")
+    .trim();
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function answerWithFreeAi(args: AskArgs): Promise<AiAnswer> {
+  const { hits } = await searchBanksFor(args);
+  const grounding = groundingText(args, hits);
+  const subjectLabel = subjectLabelOf(args);
+  const userText = [
+    subjectLabel ? (args.lang === "ar" ? `المادة: ${subjectLabel}` : `Subject: ${subjectLabel}`) : "",
+    grounding,
+    args.lang === "ar" ? `سؤال الطالب: ${args.question}` : `Student question: ${args.question}`,
+  ].filter(Boolean).join("\n");
+  const system = assistantSystem(args);
+  const history = (args.history ?? []).slice(-8);
+
+  // OpenAI-compatible POST — proper chat with history. The question
+  // travels in the request BODY only, never in a URL path where
+  // service/proxy logs could capture it.
+  const res = await fetchWithTimeout(`${FREE_AI_BASE}/openai`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: FREE_AI_MODEL,
+      referrer: "emtehanak",
+      messages: [
+        { role: "system", content: system },
+        ...history.map((h) => ({ role: h.role, content: h.text.slice(0, 1200) })),
+        { role: "user", content: userText },
+      ],
+    }),
+  }, 45_000);
+  if (!res.ok) throw new Error(`free_ai_http_${res.status}`);
+  const body = (await res.json().catch(() => null)) as {
+    choices?: { message?: { content?: string } }[];
+  } | null;
+  const text = cleanFreeAiAnswer(body?.choices?.[0]?.message?.content ?? "");
+  if (!text || looksLikeFreeAiError(text)) throw new Error("free_ai_unavailable");
+  return { answer: text, source: "free" };
+}
+
 // ---------- the orchestrator (what the chat surfaces call) ----------
 
 /**
  * Asks the assistant through the student's chosen source, with the
- * automatic fallbacks the settings promise:
- *  • hosted edition, auto/server → platform server, then local;
- *  • Pages edition, auto → Gemini when a key exists, else local;
- *  • gemini → Gemini, then local on any failure;
- *  • local → the local engine only.
+ * automatic fallbacks the settings promise. Whatever the source,
+ * the student gets a real AI answer whenever any engine is
+ * reachable, and the local engine only when offline / all fail.
  */
 export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
   const settings = loadAiSettings();
@@ -701,44 +933,46 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
       subject: subjectLabelOf(args) || undefined,
       referenceWhy: args.referenceWhy,
       referenceAnswer: args.referenceAnswer,
+      history: (args.history ?? []).slice(-8).map((h) => ({ role: h.role, text: h.text.slice(0, 1000) })),
     });
     return { answer: res.answer, answerId: res.answerId, source: "server" };
   };
   const tryGemini = async (): Promise<AiAnswer> => answerWithGemini(args, settings);
+  const tryFree = async (): Promise<AiAnswer> => answerWithFreeAi(args);
   const tryLocal = async (): Promise<AiAnswer> => answerLocally(args);
 
+  // Run a chain of engines in order; the local engine is always the
+  // last resort and never throws, so the student always gets an
+  // answer — a real AI one whenever any endpoint is reachable.
+  const chain = async (engines: (() => Promise<AiAnswer>)[]): Promise<AiAnswer> => {
+    for (const engine of engines) {
+      try {
+        return await engine();
+      } catch { /* next engine */ }
+    }
+    return tryLocal();
+  };
+
+  // Explicit offline choice: the local engine only.
   if (pref === "local") return tryLocal();
   if (pref === "gemini") {
-    try {
-      return await tryGemini();
-    } catch {
-      return tryLocal();
-    }
+    return chain(settings.geminiKey ? [tryGemini, tryFree] : [tryFree]);
   }
   if (pref === "server") {
-    if (staticEd) return tryLocal();
-    try {
-      return await tryServer();
-    } catch {
-      return tryLocal();
-    }
+    // Hosted: the platform server (with its natural voice), then the
+    // free endpoint. Pages: no server exists, so the free endpoint
+    // is the primary engine — still a real AI answer.
+    return staticEd ? chain([tryFree]) : chain([tryServer, tryFree]);
   }
-  // auto
-  if (!staticEd) {
-    try {
-      return await tryServer();
-    } catch {
-      return tryLocal();
-    }
+  // auto — the recommended chain:
+  //  • Pages edition: the student's Gemini key when saved, else the
+  //    free AI endpoint for everyone, else local.
+  //  • Hosted edition: the platform server first (real model + the
+  //    natural robot voice), then Gemini/free, else local.
+  if (staticEd) {
+    return chain(settings.geminiKey ? [tryGemini, tryFree] : [tryFree]);
   }
-  if (settings.geminiKey) {
-    try {
-      return await tryGemini();
-    } catch {
-      return tryLocal();
-    }
-  }
-  return tryLocal();
+  return chain(settings.geminiKey ? [tryServer, tryGemini, tryFree] : [tryServer, tryFree]);
 }
 
 export interface PhotoAskArgs {
@@ -776,7 +1010,10 @@ export async function askAssistantPhotoSmart(args: PhotoAskArgs): Promise<AiAnsw
       settings,
       lang: args.lang,
       userText,
-      systemText: geminiSystem(args.lang),
+      systemText: assistantSystem({
+        token: args.token, lang: args.lang, question: args.note ?? "",
+        grade: "", subjectId: args.subjectId,
+      }),
       image: { mimeType: args.imageMime, dataBase64: args.imageData },
       timeoutMs: 60_000,
     });

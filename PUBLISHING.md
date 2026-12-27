@@ -527,7 +527,15 @@ Emtehanak): **SQL Editor ← New query**، الصق محتوى الملف
 `supabase/social-tables.sql` كله وشغّله مرة واحدة. الملف آمن للتشغيل
 المتكرر (idempotent) وبيعمل 11 جدول بصلاحيات مؤقتة واسعة زي باقي
 جداول المشروع الحالية، وسكربت التشديد في الخطوة اللي قبلها بيشدّد
-صلاحياتهم مع الباقي وقت الإطلاق. ده نص الملف الكامل:
+صلاحياتهم مع الباقي وقت الإطلاق.
+
+⚠️ **إصلاح 2026-12-27 (طلبات الصداقة كانت بتفشل):** النسخة الأولى من
+الملف عملت الجداول والسياسات من غير منح صلاحيات الجداول لدور
+`authenticated`، فكل نداء كان بيترفض `42501 permission denied`
+وإضافة صديق بالرمز بتطلع «حصلت مشكلة». الملف دلوقتي فيه المنح.
+لو كنت شغّلت النسخة القديمة خلاص، شغّل بس أسطر `grant` اللي في
+الملف (أو الملف كله تاني — آمن) وهتشتغل الأصدقاء والفرق والمجتمع
+على طول. ده نص الملف الكامل:
 
 ```sql
 -- =====================================================================
@@ -689,6 +697,26 @@ create table if not exists public.community_answers (
   created_at timestamptz not null default now()
 );
 create index if not exists community_answers_question_idx on public.community_answers (question_id);
+
+
+-- Table privileges for the Data API roles. WITHOUT these grants every
+-- PostgREST call is rejected with 42501 "permission denied for table"
+-- even though the policies below exist — that is exactly the bug the
+-- owner hit on 2026-12-27 (adding a friend by code failed with a
+-- generic error): the tables and policies were created, the grants
+-- were not. RLS policies still decide which rows each role can touch.
+grant select, insert, update, delete on public.friend_requests        to authenticated;
+grant select, insert, update, delete on public.friendships            to authenticated;
+grant select, insert, update, delete on public.game_challenges        to authenticated;
+grant select, insert, update, delete on public.teams                  to authenticated;
+grant select, insert, update, delete on public.team_members           to authenticated;
+grant select, insert, update, delete on public.team_battles           to authenticated;
+grant select, insert, update, delete on public.team_battle_plays      to authenticated;
+grant select, insert, update, delete on public.exam_challenges        to authenticated;
+grant select, insert, update, delete on public.exam_challenge_answers to authenticated;
+grant select, insert, update, delete on public.community_questions    to authenticated;
+grant select, insert, update, delete on public.community_answers      to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
 
 -- Row Level Security: enabled on every table, with permissive
 -- authenticated policies (the project's current pre-tightening

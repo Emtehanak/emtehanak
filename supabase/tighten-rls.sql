@@ -305,6 +305,28 @@ begin
   end if;
 end $$;
 
+
+-- Social-table privileges: the same grants social-tables.sql carries,
+-- repeated here (guarded per table) so running ONLY this file also
+-- fixes a project where the social tables exist without grants —
+-- the 42501 "permission denied" friend-request bug of 2026-12-27.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['friend_requests','friendships','game_challenges',
+    'teams','team_members','team_battles','team_battle_plays',
+    'exam_challenges','exam_challenge_answers','community_questions',
+    'community_answers']
+  loop
+    if to_regclass('public.' || t) is not null then
+      execute format(
+        'grant select, insert, update, delete on public.%I to authenticated', t);
+    end if;
+  end loop;
+end $$;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- Done. After running: sign in on the public site with a test account and
 -- confirm (a) the emailed code arrives, (b) progress saves, and (c) in the
 -- dashboard's Table Editor the rows appear under that account's UUID only.

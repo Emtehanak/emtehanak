@@ -22,9 +22,12 @@
 -- ============================================================================
 
 -- 1) Table privileges for the Data API roles -------------------------------
-grant select, insert, update on public.profiles     to anon, authenticated;
-grant select, insert         on public.attempts     to anon, authenticated;
-grant select, insert         on public.game_results to anon, authenticated;
+grant select, insert, update, delete on public.profiles     to authenticated;
+grant select, insert, update on public.profiles     to anon;
+grant select, insert, delete on public.attempts     to authenticated;
+grant select, insert         on public.attempts     to anon;
+grant select, insert, delete on public.game_results to authenticated;
+grant select, insert         on public.game_results to anon;
 
 -- 2) Row-level security ------------------------------------------------------
 alter table public.profiles     enable row level security;

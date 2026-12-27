@@ -164,8 +164,8 @@ export function AiSettingsButton({ lang, open, onToggle }: { lang: Lang; open: b
 }
 
 /** Source badge shown under an assistant answer (من أين جاءت الإجابة). */
-export function AiSourceBadge({ lang, source }: { lang: Lang; source: "server" | "local" | "gemini" }) {
-  const label = source === "server" ? t(lang, "aiBadgeServer") : source === "gemini" ? t(lang, "aiBadgeGemini") : t(lang, "aiBadgeLocal");
+export function AiSourceBadge({ lang, source }: { lang: Lang; source: "server" | "local" | "gemini" | "free" }) {
+  const label = source === "server" ? t(lang, "aiBadgeServer") : source === "gemini" ? t(lang, "aiBadgeGemini") : source === "free" ? t(lang, "aiBadgeFree") : t(lang, "aiBadgeLocal");
   return (
     <span className="mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-black"
       style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>

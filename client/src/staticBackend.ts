@@ -662,11 +662,11 @@ async function fetchProfile(session: SbSession, externalSignal?: AbortSignal): P
   return readJson<SbProfile | null>(profileKeyFor(session.userId), null);
 }
 
-async function upsertProfile(session: SbSession, profile: SbProfile, externalSignal?: AbortSignal): Promise<void> {
+async function upsertProfile(session: SbSession, profile: SbProfile, externalSignal?: AbortSignal): Promise<boolean> {
   lsDel(LEGACY_PROFILE_KEY);
   writeJson(profileKeyFor(session.userId), profile);
   try {
-    await sbFetch("/rest/v1/profiles", {
+    const res = await sbFetch("/rest/v1/profiles", {
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({
@@ -678,7 +678,77 @@ async function upsertProfile(session: SbSession, profile: SbProfile, externalSig
         grade: profile.grade,
       }),
     }, session.accessToken, 12000, externalSignal);
-  } catch { /* best effort — the cached profile keeps the app working */ }
+    return res.status >= 200 && res.status < 300;
+  } catch {
+    return false; /* offline — the cached profile keeps the app working */
+  }
+}
+
+/**
+ * Guarantees the signed-in account HAS a public.profiles row,
+ * creating/backfilling it when missing. Several real auth users had
+ * no profile row (registration finished on a flaky connection, the
+ * upsert was refused, or the account predates the row), which made
+ * them invisible to friend-code lookup, the leaderboard and the
+ * admin panel even though they could sign in. Called on sign-in,
+ * on session restore (getMe) and before friend actions; the row is
+ * built from the pending registration data when present, else this
+ * device's cached profile, else the email's local part — and the
+ * student can fix the name/grade from profile settings afterwards.
+ * Returns the profile either way; `rowEnsured` is false only when
+ * the write itself failed (offline / refused), never silently.
+ */
+const profileRowEnsuredFor = new Set<string>();
+
+async function ensureOwnProfile(
+  session: SbSession,
+  pending?: PendingVerification,
+  externalSignal?: AbortSignal,
+): Promise<{ profile: SbProfile; rowEnsured: boolean }> {
+  const existing = await fetchProfile(session, externalSignal);
+  if (existing && existing.name && profileRowEnsuredFor.has(session.userId)) {
+    return { profile: existing, rowEnsured: true };
+  }
+  // Definitive row probe: fetchProfile may answer from this device's
+  // cache, which says nothing about the shared row other students
+  // look up by friend code. Only a real row ends the ensure here.
+  try {
+    const probe = await sbFetch(
+      `/rest/v1/profiles?select=id,full_name&id=eq.${session.userId}`,
+      { method: "GET" },
+      session.accessToken,
+      8000,
+      externalSignal,
+    );
+    if (probe.status >= 200 && probe.status < 300 && Array.isArray(probe.body) && probe.body.length > 0) {
+      const row = probe.body[0] as Record<string, unknown>;
+      if (typeof row.full_name === "string" && row.full_name.trim()) {
+        profileRowEnsuredFor.add(session.userId);
+        if (existing) return { profile: existing, rowEnsured: true };
+      }
+      // Row exists but nameless: fall through and backfill the name.
+    }
+  } catch { /* offline: the upsert below will fail the same way */ }
+  const profile: SbProfile = existing ?? {
+    name: pending?.name ?? "",
+    role: (pending?.role as SbProfile["role"]) ?? "student",
+    stage: pending?.stage ?? null,
+    grade: pending?.grade ?? null,
+    createdAt: new Date().toISOString(),
+  };
+  if (!profile.name && pending?.name) {
+    profile.name = pending.name;
+    profile.role = (pending.role as SbProfile["role"]) ?? profile.role;
+    profile.stage = pending.stage ?? profile.stage;
+    profile.grade = pending.grade ?? profile.grade;
+  }
+  if (!profile.name) {
+    profile.name = session.email.split("@")[0]?.replace(/[._-]+/g, " ").trim() || "طالب";
+  }
+  let ok = await upsertProfile(session, profile, externalSignal);
+  if (!ok) ok = await upsertProfile(session, profile, externalSignal);
+  if (ok) profileRowEnsuredFor.add(session.userId);
+  return { profile, rowEnsured: ok };
 }
 
 // ---------- cross-device avatar sync (Supabase profile columns) ----------
@@ -1336,20 +1406,9 @@ async function completeRegistrationPassword(session: SbSession, pending: Pending
 /** After a session opens: make sure the profiles row exists, then build the user. */
 async function finishSignIn(session: SbSession, pending?: PendingVerification, externalSignal?: AbortSignal) {
   saveSession(session);
-  let profile = await fetchProfile(session, externalSignal);
-  if (!profile) {
-    profile = {
-      name: pending?.name ?? "",
-      role: (pending?.role as SbProfile["role"]) ?? "student",
-      stage: pending?.stage ?? null,
-      grade: pending?.grade ?? null,
-      createdAt: new Date().toISOString(),
-    };
-    await upsertProfile(session, profile, externalSignal);
-  } else if (pending?.name && !profile.name) {
-    profile = { ...profile, name: pending.name, role: (pending.role as SbProfile["role"]) ?? profile.role, stage: pending.stage ?? profile.stage, grade: pending.grade ?? profile.grade };
-    await upsertProfile(session, profile, externalSignal);
-  }
+  // The profiles row is created/backfilled here for EVERY sign-in,
+  // so no auth user is ever invisible to friends/leaderboard/admin.
+  const { profile } = await ensureOwnProfile(session, pending, externalSignal);
   lsDel(PENDING_KEY);
   setPendingPassword(null);
   // A banned account cannot sign in (the hosted edition refuses it
@@ -1799,8 +1858,10 @@ const handlers: Record<string, Handler> = {
         saveSession(null);
         return { user: null, rank: null };
       }
-      const profile = await fetchProfile(session);
-      if (!profile) return { user: null, rank: null };
+      // A signed-in account whose profiles row is missing gets it
+      // created/backfilled here instead of being signed out — the
+      // row is what friend codes, the leaderboard and admin read.
+      const { profile } = await ensureOwnProfile(session);
       // Throttled avatar reconcile (once a minute per account): a
       // picture changed on another device since this device last
       // checked lands in the local extras before the user is built.
@@ -6018,7 +6079,13 @@ function isMissingTable(status: number, body: unknown): boolean {
   if (status === 404) return true;
   const b = body as { code?: unknown; message?: unknown } | null;
   if (b && b.code === "PGRST205") return true;
-  return typeof b?.message === "string" && b.message.includes("does not exist");
+  // 42501 permission denied: the table exists but the one-time SQL
+  // grants were never run (the 2026-12-27 friend-request bug) — the
+  // same "setup required" state as a missing table, so the student
+  // sees the specific activation message instead of a generic error.
+  if (b && b.code === "42501") return true;
+  return typeof b?.message === "string"
+    && (b.message.includes("does not exist") || b.message.includes("permission denied"));
 }
 
 async function sbTable(session: SbSession, table: string, query: string): Promise<TableResult> {
@@ -6217,7 +6284,9 @@ Object.assign(handlers, {
   // ----- friends (الأصدقاء) -----
   getFriends: async () => {
     const session = await currentSession();
-    if (!session) return { ok: false, me: null, friends: [] };
+    if (!session) return { ok: false, me: null, myCode: "", friends: [] };
+    // My own row must exist for my code to be findable by friends.
+    await ensureOwnProfile(session);
     const [profiles, totals, friendIds] = await Promise.all([
       profilesById(session),
       fetchAccountTotals(session),
@@ -6231,24 +6300,30 @@ Object.assign(handlers, {
       .map((uuid) => personEntryFrom(session, uuid, profiles, totals))
       .filter((e): e is PersonEntry => e !== null)
       .sort((a, b) => b.points - a.points);
-    return { ok: true, me: meBlock, friends };
+    return { ok: true, me: meBlock, myCode: linkCodeOf(session.userId), friends };
   },
 
   addFriend: async (args: Args) => {
     const session = await requireSession();
+    const fail = (error: string) => ({ ok: false, error, pointsAwarded: 0, outcome: null, friend: null });
     const code = str(args.code).trim().toUpperCase();
-    const profiles = await profilesById(session);
+    if (code.length < 4) return fail("user_not_found");
+    if (code === linkCodeOf(session.userId)) return fail("cannot_add_self");
+    await ensureOwnProfile(session);
+    const [profiles, totals] = await Promise.all([profilesById(session), fetchAccountTotals(session)]);
     const target = [...profiles.values()].find((p) => linkCodeOf(p.id) === code);
-    if (!target) return { ok: false, error: "user_not_found", outcome: null };
-    if (target.id === session.userId) return { ok: false, error: "cannot_add_self", outcome: null };
+    if (!target) return fail("user_not_found");
+    if (target.id === session.userId) return fail("cannot_add_self");
+    const friendEntry = personEntryFrom(session, target.id, profiles, totals);
     const friends = await friendUuids(session, true);
-    if (friends.has(target.id)) return { ok: false, error: "already_friends", outcome: null };
+    if (friends.has(target.id)) return fail("already_friends");
     const [outgoing, incoming] = await Promise.all([
       sbTable(session, "friend_requests", `select=id&from_user=eq.${session.userId}&to_user=eq.${target.id}&status=eq.pending&limit=1`),
       sbTable(session, "friend_requests", `select=id&from_user=eq.${target.id}&to_user=eq.${session.userId}&status=eq.pending&limit=1`),
     ]);
-    if (outgoing.missing || incoming.missing) return { ok: false, error: SOCIAL_SETUP_ERROR, outcome: null };
-    if (outgoing.rows.length > 0) return { ok: false, error: "already_invited", outcome: null };
+    if (outgoing.missing || incoming.missing) return fail(SOCIAL_SETUP_ERROR);
+    if (!outgoing.ok || !incoming.ok) return fail("invite_failed");
+    if (outgoing.rows.length > 0) return fail("already_invited");
     if (incoming.rows.length > 0) {
       // They had already invited me: adding them back accepts their
       // request — the two become friends at once.
@@ -6258,15 +6333,15 @@ Object.assign(handlers, {
         { user_id: session.userId, friend_id: target.id },
         { user_id: target.id, friend_id: session.userId },
       ]);
-      if (!ins.ok) return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "invite_failed", outcome: null };
+      if (!ins.ok) return fail(ins.missing ? SOCIAL_SETUP_ERROR : "invite_failed");
       invalidateFriendCache(session.userId);
-      return { ok: true, error: null, outcome: "friends" };
+      return { ok: true, error: null, pointsAwarded: 0, outcome: "friends", friend: friendEntry };
     }
     const ins = await sbInsertRows(session, "friend_requests", {
       from_user: session.userId, to_user: target.id, status: "pending",
     });
-    if (!ins.ok) return { ok: false, error: ins.missing ? SOCIAL_SETUP_ERROR : "invite_failed", outcome: null };
-    return { ok: true, error: null, outcome: "invited" };
+    if (!ins.ok) return fail(ins.missing ? SOCIAL_SETUP_ERROR : "invite_failed");
+    return { ok: true, error: null, pointsAwarded: 0, outcome: "invited", friend: friendEntry };
   },
 
   getFriendRequests: async () => {
