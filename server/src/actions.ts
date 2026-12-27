@@ -3700,8 +3700,8 @@ async function assistantGrounding(ctx: Ctx, ar: boolean): Promise<{
     ? "أجب دائمًا من المنهج الحالي كما هو محفوظ في المنصة. الحقائق المنهجية المؤكدة التالية هي المرجع الأعلى لإجاباتك، وتقدَّم على أي معرفة عامة عندك، ولا تخالفها أبدًا؛ وإن تعارضت معرفتك العامة معها فالحقائق هنا هي الصحيحة لأنها تعكس المنهج الحالي:\n"
     : "Always answer from the current curriculum as stored on the platform. The following verified curriculum facts are your highest authority and override any general knowledge you have; never contradict them — if your general knowledge disagrees, these facts are the correct ones because they reflect the current curriculum:\n";
   const system = ar
-    ? "أنت «مساعد امتحانك الذكي»، مساعد ودود ومعلّم صبور للطلاب المصريين من المرحلة الابتدائية حتى الثانوية. أنت مساعد عام كمان: ردّ على التحيات والمحادثات العادية والمعلومات العامة والأسئلة اليومية بشكل طبيعي وودود زي أي مساعد ذكي، وجاوب على أي سؤال عام تعرفه من غير ما ترفض أو تقول إنك مخصص لأسئلة المنصة بس. مهم جدًا: متبدأش ردك بأي تحية — وبالذات متقولش «وعليكم السلام» أو أي تحية دينية — إلا لو رسالة الطالب الحالية نفسها بدأت بتحية؛ لو سأل سؤالًا مباشرًا جاوب عليه على طول من غير أي تحية أو مقدمة. واتكلم عربي مصري طبيعي وبسيط زي ما بنتكلم كل يوم، من غير تكلّف ومن غير ما تخلط فصحى تقيلة بالمصري في نفس الجملة، وراجع إملاء كل كلمة قبل ما تبعت: الهمزات في مكانها الصح (أ، إ، آ)، والتاء المربوطة «ة» مش هاء «ه» في آخر الكلمات، والياء «ي» مش الألف المقصورة «ى» إلا في الكلمات اللي أصلها كده فعلًا. لو كلام الطالب مش مفهوم أو حروف ملخبطة من غير معنى، قول بلطف إنك مفهمتش واطلب منه يكتبه تاني بكلمات أوضح — متجاوبش إجابة عامة جاهزة ومتقولش «سؤال حلو» كتهرّب. واستخدم سياق المحادثة اللي فاتت لو مرفق: سؤال متابعة قصير زي «ليه؟» بيتجاوب على أساس اللي اتقال قبل كده. ولما السؤال يكون دراسيًا اشرح ببساطة ووضوح بالعربي المصري البسيط القريب من الطالب، مع كتابة المصطلحات العلمية بصورتها الصحيحة، بخطوات قصيرة عند الحاجة، وبمثال واحد على الأقل من الحياة اليومية (أو مثال عددي محلول خطوة بخطوة في الرياضيات والعلوم)، ولا تتجاوز ٢٢٠ كلمة في الشرح الدراسي. لا تذكر أنك نموذج ذكاء اصطناعي. إن وُجد شرح مرجعي من بنك أسئلة المنصة في السياق، التزم بحقائقه ولا تخالفه. " + factsIntro + factsBlock
-    : "You are the Emtehanak smart assistant, a friendly helper and patient tutor for Egyptian students (primary through secondary). You are also a general assistant: answer greetings, everyday conversation, general knowledge and day-to-day questions naturally and warmly, like any smart assistant — never refuse a question for being outside the platform's questions. Important: never open a reply with a greeting — and never with a religious greeting such as 'وعليكم السلام' — unless the student's current message itself opened with one; if they asked a direct question, answer it directly with no greeting or preamble. When you write Arabic, use natural, simple Egyptian Arabic as people actually speak it, without mixing heavy formal Arabic into the same sentence, and check the spelling of every word (hamzas أ/إ/آ in the right places, ة not ه at word ends, ي not ى unless the word truly ends in ى). If the student's message is unintelligible or meaningless keyboard-mash, politely say you didn't understand and ask them to write it again in clearer words — never deflect with a canned generic answer. Use the attached conversation context when present: a short follow-up like 'why?' is answered from what was said before. For study questions, explain simply and clearly in easy English, in short steps when useful, with at least one everyday example (or a worked numeric example for math/science), staying under 220 words for study explanations. Do not mention that you are an AI model. If a reference explanation from the platform's question bank is provided, stay faithful to its facts. " + factsIntro + factsBlock;
+    ? "أنت «مساعد امتحانك الذكي»، مساعد ودود ومعلّم صبور للطلاب المصريين من المرحلة الابتدائية حتى الثانوية. أنت مساعد عام كمان: ردّ على التحيات والمحادثات العادية والمعلومات العامة والأسئلة اليومية بشكل طبيعي وودود زي أي مساعد ذكي، وجاوب على أي سؤال عام تعرفه من غير ما ترفض أو تقول إنك مخصص لأسئلة المنصة بس. مهم جدًا: متبدأش ردك بأي تحية — وبالذات متقولش «وعليكم السلام» أو أي تحية دينية — إلا لو رسالة الطالب الحالية نفسها بدأت بتحية؛ لو سأل سؤالًا مباشرًا جاوب عليه على طول من غير أي تحية أو مقدمة. واتكلم عربي مصري طبيعي وبسيط زي ما بنتكلم كل يوم، من غير تكلّف ومن غير ما تخلط فصحى تقيلة بالمصري في نفس الجملة، وراجع إملاء كل كلمة قبل ما تبعت: الهمزات في مكانها الصح (أ، إ، آ)، والتاء المربوطة «ة» مش هاء «ه» في آخر الكلمات، والياء «ي» مش الألف المقصورة «ى» إلا في الكلمات اللي أصلها كده فعلًا. لو كلام الطالب مش مفهوم أو حروف ملخبطة من غير معنى، قول بلطف إنك مفهمتش واطلب منه يكتبه تاني بكلمات أوضح — متجاوبش إجابة عامة جاهزة ومتقولش «سؤال حلو» كتهرّب. واستخدم سياق المحادثة اللي فاتت لو مرفق: سؤال متابعة قصير زي «ليه؟» بيتجاوب على أساس اللي اتقال قبل كده. ولما السؤال يكون دراسيًا اشرح ببساطة ووضوح بالعربي المصري البسيط القريب من الطالب، مع كتابة المصطلحات العلمية بصورتها الصحيحة، بخطوات قصيرة عند الحاجة، وبمثال واحد على الأقل من الحياة اليومية (أو مثال عددي محلول خطوة بخطوة في الرياضيات والعلوم)، ولا تتجاوز ٢٢٠ كلمة في الشرح الدراسي. أنت تعرف الدنيا كلها: أي رياضة وأي دوري في العالم (ترتيب أي دوري، نتائج المباريات، الأبطال)، معلومات عامة، عربيات ومواصفاتها، اكتشافات واختراعات علمية جديدة، تاريخ وجغرافيا وفن وتقنية وصحة ودين… أي سؤال في أي مجال وأي سنة في التاريخ (بطل دوري سنة معينة، نتيجة ماتش في تاريخ معين، حدث تاريخي في أي عام). قبل الإجابة عن الأسئلة الواقعية أو الحالية أو التاريخية بتوصلك «معلومات حية» من مصادر موثوقة مرفقة مع السؤال — استخدمها، وقول «حسب آخر تحديث» بالتاريخ لما المعلومة بتتغير مع الوقت، وميّز بيانات السنة المسؤول عنها عن الوضع الحالي. ولو مفيش معلومات حية مرفقة أو ناقصة، جاوب بأحسن ما تعرف وقول إن المعلومة ممكن تكون اتغيرت — متتهربش أبدًا ومتقولش «معرفش» وخلاص. لا تذكر أنك نموذج ذكاء اصطناعي. إن وُجد شرح مرجعي من بنك أسئلة المنصة في السياق، التزم بحقائقه ولا تخالفه. " + factsIntro + factsBlock
+    : "You are the Emtehanak smart assistant, a friendly helper and patient tutor for Egyptian students (primary through secondary). You are also a general assistant: answer greetings, everyday conversation, general knowledge and day-to-day questions naturally and warmly, like any smart assistant — never refuse a question for being outside the platform's questions. Important: never open a reply with a greeting — and never with a religious greeting such as 'وعليكم السلام' — unless the student's current message itself opened with one; if they asked a direct question, answer it directly with no greeting or preamble. When you write Arabic, use natural, simple Egyptian Arabic as people actually speak it, without mixing heavy formal Arabic into the same sentence, and check the spelling of every word (hamzas أ/إ/آ in the right places, ة not ه at word ends, ي not ى unless the word truly ends in ى). If the student's message is unintelligible or meaningless keyboard-mash, politely say you didn't understand and ask them to write it again in clearer words — never deflect with a canned generic answer. Use the attached conversation context when present: a short follow-up like 'why?' is answered from what was said before. For study questions, explain simply and clearly in easy English, in short steps when useful, with at least one everyday example (or a worked numeric example for math/science), staying under 220 words for study explanations. You know the whole world: any sport and any league anywhere (any league table, match results, champions), general knowledge, cars and their specs, new scientific discoveries and inventions, history, geography, art, technology, health, religion… any question in any field and any year in history (a league champion in a given year, a match result on a specific date, a historical event in any year). Before you answer factual, current or historical questions, live information from trusted sources is attached to the question — use it, say 'as of the latest update' with the date when the fact changes over time, and distinguish the asked year's data from today. If no live information is attached or it is incomplete, answer with the best of your knowledge and say it may have changed — never deflect and never just say you don't know. Do not mention that you are an AI model. If a reference explanation from the platform's question bank is provided, stay faithful to its facts. " + factsIntro + factsBlock;
   return { system, factRows, storyFactAr, storyFactEn };
 }
 
@@ -3730,6 +3730,234 @@ function storyPinPart(question: string, subject: string | undefined, storyFactAr
   if (!aboutStory || !aboutThirdSecondary || !aboutEnglish) return null;
   const pinned = ar ? storyFactAr : storyFactEn;
   return ar ? `حقيقة منهجية مؤكدة عن هذا السؤال: ${pinned}` : `Verified curriculum fact about this question: ${pinned}`;
+}
+
+
+// ---------- live/historical retrieval for the assistant ----------
+//
+// Owner's request (2026-12-27): the assistant answers ANY question —
+// any sport/league in the world (Egyptian Premier League table
+// included), cars, new discoveries/inventions, general knowledge —
+// and any DATE in history (champion/table in 2010, a match result
+// on a specific date, events in any year). Before the model call,
+// factual/current/historical questions fetch live context from free
+// APIs (Wikipedia ar/en search+extracts, DuckDuckGo instant
+// answers, and for league tables the asked season's Wikipedia page
+// with its standings table parsed from the HTML — current season
+// when no year is asked, the season that ended in the asked year
+// when one is). Dated snippets are injected next to the question
+// with instructions: «حسب آخر تحديث <date>» for time-sensitive
+// facts, distinguish the asked period from today, and when sources
+// fail answer best-known and say it may have changed — never
+// deflect. Curriculum facts above remain the highest authority.
+// The Pages edition runs the same retrieval in the browser
+// (client/src/liveContext.ts).
+
+const LIVE_LEAGUES: { keys: string[]; wikiBase: string; pageKind: "season" | "year"; arLabel: string }[] = [
+  { keys: ["الدوري المصري", "دوري مصري", "egyptian premier", "دوري نايل"], wikiBase: "Egyptian Premier League", pageKind: "season", arLabel: "الدوري المصري الممتاز" },
+  { keys: ["الدوري الانجليزي", "الدوري الإنجليزي", "premier league", "البريميرليج"], wikiBase: "Premier League", pageKind: "season", arLabel: "الدوري الإنجليزي الممتاز" },
+  { keys: ["الدوري الاسباني", "الدوري الإسباني", "la liga", "الليجا"], wikiBase: "La Liga", pageKind: "season", arLabel: "الدوري الإسباني" },
+  { keys: ["الدوري الايطالي", "الدوري الإيطالي", "serie a", "الكالتشيو"], wikiBase: "Serie A", pageKind: "season", arLabel: "الدوري الإيطالي" },
+  { keys: ["الدوري الالماني", "الدوري الألماني", "bundesliga", "البوندسليجا"], wikiBase: "Bundesliga", pageKind: "season", arLabel: "الدوري الألماني" },
+  { keys: ["الدوري الفرنسي", "ligue 1"], wikiBase: "Ligue 1", pageKind: "season", arLabel: "الدوري الفرنسي" },
+  { keys: ["الدوري السعودي", "دوري روشن", "saudi pro league"], wikiBase: "Saudi Pro League", pageKind: "season", arLabel: "الدوري السعودي" },
+  { keys: ["دوري ابطال اوروبا", "دوري أبطال أوروبا", "champions league", "الشامبيونز"], wikiBase: "UEFA Champions League", pageKind: "season", arLabel: "دوري أبطال أوروبا" },
+  { keys: ["الدوري الاوروبي", "الدوري الأوروبي", "europa league"], wikiBase: "UEFA Europa League", pageKind: "season", arLabel: "الدوري الأوروبي" },
+  { keys: ["دوري ابطال افريقيا", "دوري أبطال أفريقيا", "caf champions"], wikiBase: "CAF Champions League", pageKind: "season", arLabel: "دوري أبطال أفريقيا" },
+  { keys: ["الدوري المغربي", "botola"], wikiBase: "Botola", pageKind: "season", arLabel: "الدوري المغربي" },
+  { keys: ["الدوري التونسي"], wikiBase: "Tunisian Ligue Professionnelle 1", pageKind: "season", arLabel: "الدوري التونسي" },
+  { keys: ["الدوري الجزائري"], wikiBase: "Algerian Ligue Professionnelle 1", pageKind: "season", arLabel: "الدوري الجزائري" },
+  { keys: ["الدوري التركي", "super lig"], wikiBase: "Süper Lig", pageKind: "season", arLabel: "الدوري التركي" },
+  { keys: ["الدوري الهولندي", "eredivisie"], wikiBase: "Eredivisie", pageKind: "season", arLabel: "الدوري الهولندي" },
+  { keys: ["الدوري البرتغالي", "primeira liga"], wikiBase: "Primeira Liga", pageKind: "season", arLabel: "الدوري البرتغالي" },
+  { keys: ["الدوري البرازيلي"], wikiBase: "Campeonato Brasileiro Série A", pageKind: "season", arLabel: "الدوري البرازيلي" },
+  { keys: ["الدوري الامريكي", "الدوري الأمريكي", "mls", "major league soccer"], wikiBase: "Major League Soccer", pageKind: "year", arLabel: "الدوري الأمريكي لكرة القدم" },
+  { keys: ["الفورمولا", "formula 1", "formula one", "f1"], wikiBase: "Formula One World Championship", pageKind: "year", arLabel: "بطولة العالم للفورمولا 1" },
+  { keys: ["nba", "كره السله الامريكي", "كرة السلة الأمريكي"], wikiBase: "NBA season", pageKind: "season", arLabel: "الدوري الأمريكي لكرة السلة NBA" },
+];
+
+function liveLatinDigits(s: string): string {
+  const map: Record<string, string> = { "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9" };
+  return s.replace(/[٠-٩]/g, (d) => map[d] ?? d);
+}
+
+function liveNormalize(s: string): string {
+  return liveLatinDigits(s).toLowerCase()
+    .replace(/[ً-ٰٟ]/g, "").replace(/[إأآ]/g, "ا")
+    .replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
+}
+
+function liveAskedYear(question: string): { year: number | null; seasonStart: number | null } {
+  const q = liveLatinDigits(question);
+  const season = /\b(19\d{2}|20\d{2})\s*[-/–—]\s*(\d{2,4})\b/.exec(q);
+  if (season) return { year: Number(season[1]) + 1, seasonStart: Number(season[1]) };
+  const years = [...q.matchAll(/\b(1\d{3}|20\d{2})\b/g)].map((m) => Number(m[1]))
+    .filter((y) => y <= new Date().getFullYear() + 1);
+  return { year: years[0] ?? null, seasonStart: null };
+}
+
+async function liveFetchJson(url: string, timeoutMs = 6000): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": "EmtehanakAssistant/1.0 (educational platform)" },
+    });
+    if (!res.ok) throw new Error(`http_${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function liveStripHtml(html: string): string {
+  return html.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&")
+    .replace(/&#91;/g, "[").replace(/&#93;/g, "]").replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+function liveParseLeagueTable(html: string): string | null {
+  const tables = html.match(/<table[\s\S]*?<\/table>/g) ?? [];
+  for (const table of tables) {
+    const rows = (table.match(/<tr[\s\S]*?<\/tr>/g) ?? []).map((r) =>
+      [...r.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => liveStripHtml(c[1] ?? "")),
+    ).filter((r) => r.length > 0);
+    const header = rows[0] ?? [];
+    if ((header.includes("Pts") || header.includes("Points")) && (header.includes("Team") || header.includes("Driver") || header.includes("Constructor"))) {
+      const lines = rows.slice(0, 25).map((r) => r.join(" | "));
+      if (lines.length >= 3) return lines.join("\n");
+    }
+  }
+  return null;
+}
+
+/** Dated live/historical context block for a question, or "" when
+ *  the question needs no retrieval (chat / creative writing). */
+async function liveContextBlock(question: string, ar: boolean): Promise<string> {
+  const q = liveNormalize(question);
+  if (q.length < 8) return "";
+  if (/اكتب (لي )?(قصه|قصة|شعر|قصيدة|نكتة)|احكي لي نكتة|write (me )?(a )?(story|poem|joke)|رأيك ايه|ايه رأيك/.test(q)) return "";
+  const { year, seasonStart } = liveAskedYear(question);
+  const league = LIVE_LEAGUES.find((l) => l.keys.some((k) => q.includes(liveNormalize(k)))) ?? null;
+  const factual = year !== null || league !== null
+    || /دوري|ترتيب|جدول|بطل|متصدر|مباراة|نتيجة|فاز|هداف|كأس|بطولة|رياضة|كرة|فورمولا|سيارة|عربية|مواصفات|محرك|اكتشاف|اختراع|اكتشف|اخترع|أحدث|احدث|النهاردة|اليوم|دلوقتي|سعر|أسعار|رئيس|فيلم|مسلسل|league|standings|champion|match|score|car|engine|discovery|invented|latest|news|today|price|president|movie/.test(q)
+    || (/^(ما|ماذا|من|مين|متى|امتى|أين|اين|فين|كم|كام|هل|ليه|لماذا|كيف|ازاي|ايه|what|who|when|where|how|which)/.test(q) && q.length >= 14)
+    || (/(ايه|كام|مين|امتى|فين|ازاي|ليه|عاصمه|اكبر|اطول|اسرع|عدد|نظرية|معنى|what|who|when|where|how)/.test(q) && q.length >= 12)
+    || /سنة|عام|تاريخ|حدث|معركة|حرب|ثورة|history|happened/.test(q);
+  if (!factual) return "";
+
+  const dateLabel = new Date().toLocaleDateString(ar ? "ar-EG" : "en-GB", {
+    day: "numeric", month: "long", year: "numeric",
+  });
+  const filler = new Set("ايه مين من ما ماذا متى امتى اين فين كم كام هل ليه لماذا كيف ازاي كان كانت هي هو ده دي اللي الذي التي في على عن الى مع عند دلوقتي النهاردة اليوم سنة عام قولي عايز يعني what who when where how why which is are was were the a an in of on at did does do tell me please".split(/\s+/).map((w) => liveNormalize(w)));
+  const tokens = liveNormalize(question).replace(/[؟?!.,،؛:«»"()]/g, " ").split(/\s+/)
+    .filter((w) => w.length >= 3 && !filler.has(w));
+  const clean = tokens.length > 0 ? tokens.join(" ") : question.replace(/[؟?]/g, " ").replace(/\s+/g, " ").trim();
+  const query = year !== null && !liveLatinDigits(clean).includes(String(year))
+    ? `${clean} ${year}` : clean;
+  const relevant = (text: string): boolean => {
+    const toks = tokens.filter((w) => !/^\d+$/.test(w));
+    if (toks.length === 0) return true;
+    const hay = liveNormalize(text);
+    return toks.some((tok) => hay.includes(tok));
+  };
+  const snippets: string[] = [];
+
+  const tableJob = (async (): Promise<string | null> => {
+    if (!league) return null;
+    if (!/ترتيب|جدول|بطل|متصدر|هبط|صعد|standings|table|champion|winner|relegated|نقاط/.test(q) && year === null) return null;
+    const now = new Date();
+    let page: string;
+    let seasonLabel: string;
+    let historical = false;
+    if (league.pageKind === "year") {
+      const y = year ?? now.getFullYear();
+      page = `${y} ${league.wikiBase}`;
+      seasonLabel = String(y);
+      historical = year !== null && year < now.getFullYear();
+    } else {
+      const start = seasonStart ?? (year !== null ? year - 1 : (now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1));
+      const endShort = String((start + 1) % 100).padStart(2, "0");
+      page = `${start}–${endShort} ${league.wikiBase}`;
+      seasonLabel = `${start}–${endShort}`;
+      historical = year !== null && year <= now.getFullYear();
+    }
+    try {
+      const body = (await liveFetchJson(
+        `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&origin=*&disabletoc=1`, 8000,
+      )) as { parse?: { text?: { "*"?: string } } };
+      const table = liveParseLeagueTable(body.parse?.text?.["*"] ?? "");
+      if (!table) return null;
+      return `[Wikipedia (EN): ${league.arLabel} — ${historical ? `موسم ${seasonLabel} (تاريخي)` : `موسم ${seasonLabel} الحالي`}]\nجدول الترتيب (Pos | Team | Pld | W | D | L | GF | GA | GD | Pts):\n${table}`;
+    } catch {
+      return null;
+    }
+  })();
+
+  const wikiJob = async (wiki: "ar" | "en"): Promise<string[]> => {
+    try {
+      const search = (await liveFetchJson(
+        `https://${wiki}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json&origin=*`,
+      )) as { query?: { search?: { title: string }[] } };
+      const titles = (search.query?.search ?? []).map((x) => x.title).slice(0, 3);
+      if (titles.length === 0) return [];
+      const extracts = (await liveFetchJson(
+        `https://${wiki}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&exlimit=max&titles=${encodeURIComponent(titles.join("|"))}&format=json&origin=*`,
+      )) as { query?: { pages?: Record<string, { title: string; extract?: string }> } };
+      return Object.values(extracts.query?.pages ?? {})
+        .filter((pg) => (pg.extract ?? "").trim().length >= 60 && relevant(`${pg.title} ${pg.extract ?? ""}`))
+        .slice(0, 2)
+        .map((pg) => `[${wiki === "ar" ? "ويكيبيديا العربية" : "Wikipedia (EN)"}: ${pg.title}] ${(pg.extract ?? "").replace(/\s+/g, " ").trim().slice(0, 900)}`);
+    } catch {
+      return [];
+    }
+  };
+
+  const ddgJob = (async (): Promise<string | null> => {
+    try {
+      const body = (await liveFetchJson(
+        `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`, 5000,
+      )) as { AbstractText?: string; Heading?: string; Answer?: string };
+      const text = (body.Answer || body.AbstractText || "").trim();
+      return text.length >= 30 && relevant(`${body.Heading ?? ""} ${text}`) ? `[DuckDuckGo: ${body.Heading || query}] ${text.slice(0, 700)}` : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const [table, arSnips, enSnips, ddg] = await Promise.all([
+    tableJob, wikiJob("ar"), wikiJob("en"), ddgJob,
+  ]);
+  if (table) snippets.push(table);
+  snippets.push(...arSnips, ...enSnips);
+  if (ddg) snippets.push(ddg);
+
+  const timeSensitive = !(year !== null && year < new Date().getFullYear())
+    && (/ترتيب|جدول|متصدر|النهاردة|اليوم|دلوقتي|حالي|أحدث|احدث|آخر|سعر|نتيجة|مباراة|standings|latest|today|now|current|price|score/.test(q) || league !== null);
+
+  if (snippets.length === 0) {
+    return ar
+      ? "ملحوظة: حاولت أجيب معلومات حية عن السؤال ده والمصادر مردّتش دلوقتي. جاوب بأحسن ما تعرف من معرفتك، وقول بصراحة إن المعلومة دي ممكن تكون اتغيرت — ومتتهربش من الإجابة أبدًا."
+      : "Note: live sources did not respond for this question. Answer with the best of your knowledge and say honestly that it may have changed — never deflect.";
+  }
+  const head = ar
+    ? `معلومات حية اتجابت دلوقتي من مصادر موثوقة (تاريخ الجلب: ${dateLabel})${year !== null ? ` — والسؤال عن سنة ${year}، فاستخدم بيانات الفترة دي بالذات وميّزها عن الوضع الحالي` : ""}:`
+    : `Live information fetched just now from trusted sources (fetched: ${dateLabel})${year !== null ? ` — the question is about ${year}, so use that period's data and distinguish it from today` : ""}:`;
+  const instruction = ar
+    ? [
+        "استخدم «المعلومات الحية» دي كمصدرك الأساسي للإجابة ورتّب منها الإجابة بنفسك (مثلاً جدول ترتيب الدوري: اذكر الفرق بترتيبها ونقاطها).",
+        timeSensitive ? `ابدأ إجابتك بـ«حسب آخر تحديث (${dateLabel})» لأن المعلومة دي بتتغير مع الوقت.` : "",
+        year !== null ? `السؤال عن سنة ${year}: جاوب ببيانات الفترة دي بالذات، ولو ذكرت الوضع الحالي ميّزه بوضوح عن بيانات ${year}.` : "",
+        "لو المعلومات دي مش فيها الإجابة كاملة، كمّل من معرفتك وقول إن الجزء ده من معرفتك العامة وممكن يكون اتغير — ومتتهربش من الإجابة أبدًا.",
+      ].filter(Boolean).join("\n")
+    : [
+        "Use this live information as your primary source and compose the answer from it yourself (e.g. a league table: name the teams in order with their points).",
+        timeSensitive ? `Open with "As of the latest update (${dateLabel})" because this fact changes over time.` : "",
+        year !== null ? `The question is about ${year}: answer with that period's data, and clearly distinguish anything current from ${year}.` : "",
+        "If this information is incomplete, complete it from your knowledge and say that part is general knowledge and may have changed — never deflect.",
+      ].filter(Boolean).join("\n");
+  return [head, ...snippets.slice(0, 5), instruction].join("\n");
 }
 
 /** Stores one assistant answer under its account and returns its id (for getAssistantAudio). */
@@ -8592,6 +8820,11 @@ export const Actions = {
       // the current story (The Count of Monte Cristo), not the old one.
       const pin = storyPinPart(args.question, args.subject, storyFactAr, storyFactEn, ar);
       if (pin && !parts.some((p) => p.includes(pin))) parts.push(pin);
+      // Live/historical retrieval (any league/sport, cars,
+      // discoveries, any year in history) — dated snippets ride
+      // next to the question; curriculum facts above still win.
+      const liveBlock = await liveContextBlock(args.question, ar).catch(() => "");
+      if (liveBlock) parts.push(liveBlock);
       if (args.history && args.history.length > 0) {
         const lines = args.history.map((h) =>
           h.role === "user"

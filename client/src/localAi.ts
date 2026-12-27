@@ -45,6 +45,7 @@ import { api } from "./api";
 import { isStaticEdition } from "./edition";
 import { GRADE_SUBJECTS, gradeName, subjectName, type Lang } from "./i18n";
 import { CURRICULUM_FACTS, getEffectiveFacts } from "./curriculumFacts";
+import { fetchLiveContext, liveInstruction, type LiveContext } from "./liveContext";
 
 // ---------- settings (device-local only) ----------
 
@@ -588,6 +589,26 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
     return { answer: parts.join("\n"), source: "local" };
   }
 
+  // 4b) Live/historical retrieval: any factual, current or
+  //     historical question (sports tables any league any season,
+  //     cars, discoveries, events in any year…) is answered from
+  //     the fetched sources even when every AI endpoint is down —
+  //     dated, and distinguished from today when a year was asked.
+  const live = await fetchLiveContext(args.question, args.lang).catch(() => null);
+  if (live && live.snippets.length > 0) {
+    const head = live.askedYear !== null
+      ? (ar ? `حسب بيانات سنة ${live.askedYear}:` : `From the ${live.askedYear} data:`)
+      : live.timeSensitive
+        ? (ar ? `حسب آخر تحديث (${live.dateLabel}):` : `As of the latest update (${live.dateLabel}):`)
+        : "";
+    const body = live.snippets.slice(0, 2).map((sn) =>
+      `${sn.title}\n${sn.text.slice(0, 700)}`).join("\n\n");
+    const tail = ar
+      ? `\n(المصدر: ${live.snippets[0]!.source} — اتجابت دلوقتي، وممكن تتغير مع الوقت.)`
+      : `\n(Source: ${live.snippets[0]!.source} — fetched just now, and may change over time.)`;
+    return { answer: [head, body].filter(Boolean).join("\n") + tail, source: "local" };
+  }
+
   // 5) Nothing matched — say so honestly and coach a better question.
   const topicHint = topics[0]
     ? ar
@@ -628,6 +649,7 @@ function assistantSystem(args: AskArgs): string {
       "استخدم سياق المحادثة اللي فاتت: لو سأل سؤال متابعة قصير زي «ليه؟» أو «وإيه كمان؟» جاوب على أساس اللي اتقال قبل كده.",
       "لما السؤال يكون دراسيًا اشرح ببساطة بالعربي المصري البسيط القريب من الطالب، مع كتابة المصطلحات العلمية بصورتها الصحيحة، بخطوات قصيرة وبمثال واحد على الأقل، ومتطوّلش من غير داعي. الأسئلة العامة جاوبها مباشرة وباختصار مفيد، وزوّد تفصيلة ممتعة لو تنفع.",
       "التزم تمامًا بـ«حقائق المنهج المؤكدة» و«محتوى بنك المنصة» المرفقين مع السؤال إن وُجدا، ولا تخالفهما أبدًا — هما المرجع الأعلى وبيتقدّموا على أي معرفة عامة عندك، لأن المنهج الحالي ممكن يختلف عن اللي تعرفه.",
+      "أنت تعرف الدنيا كلها: أي رياضة وأي دوري في العالم (ترتيب الدوري المصري أو الإنجليزي أو أي دوري، نتائج المباريات، الأبطال)، معلومات عامة، عربيات ومواصفاتها، اكتشافات واختراعات علمية جديدة، تاريخ وجغرافيا وفن وتقنية وصحة ودين… أي سؤال في أي مجال وأي سنة في التاريخ (بطل دوري سنة معينة، نتيجة ماتش في تاريخ معين، حدث تاريخي في أي عام). قبل الإجابة عن الأسئلة الواقعية أو الحالية أو التاريخية بتوصلك «معلومات حية» من مصادر موثوقة مرفقة مع السؤال — استخدمها، وقول «حسب آخر تحديث» بالتاريخ لما المعلومة بتتغير مع الوقت، وميّز بيانات السنة المسؤول عنها عن الوضع الحالي. ولو مفيش معلومات حية مرفقة أو ناقصة، جاوب بأحسن ما تعرف وقول إن المعلومة ممكن تكون اتغيرت — متتهربش أبدًا ومتقولش «معرفش» وخلاص.",
       "خليك آمن ومناسب لسن الطالب دايمًا، ومتذكرش إنك نموذج لغوي أو اسم الخدمة اللي شغال بيها.",
     ].filter(Boolean).join("\n");
   }
@@ -640,6 +662,7 @@ function assistantSystem(args: AskArgs): string {
     "Use the conversation context: a short follow-up like \"why?\" or \"what else?\" is answered from what was said before.",
     "For study questions, explain simply in easy English, in short steps with at least one example, without padding. For general questions, answer directly and usefully, adding an interesting detail when it fits.",
     "Stay strictly faithful to any attached verified curriculum facts and platform bank content; they are your highest authority and override your general knowledge, because the current curriculum may differ from what you know.",
+    "You know the whole world: any sport and any league anywhere (Egyptian or English league tables, match results, champions), general knowledge, cars and their specs, new scientific discoveries and inventions, history, geography, art, technology, health, religion… any question in any field and any year in history (a league champion in a given year, a match result on a specific date, a historical event in any year). Before you answer factual, current or historical questions, live information from trusted sources is attached to the question — use it, say \"as of the latest update\" with the date when the fact changes over time, and distinguish the asked year\'s data from today. If no live information is attached or it is incomplete, answer with the best of your knowledge and say it may have changed — never deflect and never just say you don\'t know.",
     "Always stay safe and age-appropriate, and don't mention that you are a language model or name the service powering you.",
   ].filter(Boolean).join("\n");
 }
@@ -722,9 +745,16 @@ async function callGemini(opts: {
   }
 }
 
+/** Live/historical context block for the AI engines (see liveContext.ts). */
+async function liveBlock(args: AskArgs): Promise<string> {
+  const ctx: LiveContext | null = await fetchLiveContext(args.question, args.lang).catch(() => null);
+  if (!ctx) return "";
+  return [ctx.promptText, liveInstruction(args.lang, ctx)].filter(Boolean).join("\n");
+}
+
 async function answerWithGemini(args: AskArgs, settings: AiSettings): Promise<AiAnswer> {
-  const { hits } = await searchBanksFor(args);
-  const grounding = groundingText(args, hits);
+  const [{ hits }, live] = await Promise.all([searchBanksFor(args), liveBlock(args)]);
+  const grounding = [groundingText(args, hits), live].filter(Boolean).join("\n");
   const subjectLabel = subjectLabelOf(args);
   const userText = [
     subjectLabel ? (args.lang === "ar" ? `المادة: ${subjectLabel}` : `Subject: ${subjectLabel}`) : "",
@@ -876,8 +906,8 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
 }
 
 async function answerWithFreeAi(args: AskArgs): Promise<AiAnswer> {
-  const { hits } = await searchBanksFor(args);
-  const grounding = groundingText(args, hits);
+  const [{ hits }, live] = await Promise.all([searchBanksFor(args), liveBlock(args)]);
+  const grounding = [groundingText(args, hits), live].filter(Boolean).join("\n");
   const subjectLabel = subjectLabelOf(args);
   const userText = [
     subjectLabel ? (args.lang === "ar" ? `المادة: ${subjectLabel}` : `Subject: ${subjectLabel}`) : "",
