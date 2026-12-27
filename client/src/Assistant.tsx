@@ -20,8 +20,9 @@ GRADE_SUBJECTS, gradeName, subjectName, t, type DictKey, type Lang,
 } from "./i18n";
 import { prepareQuestionPhoto, type PreparedPhoto } from "./photoAsk";
 import {
-AnswerSpeaker, BrowserSpeaker, browserSpeechSupported, speechRecognitionSupported, startListening, type ListenHandle,
+AnswerSpeaker, BrowserSpeaker, browserSpeechSupported,
 } from "./voice";
+import { useVoiceInput, VoiceInputBar } from "./VoiceInput";
 import {
 askAssistantPhotoSmart, askAssistantSmart, type AiUsedSource,
 } from "./localAi";
@@ -81,16 +82,12 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
   const [photoError, setPhotoError] = useState(false);
   const [voiceOn, setVoiceOn] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [voiceNote, setVoiceNote] = useState(false);
   const [pronOpen, setPronOpen] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [photoNeedsGemini, setPhotoNeedsGemini] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
-  const listenRef = useRef<ListenHandle | null>(null);
-  const transcriptRef = useRef("");
   const speakerRef = useRef<AnswerSpeaker | null>(null);
   if (!speakerRef.current) {
     speakerRef.current = new AnswerSpeaker((on) => setSpeaking(on));
@@ -103,7 +100,6 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
   }
 
   useEffect(() => () => {
-    listenRef.current?.stop();
     speakerRef.current?.stop();
     browserSpeakerRef.current?.stop();
   }, []);
@@ -196,6 +192,16 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
     askM.mutate({ question, history });
   };
 
+  // Voice input («اسأل بصوتك»): permission prompt + live transcript
+  // into the composer + auto-send, with a clear explanation and a
+  // type-instead fallback for every failure — never a silent no-op
+  // (see VoiceInput.tsx).
+  const voice = useVoiceInput({
+    lang,
+    onTranscript: (text) => setInput(text),
+    onFinal: (q) => { if (!photo) send(q); },
+  });
+
   const onPhotoFile = async (file: File | undefined) => {
     setToolsMenu(false);
     if (!file) return;
@@ -207,37 +213,6 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
     }
   };
 
-  const toggleMic = () => {
-    if (listening) {
-      listenRef.current?.stop();
-      return;
-    }
-    if (!speechRecognitionSupported()) {
-      setVoiceNote(true);
-      return;
-    }
-    setVoiceNote(false);
-    transcriptRef.current = "";
-    const handle = startListening({
-      lang: lang === "ar" ? "ar-EG" : "en-US",
-      onText: (text) => {
-        transcriptRef.current = text;
-        setInput(text);
-      },
-      onEnd: () => {
-        setListening(false);
-        listenRef.current = null;
-        const q = transcriptRef.current.trim();
-        if (q.length >= 2 && !photo) send(q);
-      },
-    });
-    if (handle) {
-      listenRef.current = handle;
-      setListening(true);
-    } else {
-      setVoiceNote(true);
-    }
-  };
 
   // Seeded from an exam review: ask about that exact question once.
   const seedAskedRef = useRef(false);
@@ -448,13 +423,11 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
       {photoNeedsGemini && (
         <p className="pt-2 text-xs font-bold" style={{ color: "var(--gold)" }} role="alert">{t(lang, "aiPhotoNeedsGemini")}</p>
       )}
-      {voiceNote && (
-        <p className="pt-2 text-xs font-bold" style={{ color: "var(--gold)" }} role="alert">{t(lang, "assistantVoiceUnsupported")}</p>
-      )}
-      {listening && (
-        <p className="flex items-center gap-2 pt-2 text-xs font-black text-accent" role="status">
-          <Mic className="h-4 w-4 animate-pulse" /> {t(lang, "assistantListening")}
-        </p>
+      {(voice.active || voice.error) && (
+        <div className="pt-2">
+          <VoiceInputBar lang={lang} voice={voice}
+            onTypeInstead={() => document.getElementById("assistant-input")?.focus()} />
+        </div>
       )}
       {speaking && (
         <p className="flex items-center gap-2 pt-2 text-xs font-black text-accent" role="status">
@@ -493,7 +466,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
           <button
             type="button"
             role="menuitem"
-            onClick={() => { setToolsMenu(false); toggleMic(); }}
+            onClick={() => { setToolsMenu(false); voice.toggle(); }}
             className="flex min-h-12 w-full items-center gap-2 rounded-2xl border border-line bg-bg px-3 text-start text-sm font-bold text-ink transition active:scale-[0.98]"
           >
             <Mic className="h-5 w-5 shrink-0 text-accent" />
@@ -510,17 +483,17 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
             red stop button. */}
         <button type="button"
           onClick={() => {
-            if (listening) { toggleMic(); return; }
+            if (voice.active) { voice.stop(); return; }
             setToolsMenu((v) => !v);
             setPhotoError(false);
           }}
-          aria-label={listening ? t(lang, "assistantStopAnswer") : t(lang, "assistantTools")}
-          aria-expanded={!listening && toolsMenu}
+          aria-label={voice.active ? t(lang, "assistantStopAnswer") : t(lang, "assistantTools")}
+          aria-expanded={!voice.active && toolsMenu}
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition active:scale-95"
-          style={listening
+          style={voice.active
             ? { background: "var(--bad)", color: "#fff" }
             : { border: "1px solid var(--border)", background: "var(--surface)", color: "var(--accent)" }}>
-          {listening
+          {voice.active
             ? <Square className="h-5 w-5" />
             : <Plus className={`h-5 w-5 transition-transform duration-200 ${toolsMenu ? "rotate-45" : ""}`} />}
         </button>

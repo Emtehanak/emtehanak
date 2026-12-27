@@ -22,6 +22,7 @@ interface SpeechRecognitionLike {
   continuous: boolean;
   maxAlternatives: number;
   onresult: ((e: RecognitionEvent) => void) | null;
+  onstart: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((e: RecognitionErrorEvent) => void) | null;
   start: () => void;
@@ -43,6 +44,69 @@ export function speechRecognitionSupported(): boolean {
   return typeof window !== "undefined" && recognitionCtor() !== null;
 }
 
+/**
+ * Why a voice-input attempt failed, in terms the UI can explain to
+ * the student. The assistant's mic used to swallow every one of
+ * these (the recognizer errored instantly — permission denied
+ * earlier, service blocked, no network — and the menu just closed
+ * with no listening UI and no message: the owner's 2026-12-27
+ * report). Every failure now lands in one of these buckets and the
+ * UI always shows what happened plus a way forward.
+ */
+export type MicErrorKind =
+  | "unsupported" // no SpeechRecognition in this browser at all
+  | "blocked" // mic permission denied / service not allowed
+  | "insecure" // page not in a secure context, mic APIs unavailable
+  | "no-speech" // listened, heard nothing
+  | "network" // Chrome's recognizer needs the internet
+  | "capture" // no microphone found / busy in another app
+  | "unknown";
+
+export function classifyMicError(code: string): MicErrorKind {
+  switch (code) {
+    case "not-allowed":
+    case "service-not-allowed":
+      return "blocked";
+    case "no-speech":
+      return "no-speech";
+    case "network":
+      return "network";
+    case "audio-capture":
+      return "capture";
+    default:
+      return "unknown";
+  }
+}
+
+/**
+ * Asks for microphone permission up front (getUserMedia), so the
+ * browser's permission prompt is guaranteed to appear on the tap —
+ * relying on the recognizer alone meant a previously-denied or
+ * policy-blocked mic failed silently with no prompt at all. The
+ * stream is stopped immediately; it exists only to surface the
+ * prompt and learn the answer. "unknown" means the permission API
+ * itself is unavailable — the caller still tries the recognizer,
+ * whose own error (if any) is then reported.
+ */
+export async function requestMicPermission(): Promise<"granted" | "blocked" | "insecure" | "unknown"> {
+  if (typeof window === "undefined") return "unknown";
+  if (!window.isSecureContext) return "insecure";
+  const md = navigator.mediaDevices;
+  if (!md?.getUserMedia) return "unknown";
+  try {
+    const stream = await md.getUserMedia({ audio: true });
+    for (const track of stream.getTracks()) track.stop();
+    return "granted";
+  } catch (e) {
+    const name = e instanceof Error ? e.name : "";
+    if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
+      return "blocked";
+    }
+    if (name === "NotFoundError" || name === "OverconstrainedError") return "unknown";
+    return "unknown";
+  }
+}
+
 export interface ListenHandle { stop: () => void }
 
 /**
@@ -62,6 +126,9 @@ export function startListening(opts: {
   onText: (text: string) => void;
   onEnd: () => void;
   onError?: (error: string) => void;
+  /** Fires when the recognizer actually starts hearing (onstart) —
+   * the UI's proof that listening is live, not just requested. */
+  onStart?: () => void;
   continuous?: boolean;
 }): ListenHandle | null {
   const Ctor = recognitionCtor();
@@ -93,6 +160,7 @@ export function startListening(opts: {
       return false;
     }
   };
+  rec.onstart = () => opts.onStart?.();
   rec.onresult = (e) => {
     let interim = "";
     for (let i = 0; i < e.results.length; i++) {
