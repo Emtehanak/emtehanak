@@ -718,3 +718,14 @@ body {
   font-family: "Noto Sans Egyptian Hieroglyphs", "Segoe UI Historic", sans-serif;
   line-height: 1.15;
 }
+
+/* ---- assistant answers (تنسيق إجابات المساعد) ----
+   Organized markdown rendering: bidi-isolated Latin/number runs so
+   «+21» and English terms never flip inside Arabic, and standings /
+   comparison tables scroll horizontally on phones with a slim
+   scrollbar instead of wrapping into paragraphs. */
+.bidi-iso { unicode-bidi: isolate; }
+.answer-md { overflow-wrap: break-word; }
+.answer-table-scroll { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.answer-table-scroll::-webkit-scrollbar { height: 6px; }
+.answer-table-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }

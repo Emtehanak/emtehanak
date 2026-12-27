@@ -408,7 +408,7 @@ export function liveInstruction(lang: "ar" | "en", ctx: LiveContext | null): str
       return "ملحوظة: حاولت أجيب معلومات حية عن السؤال ده والمصادر مردّتش دلوقتي. جاوب بأحسن ما تعرف من معرفتك، وقول بصراحة إن المعلومة دي ممكن تكون اتغيرت — ومتتهربش من الإجابة أبدًا.";
     }
     return [
-      "استخدم «المعلومات الحية» المرفقة كمصدرك الأساسي للإجابة عن السؤال ده، ورتّب منها الإجابة بنفسك (مثلاً جدول ترتيب الدوري: اذكر الفرق بترتيبها ونقاطها).",
+      "استخدم «المعلومات الحية» المرفقة كمصدرك الأساسي للإجابة عن السؤال ده، ورتّب منها الإجابة بنفسك. لو الإجابة فيها ترتيب دوري أو أي بيانات جدولية، اعرضها في جدول ماركداون كامل مرتب (لترتيب الدوري: | المركز | الفريق | لعب | فوز | تعادل | خسارة | له | عليه | الفرق | النقاط | وكل فريق في سطر لوحده) وممنوع تعرضها كسطور وصفية.",
       ctx.timeSensitive
         ? `ابدأ إجابتك بـ«حسب آخر تحديث (${ctx.dateLabel})» لأن المعلومة دي بتتغير مع الوقت.`
         : "",
@@ -423,7 +423,7 @@ export function liveInstruction(lang: "ar" | "en", ctx: LiveContext | null): str
     return "Note: live sources did not respond for this question. Answer with the best of your knowledge and say honestly that it may have changed — never deflect.";
   }
   return [
-    "Use the attached live information as your primary source for this question and compose the answer from it yourself (e.g. a league table: name the teams in order with their points).",
+    "Use the attached live information as your primary source for this question and compose the answer from it yourself. If the answer contains league standings or any tabular data, present it as a complete ordered markdown table (standings: | Pos | Team | Pld | W | D | L | GF | GA | GD | Pts |, one team per row), never as descriptive lines.",
     ctx.timeSensitive ? `Open with "As of the latest update (${ctx.dateLabel})" because this fact changes over time.` : "",
     ctx.askedYear !== null
       ? `The question is about ${ctx.askedYear}: answer with that period's data, and clearly distinguish anything current from ${ctx.askedYear}.`

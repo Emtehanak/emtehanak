@@ -28,6 +28,7 @@ askAssistantPhotoSmart, askAssistantSmart, type AiUsedSource,
 } from "./localAi";
 import { AiSettingsButton, AiSettingsPanel, AiSourceBadge } from "./AiSettings";
 import { PronunciationPanel } from "./Pronunciation";
+import { AnswerText } from "./AnswerText";
 import { robotAnimClass, robotArtOf, robotColorFilter, robotColorFilterAnim, robotDanceOf, robotOutfitImage } from "./robotCustom";
 import { RobotFigure } from "./RobotFigure";
 import robotWave from "./assets/robot-wave.webp";
@@ -347,7 +348,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
           {messages.map((m, i) => (
             <div key={i} className={`flex ${m.role === "user" ? "justify-start" : "justify-start"}`}>
               <div
-                className="max-w-[92%] whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-loose shadow-sm"
+                className={`${m.role === "assistant" ? "w-full max-w-[97%]" : "max-w-[92%] whitespace-pre-wrap"} rounded-3xl px-4 py-3 text-sm leading-loose shadow-sm`}
                 style={m.role === "user"
                   ? { background: "var(--accent)", color: "#fff", borderStartEndRadius: 8 }
                   : { background: "var(--surface)", color: "var(--ink)", border: "1px solid var(--border)", borderStartStartRadius: 8 }}>
@@ -365,7 +366,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
                     {t(lang, "assistantRecognizedQ")}: {m.recognized}
                   </span>
                 )}
-                {m.text}
+                {m.role === "assistant" ? <AnswerText text={m.text} /> : m.text}
                 {m.role === "assistant" && m.source && (
                   <span className="block"><AiSourceBadge lang={lang} source={m.source} /></span>
                 )}

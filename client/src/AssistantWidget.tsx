@@ -49,6 +49,7 @@ askAssistantPhotoSmart, askAssistantSmart, type AiUsedSource,
 } from "./localAi";
 import { AiSettingsButton, AiSettingsPanel, AiSourceBadge } from "./AiSettings";
 import { PronunciationPanel } from "./Pronunciation";
+import { AnswerText } from "./AnswerText";
 import { robotAnimClass, robotArtOf, robotColorFilter, robotColorFilterAnim, robotDanceOf, robotOutfitImage } from "./robotCustom";
 import { RobotFigure } from "./RobotFigure";
 import { RobotStudio } from "./RobotStudio";
@@ -487,7 +488,7 @@ export function AssistantWidget({ lang, token, user }: {
                       style={colorFilter ? { filter: colorFilter } : undefined} />
                   )}
                   <div
-                    className="max-w-[88%] whitespace-pre-wrap rounded-3xl px-3.5 py-2.5 text-sm leading-loose shadow-sm"
+                    className={`${m.role === "assistant" ? "min-w-0 flex-1" : "max-w-[88%] whitespace-pre-wrap"} rounded-3xl px-3.5 py-2.5 text-sm leading-loose shadow-sm`}
                     style={m.role === "user"
                       ? { background: "var(--accent)", color: "#fff", borderStartEndRadius: 8, marginInlineStart: "auto" }
                       : { background: "var(--surface)", color: "var(--ink)", border: "1px solid var(--border)", borderStartStartRadius: 8 }}>
@@ -500,7 +501,7 @@ export function AssistantWidget({ lang, token, user }: {
                         {t(lang, "assistantRecognizedQ")}: {m.recognized}
                       </span>
                     )}
-                    {m.text}
+                    {m.role === "assistant" ? <AnswerText text={m.text} /> : m.text}
                     {m.role === "assistant" && m.source && (
                       <span className="block"><AiSourceBadge lang={lang} source={m.source} /></span>
                     )}
