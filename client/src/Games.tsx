@@ -17,7 +17,7 @@ import {
 BadgeCheck, Bird, Bomb, Bone, Brain, CircuitBoard, ScanSearch, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, CloudSun, Compass, Dna,
 Crown, Dices, Droplets, Feather, Flame, Gamepad2, Gauge, Globe, TrafficCone, Gift, Grid3x3, GripVertical, Hand, Heart, HelpCircle, Landmark, Layers, LayoutGrid, Lightbulb, ListOrdered,
 Magnet, Medal, Moon, Network, Mountain, Pizza, Play, Puzzle, Rocket, ScrollText, Shapes, ShieldCheck, ShieldPlus, ShoppingBag, Sigma, SpellCheck, Sparkles, Sprout, Star, Sun, Swords, Target, ThermometerSun, Timer, TrainFront, Triangle, Trophy, Type,
-Users, Volume2, VolumeX, Vote, Wallet, Waves, X, Zap, Hexagon, KeyRound, Languages, Home, TrendingUp, Podcast, ChefHat, FlaskConical, Clapperboard, Volleyball, AudioLines, Ambulance, Camera, Shirt, PawPrint, Orbit, Pyramid, TreePalm, Biohazard, Mic, Car, Map, Plane, Bot, Fish, FerrisWheel, Snowflake, Film, Ship, Dam, Wind,
+Users, Volume2, ClipboardList, Building2, MessagesSquare, PenLine, Headphones, VolumeX, Vote, Wallet, Waves, X, Zap, Hexagon, KeyRound, Languages, Home, TrendingUp, Podcast, ChefHat, FlaskConical, Clapperboard, Volleyball, AudioLines, Ambulance, Camera, Shirt, PawPrint, Orbit, Pyramid, TreePalm, Biohazard, Mic, Car, Map, Plane, Bot, Fish, FerrisWheel, Snowflake, Film, Ship, Dam, Wind,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { DuelHome } from "./Duel";
@@ -309,6 +309,26 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Fish, title: lang === "ar" ? "اختبار المزرعة السمكية" : "Fish farm quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "hotairballoon":
       return { Icon: Compass, title: lang === "ar" ? "اختبار رحلة منطاد حول مصر" : "Hot-air balloon over Egypt quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "voicetutor":
+      return { Icon: Mic, title: lang === "ar" ? "اختبار المدرس الصوتي التفاعلي" : "Interactive voice tutor quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "examhall":
+      return { Icon: ClipboardList, title: lang === "ar" ? "اختبار لجنة الامتحان الحقيقية" : "Real exam hall quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "digitaltwin":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار توأمك الرقمي" : "Digital twin quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "city3d":
+      return { Icon: Building2, title: lang === "ar" ? "اختبار مدينة امتحانك ثلاثية الأبعاد" : "Emtehanak 3D city quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "bodyjourney":
+      return { Icon: Heart, title: lang === "ar" ? "اختبار رحلة جوه جسم الإنسان" : "Inside the human body quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "magiccamera":
+      return { Icon: Camera, title: lang === "ar" ? "اختبار الكاميرا السحرية" : "Magic camera quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "debateai":
+      return { Icon: MessagesSquare, title: lang === "ar" ? "اختبار المناظرة مع الذكاء الاصطناعي" : "AI debate quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "examstudio":
+      return { Icon: PenLine, title: lang === "ar" ? "اختبار استوديو صناعة الامتحانات" : "Exam studio quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "audiolibrary":
+      return { Icon: Headphones, title: lang === "ar" ? "اختبار المكتبة الصوتية" : "Audio library quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "signcamera":
+      return { Icon: Hand, title: lang === "ar" ? "اختبار مترجم لغة الإشارة بالكاميرا" : "Sign-language camera quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "languages":
       return { Icon: Languages, title: lang === "ar" ? "امتحان تعليم اللغات" : "Languages exam", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "airpressure":
