@@ -168,9 +168,16 @@ export function leagueSeasonPage(
 // ---------- when to retrieve ----------
 
 const CREATIVE_OR_CHAT = /اكتب (لي )?(قصه|قصة|شعر|قصيدة|نكتة|اغنية|أغنية)|احكي لي نكتة|قول نكتة|write (me )?(a )?(story|poem|joke|song)|رأيك ايه|ايه رأيك|تحب ايه|what do you think|ازيك|عامل ايه|اخبارك|السلام عليكم|صباح الخير|مساء الخير|شكرا|مع السلامه/;
-const LIVE_CATEGORY = /دوري|ترتيب|جدول|بطل|متصدر|مباراة|مباراه|نتيجة|نتيجه|فاز|كسب|هداف|كأس|كاس|بطولة|بطوله|رياضة|رياضه|كرة|كوره|فورمولا|سباق|تنس|سلة|يد|طائرة|سيارة|سياره|عربية|عربيه|مواصفات|محرك|حصان|اكتشاف|اختراع|اكتشف|اخترع|جديد في العلم|اخر اخبار|آخر أخبار|أحدث|احدث|النهاردة|اليوم|دلوقتي|حاليًا|حاليا|سعر|أسعار|اسعار|رئيس|وزير|حكومة|انتخابات|فيلم|مسلسل|ممثل|مغني|أغنية|اغنية|league|standings|table|champion|match|score|won|car|engine|horsepower|discovery|invented|latest|news|today|price|president|movie|film/;
-const FACTUAL_SHAPE = /^(ما|ماذا|من|مين|متى|امتى|أين|اين|فين|كم|كام|هل|ليه|لماذا|كيف|ازاي|ايه|إيه|what|who|when|where|how many|how much|which|is |are |was |were )/;
-const HISTORICAL_SHAPE = /سنة|عام|في \d{4}|تاريخ|حدث|حصل ايه|مات|اتولد|توفي|ولد|معركة|حرب|ثورة|in \d{4}|history|happened/;
+// SPEED (owner 2026-12-28: «خليه يجاوب اسرع بطئ موت»): retrieval now
+// runs ONLY when the answer can actually be stale or dated — a
+// league/competition, an asked year, standings/results/champions,
+// latest news/discoveries, prices, today's facts, current office
+// holders. Timeless questions («أنواع السيارات», «اشرح البناء
+// الضوئي», «عاصمة أستراليا») are answered straight from the model
+// with zero retrieval wait; before, every factual-shaped question
+// paid 2–6s of Wikipedia/DDG round trips first.
+const LIVE_NEEDED = /ترتيب|جدول الدوري|متصدر|بطل الدوري|كسب الدوري|فاز بالدوري|هداف|هبط|بطل كاس|بطل كأس|كاس العالم|كأس العالم|نتيجه المباراه|نتيجه مباراه|نتيجه الماتش|نتيجه ماتش|النتيجه كام|نتيجه مباراة|كسب كام|مباراه النهاردة|ماتش النهاردة|اخر اخبار|آخر أخبار|اخبار النهاردة|أحدث|احدث|جديد في العلم|اكتشاف جديد|اكتشافات جديده|اختراع جديد|اختراعات جديده|النهاردة|دلوقتي|حاليا|حاليًا|سعر|أسعار|اسعار|بكام|رئيس مصر|رئيس امريكا|رئيس أمريكا|رئيس فرنسا|رئيس روسيا|رئيس الوزراء|مين الرئيس|standings|league table|champion|world cup|match result|latest|breaking news|today|price|how much does|current president/;
+const HISTORICAL_SHAPE = /سنة \d|عام \d|في \d{4}|تاريخ|حصل ايه سنة|معركة|حرب|ثورة|in \d{4}|history|happened in/;
 
 export function needsLiveRetrieval(question: string): boolean {
   const q = normalizeLoose(question);
@@ -179,11 +186,7 @@ export function needsLiveRetrieval(question: string): boolean {
   const { year } = extractAskedYear(question);
   if (year !== null) return true;
   if (detectLeague(question)) return true;
-  if (LIVE_CATEGORY.test(q)) return true;
-  if (FACTUAL_SHAPE.test(q) && q.length >= 14) return true;
-  // Any clear factual question shape anywhere in the sentence
-  // (عاصمة أستراليا ايه؟ / عدد سور القرآن كام؟ / نظرية فيثاغورس بتقول ايه؟).
-  if (/(ايه|كام|مين|امتى|فين|ازاي|ليه|عاصمه|اكبر|اطول|اسرع|عدد|نظرية|نظريه|معنى|يعني ايه|بتقول ايه|what|who|when|where|how)/.test(q) && q.length >= 12) return true;
+  if (LIVE_NEEDED.test(q)) return true;
   if (HISTORICAL_SHAPE.test(q)) return true;
   return false;
 }
@@ -228,7 +231,7 @@ export function buildLiveQueries(question: string): { ar: string; en: string } {
 
 // ---------- fetching (free CORS APIs, hard timeouts, fail-soft) ----------
 
-async function fetchJson(url: string, timeoutMs = 6000): Promise<unknown> {
+async function fetchJson(url: string, timeoutMs = 3500): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -289,8 +292,8 @@ async function fetchLeagueTableSnippet(question: string): Promise<LiveSnippet | 
   const { page, seasonLabel, historical } = leagueSeasonPage(league, year, seasonStart);
   try {
     const [body, extractBody] = await Promise.all([
-      fetchJson(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&origin=*&disabletoc=1`, 8000) as Promise<{ parse?: { text?: { "*"?: string } } }>,
-      fetchJson(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&titles=${encodeURIComponent(page)}&format=json&origin=*`, 6000).catch(() => null) as Promise<{ query?: { pages?: Record<string, { extract?: string }> } } | null>,
+      fetchJson(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&origin=*&disabletoc=1`, 6000) as Promise<{ parse?: { text?: { "*"?: string } } }>,
+      fetchJson(`https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&titles=${encodeURIComponent(page)}&format=json&origin=*`, 3500).catch(() => null) as Promise<{ query?: { pages?: Record<string, { extract?: string }> } } | null>,
     ]);
     const html = body.parse?.text?.["*"] ?? "";
     const table = parseLeagueTable(html);
@@ -311,11 +314,11 @@ async function fetchLeagueTableSnippet(question: string): Promise<LiveSnippet | 
 
 async function fetchWikipediaSnippets(wiki: "ar" | "en", query: string): Promise<LiveSnippet[]> {
   try {
-    const searchUrl = `https://${wiki}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json&origin=*`;
+    const searchUrl = `https://${wiki}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=2&format=json&origin=*`;
     const searchBody = (await fetchJson(searchUrl)) as {
       query?: { search?: { title: string }[] };
     };
-    const titles = (searchBody.query?.search ?? []).map((s) => s.title).slice(0, 3);
+    const titles = (searchBody.query?.search ?? []).map((s) => s.title).slice(0, 2);
     if (titles.length === 0) return [];
     const extractUrl = `https://${wiki}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&exlimit=max&titles=${encodeURIComponent(titles.join("|"))}&format=json&origin=*`;
     const extractBody = (await fetchJson(extractUrl)) as {
@@ -327,7 +330,7 @@ async function fetchWikipediaSnippets(wiki: "ar" | "en", query: string): Promise
       .map((p) => ({
         source: wiki === "ar" ? "ويكيبيديا العربية" : "Wikipedia (EN)",
         title: p.title,
-        text: (p.extract ?? "").replace(/\s+/g, " ").trim().slice(0, 900),
+        text: (p.extract ?? "").replace(/\s+/g, " ").trim().slice(0, 550),
       }));
   } catch {
     return [];
@@ -337,12 +340,12 @@ async function fetchWikipediaSnippets(wiki: "ar" | "en", query: string): Promise
 async function fetchDuckDuckGoSnippet(query: string): Promise<LiveSnippet | null> {
   try {
     const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
-    const body = (await fetchJson(url, 5000)) as {
+    const body = (await fetchJson(url, 3000)) as {
       AbstractText?: string; Heading?: string; Answer?: string;
     };
     const text = (body.Answer || body.AbstractText || "").trim();
     if (text.length < 30) return null;
-    return { source: "DuckDuckGo", title: body.Heading || query, text: text.slice(0, 700) };
+    return { source: "DuckDuckGo", title: body.Heading || query, text: text.slice(0, 450) };
   } catch {
     return null;
   }
@@ -386,10 +389,10 @@ export async function fetchLiveContext(
   enSnips.sort((a, b) => score(b) - score(a));
   const snippets: LiveSnippet[] = [
     ...(table ? [table] : []),
-    ...arSnips.filter(relevant).slice(0, 2),
-    ...enSnips.filter(relevant).slice(0, 2),
+    ...arSnips.filter(relevant).slice(0, 1),
+    ...enSnips.filter(relevant).slice(0, 1),
     ...(ddg && relevant(ddg) ? [ddg] : []),
-  ].slice(0, 5);
+  ].slice(0, 4);
   const timeSensitive = isTimeSensitive(question);
   const promptText = snippets.length === 0 ? "" : [
     lang === "ar"

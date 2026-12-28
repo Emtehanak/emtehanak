@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-Bot, Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, Mic, Moon, Plus, Send,
+Bot, Camera, ChevronLeft, ChevronRight, ImagePlus, Mic, Moon, Plus, Send,
 Sparkles, Square, Sun, Volume2, VolumeX, X,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
@@ -28,7 +28,7 @@ askAssistantPhotoSmart, askAssistantSmart, type AiUsedSource,
 } from "./localAi";
 import { AiSettingsButton, AiSettingsPanel, AiSourceBadge } from "./AiSettings";
 import { PronunciationPanel } from "./Pronunciation";
-import { AnswerText } from "./AnswerText";
+import { AnswerText, PendingAnswer } from "./AnswerText";
 import { robotAnimClass, robotArtOf, robotColorFilter, robotColorFilterAnim, robotDanceOf, robotOutfitImage } from "./robotCustom";
 import { RobotFigure } from "./RobotFigure";
 import robotWave from "./assets/robot-wave.webp";
@@ -74,6 +74,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
   const [subject, setSubject] = useState<string>("");
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [partial, setPartial] = useState("");
   const [failed, setFailed] = useState(false);
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   // ONE tools menu for camera + gallery + voice (same pattern as the
@@ -130,12 +131,14 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
         referenceWhy: args.referenceWhy,
         referenceAnswer: args.referenceAnswer,
         history: args.history,
+        onPartial: setPartial,
       }),
     onSuccess: (res) => {
+      setPartial("");
       setMessages((m) => [...m, { role: "assistant", text: res.answer, answerId: res.answerId, source: res.source }]);
       if (voiceOn) speakAnswer(res);
     },
-    onError: () => setFailed(true),
+    onError: () => { setPartial(""); setFailed(true); },
   });
 
   const photoM = useMutation({
@@ -186,6 +189,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
     }
     if (question.length < 2) return;
     setFailed(false);
+    setPartial("");
     setPhotoNeedsGemini(false);
     const history = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     setMessages((m) => [...m, { role: "user", text: question }]);
@@ -235,7 +239,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, pending]);
+  }, [messages, pending, partial]);
 
   return (
     <main className="screen-in relative mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-4 pt-safe">
@@ -388,10 +392,11 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
             </div>
           ))}
           {pending && (
-            <p className="flex items-center gap-2 px-1 text-sm font-bold text-dim" role="status">
-              <Loader2 className="h-4.5 w-4.5 animate-spin text-accent" />
-              {photoM.isPending ? t(lang, "assistantReadingPhoto") : t(lang, "assistantThinking")}
-            </p>
+            <PendingAnswer
+              partial={photoM.isPending ? "" : partial}
+              thinkingLabel={photoM.isPending ? t(lang, "assistantReadingPhoto") : t(lang, "assistantThinking")}
+              stillLabel={t(lang, "assistantStillWorking")}
+            />
           )}
           {failed && (
             <p className="rounded-xl px-3.5 py-2.5 text-sm font-bold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }} role="alert">

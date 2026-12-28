@@ -1210,6 +1210,7 @@ const dict = {
   assistantPlaceholder: { ar: "اسأل عن أي درس أو سؤال…", en: "Ask about any lesson or question…" },
   assistantSend: { ar: "إرسال", en: "Send" },
   assistantThinking: { ar: "المساعد بيجهّز الشرح…", en: "The assistant is preparing the explanation…" },
+  assistantStillWorking: { ar: "لسه بيجهّز إجابة منظمة… ثواني كمان", en: "Still preparing an organized answer… a few more seconds" },
   assistantError: { ar: "حصلت مشكلة في جلب الشرح — جرّب تاني.", en: "Couldn't get the explanation — please try again." },
   assistantContext: { ar: "المادة (اختياري — بتخلي الشرح أدق)", en: "Subject (optional — makes the answer more precise)" },
   assistantSug1: { ar: "اشرح لي الدرس ده ببساطة وبمثال", en: "Explain this lesson simply, with an example" },

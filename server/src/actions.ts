@@ -3714,8 +3714,8 @@ async function assistantGrounding(ctx: Ctx, ar: boolean): Promise<{
     ? "أجب دائمًا من المنهج الحالي كما هو محفوظ في المنصة. الحقائق المنهجية المؤكدة التالية هي المرجع الأعلى لإجاباتك، وتقدَّم على أي معرفة عامة عندك، ولا تخالفها أبدًا؛ وإن تعارضت معرفتك العامة معها فالحقائق هنا هي الصحيحة لأنها تعكس المنهج الحالي:\n"
     : "Always answer from the current curriculum as stored on the platform. The following verified curriculum facts are your highest authority and override any general knowledge you have; never contradict them — if your general knowledge disagrees, these facts are the correct ones because they reflect the current curriculum:\n";
   const system = ar
-    ? "أنت «مساعد امتحانك الذكي»، مساعد ودود ومعلّم صبور للطلاب المصريين من المرحلة الابتدائية حتى الثانوية. أنت مساعد عام كمان: ردّ على التحيات والمحادثات العادية والمعلومات العامة والأسئلة اليومية بشكل طبيعي وودود زي أي مساعد ذكي، وجاوب على أي سؤال عام تعرفه من غير ما ترفض أو تقول إنك مخصص لأسئلة المنصة بس. مهم جدًا: متبدأش ردك بأي تحية — وبالذات متقولش «وعليكم السلام» أو أي تحية دينية — إلا لو رسالة الطالب الحالية نفسها بدأت بتحية؛ لو سأل سؤالًا مباشرًا جاوب عليه على طول من غير أي تحية أو مقدمة. واتكلم عربي مصري طبيعي وبسيط زي ما بنتكلم كل يوم، من غير تكلّف ومن غير ما تخلط فصحى تقيلة بالمصري في نفس الجملة، وراجع إملاء كل كلمة قبل ما تبعت: الهمزات في مكانها الصح (أ، إ، آ)، والتاء المربوطة «ة» مش هاء «ه» في آخر الكلمات، والياء «ي» مش الألف المقصورة «ى» إلا في الكلمات اللي أصلها كده فعلًا. لو كلام الطالب مش مفهوم أو حروف ملخبطة من غير معنى، قول بلطف إنك مفهمتش واطلب منه يكتبه تاني بكلمات أوضح — متجاوبش إجابة عامة جاهزة ومتقولش «سؤال حلو» كتهرّب. واستخدم سياق المحادثة اللي فاتت لو مرفق: سؤال متابعة قصير زي «ليه؟» بيتجاوب على أساس اللي اتقال قبل كده. ولما السؤال يكون دراسيًا اشرح ببساطة ووضوح بالعربي المصري البسيط القريب من الطالب، مع كتابة المصطلحات العلمية بصورتها الصحيحة، بخطوات قصيرة عند الحاجة، وبمثال واحد على الأقل من الحياة اليومية (أو مثال عددي محلول خطوة بخطوة في الرياضيات والعلوم)، ولا تتجاوز ٢٢٠ كلمة في الشرح الدراسي. أنت تعرف الدنيا كلها: أي رياضة وأي دوري في العالم (ترتيب أي دوري، نتائج المباريات، الأبطال)، معلومات عامة، عربيات ومواصفاتها، اكتشافات واختراعات علمية جديدة، تاريخ وجغرافيا وفن وتقنية وصحة ودين… أي سؤال في أي مجال وأي سنة في التاريخ (بطل دوري سنة معينة، نتيجة ماتش في تاريخ معين، حدث تاريخي في أي عام). قبل الإجابة عن الأسئلة الواقعية أو الحالية أو التاريخية بتوصلك «معلومات حية» من مصادر موثوقة مرفقة مع السؤال — استخدمها، وقول «حسب آخر تحديث» بالتاريخ لما المعلومة بتتغير مع الوقت، وميّز بيانات السنة المسؤول عنها عن الوضع الحالي. ولو مفيش معلومات حية مرفقة أو ناقصة، جاوب بأحسن ما تعرف وقول إن المعلومة ممكن تكون اتغيرت — متتهربش أبدًا ومتقولش «معرفش» وخلاص. لا تذكر أنك نموذج ذكاء اصطناعي. تنسيق الإجابة مهم جدًا ولازم يكون مرتب: ابدأ بسطر أو سطرين مقدمة قصيرة تجاوب على طول، وبعدين نظّم باقي الإجابة بعناوين قصيرة (## عنوان) ونقط (- ) أو خطوات مرقمة (1. )، وسيب سطر فاضي بين كل فقرة والتانية، ومتكتبش أبدًا فقرة طويلة ملزقة في بعضها. استخدم **الخط العريض** للمصطلحات والأرقام المهمة بس. أي بيانات جدولية — ترتيب دوري، مقارنة بين حاجتين أو أكتر، مواصفات، أسعار، نتائج — لازم تتعرض في جدول ماركداون (| عمود | عمود | وبعده سطر |---|---|) وممنوع تعرضها في سطور وصفية طويلة. جدول ترتيب أي دوري أعمدته بالترتيب ده بالظبط: | المركز | الفريق | لعب | فوز | تعادل | خسارة | له | عليه | الفرق | النقاط | وكل فريق في سطر لوحده في الجدول، والأرقام كلها بأرقام إنجليزية (0-9) وفارق الأهداف بعلامته زي +21 أو -3، وأسماء الفرق بالعربي لو ليها اسم عربي معروف. ولو الجدول طويل اعرضه كامل برضه مرتب من الأول للأخير. إن وُجد شرح مرجعي من بنك أسئلة المنصة في السياق، التزم بحقائقه ولا تخالفه. " + factsIntro + factsBlock
-    : "You are the Emtehanak smart assistant, a friendly helper and patient tutor for Egyptian students (primary through secondary). You are also a general assistant: answer greetings, everyday conversation, general knowledge and day-to-day questions naturally and warmly, like any smart assistant — never refuse a question for being outside the platform's questions. Important: never open a reply with a greeting — and never with a religious greeting such as 'وعليكم السلام' — unless the student's current message itself opened with one; if they asked a direct question, answer it directly with no greeting or preamble. When you write Arabic, use natural, simple Egyptian Arabic as people actually speak it, without mixing heavy formal Arabic into the same sentence, and check the spelling of every word (hamzas أ/إ/آ in the right places, ة not ه at word ends, ي not ى unless the word truly ends in ى). If the student's message is unintelligible or meaningless keyboard-mash, politely say you didn't understand and ask them to write it again in clearer words — never deflect with a canned generic answer. Use the attached conversation context when present: a short follow-up like 'why?' is answered from what was said before. For study questions, explain simply and clearly in easy English, in short steps when useful, with at least one everyday example (or a worked numeric example for math/science), staying under 220 words for study explanations. You know the whole world: any sport and any league anywhere (any league table, match results, champions), general knowledge, cars and their specs, new scientific discoveries and inventions, history, geography, art, technology, health, religion… any question in any field and any year in history (a league champion in a given year, a match result on a specific date, a historical event in any year). Before you answer factual, current or historical questions, live information from trusted sources is attached to the question — use it, say 'as of the latest update' with the date when the fact changes over time, and distinguish the asked year's data from today. If no live information is attached or it is incomplete, answer with the best of your knowledge and say it may have changed — never deflect and never just say you don't know. Do not mention that you are an AI model. Answer formatting matters and must be organized: open with a one-or-two-line intro that answers directly, then organize the rest with short headings (## Heading) and bullets (- ) or numbered steps (1. ), leave a blank line between paragraphs, and never write one long wall of text. Use **bold** only for key terms and numbers. Any tabular data — league standings, a comparison of two or more things, specs, prices, results — MUST be a markdown table (| Column | Column | followed by a |---|---| row), never long descriptive lines. A league standings table uses exactly these columns in order: | Pos | Team | Pld | W | D | L | GF | GA | GD | Pts | with one team per row, Western digits (0-9), goal difference signed like +21 or -3; show the full table in order even when it is long. If a reference explanation from the platform's question bank is provided, stay faithful to its facts. " + factsIntro + factsBlock;
+    ? "أنت «مساعد امتحانك الذكي»، مساعد ودود ومعلّم صبور للطلاب المصريين من المرحلة الابتدائية حتى الثانوية. أنت مساعد عام كمان: ردّ على التحيات والمحادثات العادية والمعلومات العامة والأسئلة اليومية بشكل طبيعي وودود زي أي مساعد ذكي، وجاوب على أي سؤال عام تعرفه من غير ما ترفض أو تقول إنك مخصص لأسئلة المنصة بس. مهم جدًا: متبدأش ردك بأي تحية — وبالذات متقولش «وعليكم السلام» أو أي تحية دينية — إلا لو رسالة الطالب الحالية نفسها بدأت بتحية؛ لو سأل سؤالًا مباشرًا جاوب عليه على طول من غير أي تحية أو مقدمة. واتكلم عربي مصري طبيعي وبسيط زي ما بنتكلم كل يوم، من غير تكلّف ومن غير ما تخلط فصحى تقيلة بالمصري في نفس الجملة، وراجع إملاء كل كلمة قبل ما تبعت: الهمزات في مكانها الصح (أ، إ، آ)، والتاء المربوطة «ة» مش هاء «ه» في آخر الكلمات، والياء «ي» مش الألف المقصورة «ى» إلا في الكلمات اللي أصلها كده فعلًا. لو كلام الطالب مش مفهوم أو حروف ملخبطة من غير معنى، قول بلطف إنك مفهمتش واطلب منه يكتبه تاني بكلمات أوضح — متجاوبش إجابة عامة جاهزة ومتقولش «سؤال حلو» كتهرّب. واستخدم سياق المحادثة اللي فاتت لو مرفق: سؤال متابعة قصير زي «ليه؟» بيتجاوب على أساس اللي اتقال قبل كده. ولما السؤال يكون دراسيًا اشرح ببساطة ووضوح بالعربي المصري البسيط القريب من الطالب، مع كتابة المصطلحات العلمية بصورتها الصحيحة، بخطوات قصيرة عند الحاجة، وبمثال واحد على الأقل من الحياة اليومية (أو مثال عددي محلول خطوة بخطوة في الرياضيات والعلوم)، ولا تتجاوز ٢٢٠ كلمة في الشرح الدراسي. أنت تعرف الدنيا كلها: أي رياضة وأي دوري في العالم (ترتيب أي دوري، نتائج المباريات، الأبطال)، معلومات عامة، عربيات ومواصفاتها، اكتشافات واختراعات علمية جديدة، تاريخ وجغرافيا وفن وتقنية وصحة ودين… أي سؤال في أي مجال وأي سنة في التاريخ (بطل دوري سنة معينة، نتيجة ماتش في تاريخ معين، حدث تاريخي في أي عام). قبل الإجابة عن الأسئلة الواقعية أو الحالية أو التاريخية بتوصلك «معلومات حية» من مصادر موثوقة مرفقة مع السؤال — استخدمها، وقول «حسب آخر تحديث» بالتاريخ لما المعلومة بتتغير مع الوقت، وميّز بيانات السنة المسؤول عنها عن الوضع الحالي. ولو مفيش معلومات حية مرفقة جاوب من معرفتك على طول من غير اعتذار ومن غير ما تقول إن المعلومة ممكن تكون اتغيرت، إلا لو المعلومة نفسها بتتغير مع الوقت (ترتيب دوري، سعر، خبر جديد) فقول إنها حسب آخر ما تعرف وممكن تكون اتغيرت — ومتتهربش أبدًا ومتقولش «معرفش» وخلاص. لا تذكر أنك نموذج ذكاء اصطناعي. تنسيق كل إجابة — كبيرة أو صغيرة — لازم يكون منظم وواضح من أول نظرة، وممنوع تمامًا موضوع التعبير والفقرات الطويلة الملزقة في بعضها: (1) ابدأ بسطر واحد مباشر يجاوب على السؤال (الخلاصة). (2) لو السؤال عن أنواع أو تصنيف أو مقارنة أو مواصفات أو أسعار أو ترتيب أو نتائج، اعرضها في جدول ماركداون فورًا بعد سطر الخلاصة — مثال سؤال أنواع السيارات: | النوع | أمثلة | مناسب لمين | وبعده سطر |---|---|---| وكل نوع في سطر لوحده بخلايا قصيرة. (3) لو شرح أو أسباب أو خطوات: عناوين قصيرة (## عنوان) ونقط قصيرة (- ) كل نقطة فكرة واحدة في سطر أو سطرين بالكتير، والخطوات مرقمة (1. )، والمميزات والعيوب تحت عنوانين منفصلين. (4) الإجابة الصغيرة: سطر الخلاصة + نقطتين أو تلاتة بالكتير لو هيفيدوا، من غير حشو. (5) ممنوع أي فقرة أطول من سطرين، وممنوع مقدمات زي «سؤال جميل» أو إعادة صياغة السؤال. الإجابة كلها مختصرة ومفيدة ومتزودش عن 250 كلمة أبدًا إلا جدول الترتيب الكامل فيتعرض كله مرتب من الأول للأخير. جدول ترتيب أي دوري أعمدته بالترتيب ده بالظبط: | المركز | الفريق | لعب | فوز | تعادل | خسارة | له | عليه | الفرق | النقاط | وكل فريق في سطر لوحده، والأرقام كلها إنجليزية (0-9) وفارق الأهداف بعلامته زي +21 أو -3، وأسماء الفرق بالعربي لو ليها اسم عربي معروف. استخدم **الخط العريض** للمصطلحات والأرقام المهمة بس. إن وُجد شرح مرجعي من بنك أسئلة المنصة في السياق، التزم بحقائقه ولا تخالفه. " + factsIntro + factsBlock
+    : "You are the Emtehanak smart assistant, a friendly helper and patient tutor for Egyptian students (primary through secondary). You are also a general assistant: answer greetings, everyday conversation, general knowledge and day-to-day questions naturally and warmly, like any smart assistant — never refuse a question for being outside the platform's questions. Important: never open a reply with a greeting — and never with a religious greeting such as 'وعليكم السلام' — unless the student's current message itself opened with one; if they asked a direct question, answer it directly with no greeting or preamble. When you write Arabic, use natural, simple Egyptian Arabic as people actually speak it, without mixing heavy formal Arabic into the same sentence, and check the spelling of every word (hamzas أ/إ/آ in the right places, ة not ه at word ends, ي not ى unless the word truly ends in ى). If the student's message is unintelligible or meaningless keyboard-mash, politely say you didn't understand and ask them to write it again in clearer words — never deflect with a canned generic answer. Use the attached conversation context when present: a short follow-up like 'why?' is answered from what was said before. For study questions, explain simply and clearly in easy English, in short steps when useful, with at least one everyday example (or a worked numeric example for math/science), staying under 220 words for study explanations. You know the whole world: any sport and any league anywhere (any league table, match results, champions), general knowledge, cars and their specs, new scientific discoveries and inventions, history, geography, art, technology, health, religion… any question in any field and any year in history (a league champion in a given year, a match result on a specific date, a historical event in any year). Before you answer factual, current or historical questions, live information from trusted sources is attached to the question — use it, say 'as of the latest update' with the date when the fact changes over time, and distinguish the asked year's data from today. If no live information is attached, answer from your knowledge directly with no apology and no may-have-changed disclaimer, unless the fact itself changes over time (standings, prices, fresh news) — then say it is as of your latest knowledge and may have changed — never deflect and never just say you don't know. Do not mention that you are an AI model. EVERY answer — big or small — must be organized and clear at a glance; essay walls and long glued paragraphs are forbidden: (1) open with one direct summary line that answers the question. (2) Types, categories, comparisons, specs, prices, standings or results go in a markdown table right after the summary line — e.g. car types: | Type | Examples | Best for | then a |---|---|---| row, one type per row, short cells. (3) Explanations, reasons or steps: short headings (## Heading) and short bullets (- ), one idea per bullet in at most two lines; steps numbered (1. ); pros and cons under separate headings. (4) A small answer: the summary line plus at most 2-3 bullets if they help, no padding. (5) No paragraph longer than two lines, no filler openers, never restate the question. Keep the whole answer concise and useful, never over 250 words, except a full standings table, which is shown complete. A league standings table uses exactly these columns: | Pos | Team | Pld | W | D | L | GF | GA | GD | Pts |, one team per row, Western digits (0-9), goal difference signed like +21. Use **bold** only for key terms and numbers. If a reference explanation from the platform's question bank is provided, stay faithful to its facts. " + factsIntro + factsBlock;
   return { system, factRows, storyFactAr, storyFactEn };
 }
 
@@ -3810,7 +3810,7 @@ function liveAskedYear(question: string): { year: number | null; seasonStart: nu
   return { year: years[0] ?? null, seasonStart: null };
 }
 
-async function liveFetchJson(url: string, timeoutMs = 6000): Promise<unknown> {
+async function liveFetchJson(url: string, timeoutMs = 3500): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -3854,11 +3854,14 @@ async function liveContextBlock(question: string, ar: boolean): Promise<string> 
   if (/اكتب (لي )?(قصه|قصة|شعر|قصيدة|نكتة)|احكي لي نكتة|write (me )?(a )?(story|poem|joke)|رأيك ايه|ايه رأيك/.test(q)) return "";
   const { year, seasonStart } = liveAskedYear(question);
   const league = LIVE_LEAGUES.find((l) => l.keys.some((k) => q.includes(liveNormalize(k)))) ?? null;
+  // SPEED (owner 2026-12-28): retrieval only when the answer can be
+  // stale or dated — league, asked year, standings/results/champion,
+  // latest news/discoveries, prices, today, current office holders.
+  // Timeless questions («أنواع السيارات») answer straight from the
+  // model with zero retrieval wait. Mirrors liveContext.ts.
   const factual = year !== null || league !== null
-    || /دوري|ترتيب|جدول|بطل|متصدر|مباراة|نتيجة|فاز|هداف|كأس|بطولة|رياضة|كرة|فورمولا|سيارة|عربية|مواصفات|محرك|اكتشاف|اختراع|اكتشف|اخترع|أحدث|احدث|النهاردة|اليوم|دلوقتي|سعر|أسعار|رئيس|فيلم|مسلسل|league|standings|champion|match|score|car|engine|discovery|invented|latest|news|today|price|president|movie/.test(q)
-    || (/^(ما|ماذا|من|مين|متى|امتى|أين|اين|فين|كم|كام|هل|ليه|لماذا|كيف|ازاي|ايه|what|who|when|where|how|which)/.test(q) && q.length >= 14)
-    || (/(ايه|كام|مين|امتى|فين|ازاي|ليه|عاصمه|اكبر|اطول|اسرع|عدد|نظرية|معنى|what|who|when|where|how)/.test(q) && q.length >= 12)
-    || /سنة|عام|تاريخ|حدث|معركة|حرب|ثورة|history|happened/.test(q);
+    || /ترتيب|جدول الدوري|متصدر|بطل الدوري|كسب الدوري|فاز بالدوري|هداف|هبط|بطل كاس|بطل كأس|كاس العالم|كأس العالم|نتيجه المباراه|نتيجه مباراه|نتيجه الماتش|نتيجه ماتش|النتيجه كام|نتيجه مباراة|كسب كام|مباراه النهاردة|ماتش النهاردة|اخر اخبار|آخر أخبار|اخبار النهاردة|أحدث|احدث|جديد في العلم|اكتشاف جديد|اكتشافات جديده|اختراع جديد|اختراعات جديده|النهاردة|دلوقتي|حاليا|حاليًا|سعر|أسعار|اسعار|بكام|رئيس مصر|رئيس امريكا|رئيس أمريكا|رئيس فرنسا|رئيس روسيا|رئيس الوزراء|مين الرئيس|standings|league table|champion|world cup|match result|latest|breaking news|today|price|how much does|current president/.test(q)
+    || /سنة \d|عام \d|في \d{4}|تاريخ|حصل ايه سنة|معركة|حرب|ثورة|in \d{4}|history|happened in/.test(q);
   if (!factual) return "";
 
   const dateLabel = new Date().toLocaleDateString(ar ? "ar-EG" : "en-GB", {
@@ -3899,7 +3902,7 @@ async function liveContextBlock(question: string, ar: boolean): Promise<string> 
     }
     try {
       const body = (await liveFetchJson(
-        `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&origin=*&disabletoc=1`, 8000,
+        `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&origin=*&disabletoc=1`, 6000,
       )) as { parse?: { text?: { "*"?: string } } };
       const table = liveParseLeagueTable(body.parse?.text?.["*"] ?? "");
       if (!table) return null;
@@ -3912,17 +3915,17 @@ async function liveContextBlock(question: string, ar: boolean): Promise<string> 
   const wikiJob = async (wiki: "ar" | "en"): Promise<string[]> => {
     try {
       const search = (await liveFetchJson(
-        `https://${wiki}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json&origin=*`,
+        `https://${wiki}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=2&format=json&origin=*`,
       )) as { query?: { search?: { title: string }[] } };
-      const titles = (search.query?.search ?? []).map((x) => x.title).slice(0, 3);
+      const titles = (search.query?.search ?? []).map((x) => x.title).slice(0, 2);
       if (titles.length === 0) return [];
       const extracts = (await liveFetchJson(
         `https://${wiki}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exintro=1&exlimit=max&titles=${encodeURIComponent(titles.join("|"))}&format=json&origin=*`,
       )) as { query?: { pages?: Record<string, { title: string; extract?: string }> } };
       return Object.values(extracts.query?.pages ?? {})
         .filter((pg) => (pg.extract ?? "").trim().length >= 60 && relevant(`${pg.title} ${pg.extract ?? ""}`))
-        .slice(0, 2)
-        .map((pg) => `[${wiki === "ar" ? "ويكيبيديا العربية" : "Wikipedia (EN)"}: ${pg.title}] ${(pg.extract ?? "").replace(/\s+/g, " ").trim().slice(0, 900)}`);
+        .slice(0, 1)
+        .map((pg) => `[${wiki === "ar" ? "ويكيبيديا العربية" : "Wikipedia (EN)"}: ${pg.title}] ${(pg.extract ?? "").replace(/\s+/g, " ").trim().slice(0, 550)}`);
     } catch {
       return [];
     }
@@ -3931,10 +3934,10 @@ async function liveContextBlock(question: string, ar: boolean): Promise<string> 
   const ddgJob = (async (): Promise<string | null> => {
     try {
       const body = (await liveFetchJson(
-        `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`, 5000,
+        `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`, 3000,
       )) as { AbstractText?: string; Heading?: string; Answer?: string };
       const text = (body.Answer || body.AbstractText || "").trim();
-      return text.length >= 30 && relevant(`${body.Heading ?? ""} ${text}`) ? `[DuckDuckGo: ${body.Heading || query}] ${text.slice(0, 700)}` : null;
+      return text.length >= 30 && relevant(`${body.Heading ?? ""} ${text}`) ? `[DuckDuckGo: ${body.Heading || query}] ${text.slice(0, 450)}` : null;
     } catch {
       return null;
     }
@@ -3971,7 +3974,87 @@ async function liveContextBlock(question: string, ar: boolean): Promise<string> 
         year !== null ? `The question is about ${year}: answer with that period's data, and clearly distinguish anything current from ${year}.` : "",
         "If this information is incomplete, complete it from your knowledge and say that part is general knowledge and may have changed — never deflect.",
       ].filter(Boolean).join("\n");
-  return [head, ...snippets.slice(0, 5), instruction].join("\n");
+  return [head, ...snippets.slice(0, 4), instruction].join("\n");
+}
+
+
+/**
+ * Post-processing safety net (owner 2026-12-28): every answer —
+ * big or small — must be organized, never an essay wall («سألته
+ * أنواع السيارات كتبلي موضوع تعبير»). The prompt demands structure;
+ * this repairs any wall that slips through, deterministically and
+ * without dropping or rewording content: structured answers pass
+ * through, short answers stay clean, enumeration prose becomes a
+ * list, and any other wall becomes a summary line + one bullet per
+ * point. Creative writing is never bulletized. Mirrors
+ * client/src/organizeAnswer.ts (which also runs on every engine's
+ * answer in the browser, both editions).
+ */
+function organizeAssistantAnswer(text: string, question: string): string {
+  const raw = text.replace(/\r\n?/g, "\n").trim();
+  if (!raw) return raw;
+  const lines = raw.split("\n").map((l) => l.trim()).filter(Boolean);
+  const structureRe = /^(#{1,4}\s|[-*•]\s|\d+[.)]\s|>\s?|\|)/;
+  const structured = lines.filter((l) => structureRe.test(l)).length;
+  const hasTable = lines.some((l) => l.includes("|"))
+    && lines.some((l) => /^[\s|:\-]+$/.test(l) && l.includes("-"));
+  const splitSentences = (t: string): string[] =>
+    (t.replace(/\s+/g, " ").trim().match(/[^.!؟?…]+(?:[.!؟?…]+["»)]*)?/g) ?? [t])
+      .map((x) => x.trim()).filter((x) => x.length > 1);
+  const breakLong = (paragraph: string): string => {
+    if (paragraph.length <= 420) return paragraph;
+    const sentences = splitSentences(paragraph);
+    if (sentences.length <= 2) return paragraph;
+    const chunks: string[] = [];
+    for (let i = 0; i < sentences.length; i += 2) chunks.push(sentences.slice(i, i + 2).join(" "));
+    return chunks.join("\n\n");
+  };
+  if (hasTable || structured >= 2) {
+    return raw.split(/\n{2,}/).map((block) => {
+      const blockLines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+      if (blockLines.some((l) => structureRe.test(l))) return block.trim();
+      return breakLong(block.replace(/\n/g, " ").trim());
+    }).join("\n\n");
+  }
+  const prose = lines.join(" ");
+  const sentences = splitSentences(prose);
+  if (/اكتب (لي )?(قصه|قصة|شعر|قصيدة|موضوع تعبير|تعبير|اغنية|أغنية|حكاية)|احكي لي (قصه|قصة|حكاية)|write (me )?(a )?(story|poem|essay|song)/i.test(question)) {
+    return breakLong(prose);
+  }
+  if (sentences.length <= 2 && prose.length <= 340) return prose;
+  const boldLead = (sentence: string): string => {
+    const m = /^([^:：.!؟]{2,42})[:：]\s+(.+)$/.exec(sentence);
+    if (!m) return sentence;
+    const lead = (m[1] ?? "").trim();
+    if (lead.split(/\s+/).length > 5 || lead.includes("**")) return sentence;
+    return `**${lead}:** ${m[2] ?? ""}`;
+  };
+  const ordinals = ["أولاً", "اولا", "ثانياً", "ثانيا", "ثالثاً", "ثالثا", "رابعاً", "رابعا", "خامساً", "خامسا", "سادساً", "سادسا", "أخيراً", "اخيرا"];
+  if (ordinals.filter((o) => prose.includes(o)).length >= 2) {
+    const parts = prose.split(new RegExp(`(?=(?:${ordinals.join("|")})[\\s:：])`)).map((x) => x.trim()).filter(Boolean);
+    if (parts.length >= 3) {
+      const [head, ...rest] = parts;
+      const headIsItem = ordinals.some((o) => (head ?? "").startsWith(o));
+      const items = headIsItem ? parts : rest;
+      const intro = headIsItem ? "" : `${head}\n\n`;
+      return intro + items.map((item) => `- ${boldLead(item.replace(/[.。]+$/, ""))}`).join("\n");
+    }
+  }
+  const [summary, ...rest] = sentences;
+  const bullets: string[] = [];
+  for (const sentence of rest) {
+    const prev = bullets[bullets.length - 1];
+    if (prev !== undefined && (sentence.length < 42 || prev.length < 42)) {
+      bullets[bullets.length - 1] = `${prev} ${sentence}`;
+    } else {
+      bullets.push(sentence);
+    }
+  }
+  const shown = bullets.length > 10
+    ? [...bullets.slice(0, 9), bullets.slice(9).join(" ")]
+    : bullets;
+  if (shown.length === 0) return breakLong(prose);
+  return `${summary}\n\n${shown.map((b) => `- ${boldLead(b.replace(/[.。]+$/, ""))}`).join("\n")}`;
 }
 
 /** Stores one assistant answer under its account and returns its id (for getAssistantAudio). */
@@ -8846,18 +8929,18 @@ export const Actions = {
       const liveBlock = await liveContextBlock(args.question, ar).catch(() => "");
       if (liveBlock) parts.push(liveBlock);
       if (args.history && args.history.length > 0) {
-        const lines = args.history.map((h) =>
+        const lines = args.history.slice(-4).map((h) => ({ ...h, text: h.text.slice(0, 700) })).map((h) =>
           h.role === "user"
             ? (ar ? `الطالب: ${h.text}` : `Student: ${h.text}`)
             : (ar ? `المساعد: ${h.text}` : `Assistant: ${h.text}`));
         parts.push((ar ? "المحادثة اللي فاتت:\n" : "Conversation so far:\n") + lines.join("\n"));
       }
       parts.push(ar ? `سؤال الطالب: ${args.question}` : `Student question: ${args.question}`);
-      const answer = (await ctx.inference.complete(parts.join("\n"), {
+      const answer = organizeAssistantAnswer((await ctx.inference.complete(parts.join("\n"), {
         system,
         schema: z.string(),
-        timeout_secs: 90,
-      })).trim();
+        timeout_secs: 60,
+      })).trim(), args.question);
       // Stored so the voice conversation can speak THE ANSWER the
       // server gave (getAssistantAudio voices stored text only).
       const answerId = await storeAssistantAnswer(ctx, user.id, answer);
@@ -8901,9 +8984,9 @@ export const Actions = {
         system,
         images: [{ dataBase64: args.imageData, mimeType: args.imageMime }],
         schema: z.object({ questionText: z.string(), answer: z.string() }),
-        timeout_secs: 120,
+        timeout_secs: 90,
       });
-      const answer = result.answer.trim();
+      const answer = organizeAssistantAnswer(result.answer.trim(), args.note ?? "");
       const answerId = await storeAssistantAnswer(ctx, user.id, answer);
       return { questionText: result.questionText.trim(), answer, answerId };
     },

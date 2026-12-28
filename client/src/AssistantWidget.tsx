@@ -31,7 +31,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-Camera, ImagePlus, Loader2, Mic, Plus, Send, Shirt, Square, Volume2, VolumeX, X,
+Camera, ImagePlus, Mic, Plus, Send, Shirt, Square, Volume2, VolumeX, X,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
@@ -49,7 +49,7 @@ askAssistantPhotoSmart, askAssistantSmart, type AiUsedSource,
 } from "./localAi";
 import { AiSettingsButton, AiSettingsPanel, AiSourceBadge } from "./AiSettings";
 import { PronunciationPanel } from "./Pronunciation";
-import { AnswerText } from "./AnswerText";
+import { AnswerText, PendingAnswer } from "./AnswerText";
 import { robotAnimClass, robotArtOf, robotColorFilter, robotColorFilterAnim, robotDanceOf, robotOutfitImage } from "./robotCustom";
 import { RobotFigure } from "./RobotFigure";
 import { RobotStudio } from "./RobotStudio";
@@ -110,6 +110,7 @@ export function AssistantWidget({ lang, token, user }: {
   const [subject, setSubject] = useState<string>("");
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [partial, setPartial] = useState("");
   const [failed, setFailed] = useState(false);
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   // ONE tools menu for camera + gallery + voice, opened from the
@@ -191,12 +192,15 @@ export function AssistantWidget({ lang, token, user }: {
         grade,
         subjectId: subject,
         history: args.history,
+        onPartial: setPartial,
       }),
     onSuccess: (res) => {
+      setPartial("");
       setMessages((m) => [...m, { role: "assistant", text: res.answer, answerId: res.answerId, source: res.source }]);
       celebrate(res);
     },
     onError: () => {
+      setPartial("");
       setFailed(true);
       setMood("wave");
     },
@@ -252,6 +256,7 @@ export function AssistantWidget({ lang, token, user }: {
     }
     if (question.length < 2) return;
     setFailed(false);
+    setPartial("");
     setPhotoNeedsGemini(false);
     const history = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     setMessages((m) => [...m, { role: "user", text: question }]);
@@ -285,7 +290,7 @@ export function AssistantWidget({ lang, token, user }: {
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, pending, open]);
+  }, [messages, pending, open, partial]);
 
   // Escape closes the panel, like every chat popover.
   useEffect(() => {
@@ -523,10 +528,12 @@ export function AssistantWidget({ lang, token, user }: {
                 </div>
               ))}
               {pending && (
-                <p className="flex items-center gap-2 px-1 text-sm font-bold text-dim" role="status">
-                  <Loader2 className="h-4.5 w-4.5 animate-spin text-accent" />
-                  {photoM.isPending ? t(lang, "assistantReadingPhoto") : t(lang, "assistantThinking")}
-                </p>
+                <PendingAnswer
+                  partial={photoM.isPending ? "" : partial}
+                  thinkingLabel={photoM.isPending ? t(lang, "assistantReadingPhoto") : t(lang, "assistantThinking")}
+                  stillLabel={t(lang, "assistantStillWorking")}
+                  bubbleClassName="min-w-0 flex-1"
+                />
               )}
               {failed && (
                 <p className="rounded-xl px-3.5 py-2.5 text-sm font-bold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }} role="alert">

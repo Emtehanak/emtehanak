@@ -45,7 +45,8 @@ import { api } from "./api";
 import { isStaticEdition } from "./edition";
 import { GRADE_SUBJECTS, gradeName, subjectName, type Lang } from "./i18n";
 import { CURRICULUM_FACTS, getEffectiveFacts } from "./curriculumFacts";
-import { fetchLiveContext, liveInstruction, type LiveContext } from "./liveContext";
+import { detectLeague, fetchLiveContext, isTimeSensitive, liveInstruction, needsLiveRetrieval, type LiveContext } from "./liveContext";
+import { organizeAnswer } from "./organizeAnswer";
 
 // ---------- settings (device-local only) ----------
 
@@ -134,6 +135,11 @@ export interface AskArgs {
   /** Recent conversation turns (oldest first), so follow-up questions
    *  ("وإيه كمان؟" / "ليه؟") are answered in context like a real chat. */
   history?: { role: "user" | "assistant"; text: string }[];
+  /** Streaming: called with the answer-so-far as tokens arrive
+   *  (Gemini / free endpoint), so the student reads the organized
+   *  answer while it is being written instead of staring at a
+   *  spinner. Throttled by the engines. */
+  onPartial?: (textSoFar: string) => void;
 }
 
 function subjectLabelOf(args: AskArgs): string {
@@ -480,21 +486,68 @@ function dateTimeAnswer(question: string, lang: Lang): string | null {
 
 // ---------- bank search grounding ----------
 
-async function searchBanksFor(args: AskArgs): Promise<{ hits: BankHit[]; topics: { name: string; bankId: string }[] }> {
-  const subjects = GRADE_SUBJECTS[args.grade] ?? [];
-  const bankIds = args.subjectId
-    ? [`${args.grade}-${args.subjectId}`]
-    : subjects.map((s) => `${args.grade}-${s}`);
-  if (bankIds.length === 0 || !args.token) return { hits: [], topics: [] };
-  try {
-    const res = await api.voiceSearch({ token: args.token, bankIds, query: args.question.slice(0, 200) });
-    return {
-      hits: res.questions as BankHit[],
-      topics: res.topics.map((t) => ({ name: t.name, bankId: t.bankId })),
-    };
-  } catch {
-    return { hits: [], topics: [] };
+type BankSearchResult = { hits: BankHit[]; topics: { name: string; bankId: string }[] };
+const EMPTY_BANK_SEARCH: BankSearchResult = { hits: [], topics: [] };
+
+/**
+ * SPEED (owner 2026-12-28: «بطئ موت في الاجابة»): bank grounding used
+ * to block every answer — in the Pages edition it sequentially
+ * downloaded EVERY subject bank of the grade before the model was
+ * even called. Now: clearly non-study questions (league, cars,
+ * films, prices…) skip the bank search entirely unless a subject was
+ * picked; study questions race it against a short cap (cached banks
+ * answer in ms and still ground the answer; a cold download no
+ * longer delays it); and the search promise is memoized per question
+ * so the local fallback reuses it instead of searching again.
+ */
+const NON_STUDY_RE = /دوري|كوره|كرة قدم|ماتش|مباراة|سيارة|سيارات|عربية|عربيات|فيلم|مسلسل|اغنية|أغنية|سعر|اسعار|اخبار|أخبار|طقس|league|football|soccer|\bcar\b|cars|movie|song|price|weather/;
+const STUDY_SIGNAL_RE = /اشرح|درس|منهج|امتحان|سؤال في|مسألة|مساله|احسب|اعرب|إعراب|قاعدة|قاعده|نحو|معادلة|معادله|explain|lesson|exam|grammar|equation/;
+
+function bankSearchSkippable(args: AskArgs): boolean {
+  if (args.subjectId || args.referenceWhy || args.referenceAnswer) return false;
+  const q = normalize(args.question);
+  return NON_STUDY_RE.test(q) && !STUDY_SIGNAL_RE.test(q);
+}
+
+const bankSearchMemo = new Map<string, Promise<BankSearchResult>>();
+
+function searchBanksMemo(args: AskArgs): Promise<BankSearchResult> {
+  const key = `${args.grade}|${args.subjectId}|${normalize(args.question)}`;
+  const existing = bankSearchMemo.get(key);
+  if (existing) return existing;
+  const promise = (async (): Promise<BankSearchResult> => {
+    const subjects = GRADE_SUBJECTS[args.grade] ?? [];
+    const bankIds = args.subjectId
+      ? [`${args.grade}-${args.subjectId}`]
+      : subjects.map((s) => `${args.grade}-${s}`);
+    if (bankIds.length === 0 || !args.token) return EMPTY_BANK_SEARCH;
+    try {
+      const res = await api.voiceSearch({ token: args.token, bankIds, query: args.question.slice(0, 200) });
+      return {
+        hits: res.questions as BankHit[],
+        topics: res.topics.map((t) => ({ name: t.name, bankId: t.bankId })),
+      };
+    } catch {
+      return EMPTY_BANK_SEARCH;
+    }
+  })();
+  bankSearchMemo.set(key, promise);
+  while (bankSearchMemo.size > 24) {
+    const oldest = bankSearchMemo.keys().next().value;
+    if (oldest === undefined) break;
+    bankSearchMemo.delete(oldest);
   }
+  return promise;
+}
+
+/** Bank grounding for the AI engines: never blocks the answer. */
+async function searchBanksFor(args: AskArgs): Promise<BankSearchResult> {
+  if (bankSearchSkippable(args)) return EMPTY_BANK_SEARCH;
+  const capMs = args.subjectId ? 1500 : 900;
+  return Promise.race([
+    searchBanksMemo(args),
+    new Promise<BankSearchResult>((resolve) => setTimeout(() => resolve(EMPTY_BANK_SEARCH), capMs)),
+  ]);
 }
 
 // ---------- the LOCAL engine ----------
@@ -560,7 +613,7 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
   // 4) Search the student's own grade banks for matching questions and
   //    explain from the best match's own answer + explanation, with a
   //    second match as a practice example.
-  const { hits, topics } = await searchBanksFor(args);
+  const { hits, topics } = bankSearchSkippable(args) ? EMPTY_BANK_SEARCH : await searchBanksMemo(args);
   const best = hits[0];
   if (best) {
     const correct = best.options[best.answer] ?? "";
@@ -594,7 +647,7 @@ async function answerLocally(args: AskArgs): Promise<AiAnswer> {
   //     cars, discoveries, events in any year…) is answered from
   //     the fetched sources even when every AI endpoint is down —
   //     dated, and distinguished from today when a year was asked.
-  const live = await fetchLiveContext(args.question, args.lang).catch(() => null);
+  const live = await liveContextMemo(args.question, args.lang).catch(() => null);
   if (live && live.snippets.length > 0) {
     const head = live.askedYear !== null
       ? (ar ? `حسب بيانات سنة ${live.askedYear}:` : `From the ${live.askedYear} data:`)
@@ -649,8 +702,8 @@ function assistantSystem(args: AskArgs): string {
       "استخدم سياق المحادثة اللي فاتت: لو سأل سؤال متابعة قصير زي «ليه؟» أو «وإيه كمان؟» جاوب على أساس اللي اتقال قبل كده.",
       "لما السؤال يكون دراسيًا اشرح ببساطة بالعربي المصري البسيط القريب من الطالب، مع كتابة المصطلحات العلمية بصورتها الصحيحة، بخطوات قصيرة وبمثال واحد على الأقل، ومتطوّلش من غير داعي. الأسئلة العامة جاوبها مباشرة وباختصار مفيد، وزوّد تفصيلة ممتعة لو تنفع.",
       "التزم تمامًا بـ«حقائق المنهج المؤكدة» و«محتوى بنك المنصة» المرفقين مع السؤال إن وُجدا، ولا تخالفهما أبدًا — هما المرجع الأعلى وبيتقدّموا على أي معرفة عامة عندك، لأن المنهج الحالي ممكن يختلف عن اللي تعرفه.",
-      "أنت تعرف الدنيا كلها: أي رياضة وأي دوري في العالم (ترتيب الدوري المصري أو الإنجليزي أو أي دوري، نتائج المباريات، الأبطال)، معلومات عامة، عربيات ومواصفاتها، اكتشافات واختراعات علمية جديدة، تاريخ وجغرافيا وفن وتقنية وصحة ودين… أي سؤال في أي مجال وأي سنة في التاريخ (بطل دوري سنة معينة، نتيجة ماتش في تاريخ معين، حدث تاريخي في أي عام). قبل الإجابة عن الأسئلة الواقعية أو الحالية أو التاريخية بتوصلك «معلومات حية» من مصادر موثوقة مرفقة مع السؤال — استخدمها، وقول «حسب آخر تحديث» بالتاريخ لما المعلومة بتتغير مع الوقت، وميّز بيانات السنة المسؤول عنها عن الوضع الحالي. ولو مفيش معلومات حية مرفقة أو ناقصة، جاوب بأحسن ما تعرف وقول إن المعلومة ممكن تكون اتغيرت — متتهربش أبدًا ومتقولش «معرفش» وخلاص.",
-      "تنسيق الإجابة مهم جدًا ولازم يكون مرتب: ابدأ بسطر أو سطرين مقدمة قصيرة تجاوب على طول، وبعدين نظّم باقي الإجابة بعناوين قصيرة (## عنوان) ونقط (- ) أو خطوات مرقمة (1. )، وسيب سطر فاضي بين كل فقرة والتانية، ومتكتبش أبدًا فقرة طويلة ملزقة في بعضها. استخدم **الخط العريض** للمصطلحات والأرقام المهمة بس. أي بيانات جدولية — ترتيب دوري، مقارنة بين حاجتين أو أكتر، مواصفات، أسعار، نتائج — لازم تتعرض في جدول ماركداون (| عمود | عمود | وبعده سطر |---|---|) وممنوع تعرضها في سطور وصفية طويلة. جدول ترتيب أي دوري أعمدته بالترتيب ده بالظبط: | المركز | الفريق | لعب | فوز | تعادل | خسارة | له | عليه | الفرق | النقاط | وكل فريق في سطر لوحده في الجدول، والأرقام كلها بأرقام إنجليزية (0-9) وفارق الأهداف بعلامته زي +21 أو -3، وأسماء الفرق بالعربي لو ليها اسم عربي معروف. ولو الجدول طويل اعرضه كامل برضه مرتب من الأول للأخير.",
+      "أنت تعرف الدنيا كلها: أي رياضة وأي دوري في العالم (ترتيب الدوري المصري أو الإنجليزي أو أي دوري، نتائج المباريات، الأبطال)، معلومات عامة، عربيات ومواصفاتها، اكتشافات واختراعات علمية جديدة، تاريخ وجغرافيا وفن وتقنية وصحة ودين… أي سؤال في أي مجال وأي سنة في التاريخ (بطل دوري سنة معينة، نتيجة ماتش في تاريخ معين، حدث تاريخي في أي عام). قبل الإجابة عن الأسئلة الواقعية أو الحالية أو التاريخية بتوصلك «معلومات حية» من مصادر موثوقة مرفقة مع السؤال — استخدمها، وقول «حسب آخر تحديث» بالتاريخ لما المعلومة بتتغير مع الوقت، وميّز بيانات السنة المسؤول عنها عن الوضع الحالي. ولو مفيش معلومات حية مرفقة جاوب من معرفتك على طول من غير اعتذار ومن غير ما تقول إن المعلومة ممكن تكون اتغيرت، إلا لو المعلومة نفسها بتتغير مع الوقت (ترتيب دوري، سعر، خبر جديد) فقول إنها حسب آخر ما تعرف وممكن تكون اتغيرت — ومتتهربش أبدًا ومتقولش «معرفش» وخلاص.",
+      "تنسيق كل إجابة — كبيرة أو صغيرة — لازم يكون منظم وواضح من أول نظرة، وممنوع تمامًا موضوع التعبير والفقرات الطويلة الملزقة في بعضها: (1) ابدأ بسطر واحد مباشر يجاوب على السؤال (الخلاصة). (2) لو السؤال عن أنواع أو تصنيف أو مقارنة أو مواصفات أو أسعار أو ترتيب أو نتائج، اعرضها في جدول ماركداون فورًا بعد سطر الخلاصة — مثال سؤال أنواع السيارات: | النوع | أمثلة | مناسب لمين | وبعده سطر |---|---|---| وكل نوع في سطر لوحده بخلايا قصيرة. (3) لو شرح أو أسباب أو خطوات: عناوين قصيرة (## عنوان) ونقط قصيرة (- ) كل نقطة فكرة واحدة في سطر أو سطرين بالكتير، والخطوات مرقمة (1. )، والمميزات والعيوب تحت عنوانين منفصلين. (4) الإجابة الصغيرة: سطر الخلاصة + نقطتين أو تلاتة بالكتير لو هيفيدوا، من غير حشو. (5) ممنوع أي فقرة أطول من سطرين، وممنوع مقدمات زي «سؤال جميل» أو إعادة صياغة السؤال. الإجابة كلها مختصرة ومفيدة ومتزودش عن 250 كلمة أبدًا إلا جدول الترتيب الكامل فيتعرض كله مرتب من الأول للأخير. جدول ترتيب أي دوري أعمدته بالترتيب ده بالظبط: | المركز | الفريق | لعب | فوز | تعادل | خسارة | له | عليه | الفرق | النقاط | وكل فريق في سطر لوحده، والأرقام كلها إنجليزية (0-9) وفارق الأهداف بعلامته زي +21 أو -3، وأسماء الفرق بالعربي لو ليها اسم عربي معروف. استخدم **الخط العريض** للمصطلحات والأرقام المهمة بس.",
       "خليك آمن ومناسب لسن الطالب دايمًا، ومتذكرش إنك نموذج لغوي أو اسم الخدمة اللي شغال بيها.",
     ].filter(Boolean).join("\n");
   }
@@ -663,8 +716,8 @@ function assistantSystem(args: AskArgs): string {
     "Use the conversation context: a short follow-up like \"why?\" or \"what else?\" is answered from what was said before.",
     "For study questions, explain simply in easy English, in short steps with at least one example, without padding. For general questions, answer directly and usefully, adding an interesting detail when it fits.",
     "Stay strictly faithful to any attached verified curriculum facts and platform bank content; they are your highest authority and override your general knowledge, because the current curriculum may differ from what you know.",
-    "You know the whole world: any sport and any league anywhere (Egyptian or English league tables, match results, champions), general knowledge, cars and their specs, new scientific discoveries and inventions, history, geography, art, technology, health, religion… any question in any field and any year in history (a league champion in a given year, a match result on a specific date, a historical event in any year). Before you answer factual, current or historical questions, live information from trusted sources is attached to the question — use it, say \"as of the latest update\" with the date when the fact changes over time, and distinguish the asked year\'s data from today. If no live information is attached or it is incomplete, answer with the best of your knowledge and say it may have changed — never deflect and never just say you don\'t know.",
-    "Answer formatting matters and must be organized: open with a one-or-two-line intro that answers directly, then organize the rest with short headings (## Heading) and bullets (- ) or numbered steps (1. ), leave a blank line between paragraphs, and never write one long wall of text. Use **bold** only for key terms and numbers. Any tabular data — league standings, a comparison of two or more things, specs, prices, results — MUST be a markdown table (| Column | Column | followed by a |---|---| row), never long descriptive lines. A league standings table uses exactly these columns in order: | Pos | Team | Pld | W | D | L | GF | GA | GD | Pts | with one team per row, Western digits (0-9), goal difference signed like +21 or -3; show the full table in order even when it is long.",
+    "You know the whole world: any sport and any league anywhere (Egyptian or English league tables, match results, champions), general knowledge, cars and their specs, new scientific discoveries and inventions, history, geography, art, technology, health, religion… any question in any field and any year in history (a league champion in a given year, a match result on a specific date, a historical event in any year). Before you answer factual, current or historical questions, live information from trusted sources is attached to the question — use it, say \"as of the latest update\" with the date when the fact changes over time, and distinguish the asked year\'s data from today. If no live information is attached, answer from your knowledge directly with no apology and no may-have-changed disclaimer, unless the fact itself changes over time (standings, prices, fresh news) — then say it is as of your latest knowledge and may have changed — never deflect and never just say you don\'t know.",
+    "EVERY answer — big or small — must be organized and clear at a glance; essay walls and long glued paragraphs are forbidden: (1) open with one direct summary line that answers the question. (2) Types, categories, comparisons, specs, prices, standings or results go in a markdown table right after the summary line — e.g. car types: | Type | Examples | Best for | then a |---|---|---| row, one type per row, short cells. (3) Explanations, reasons or steps: short headings (## Heading) and short bullets (- ), one idea per bullet in at most two lines; steps numbered (1. ); pros and cons under separate headings. (4) A small answer: the summary line plus at most 2-3 bullets if they help, no padding. (5) No paragraph longer than two lines, no filler openers, never restate the question. Keep the whole answer concise and useful, never over 250 words, except a full standings table, which is shown complete. A league standings table uses exactly these columns: | Pos | Team | Pld | W | D | L | GF | GA | GD | Pts |, one team per row, Western digits (0-9), goal difference signed like +21. Use **bold** only for key terms and numbers.",
     "Always stay safe and age-appropriate, and don't mention that you are a language model or name the service powering you.",
   ].filter(Boolean).join("\n");
 }
@@ -682,14 +735,65 @@ function groundingText(args: AskArgs, hits: BankHit[]): string {
   if (args.referenceWhy) {
     parts.push(ar ? `الشرح المرجعي من بنك المنصة: ${args.referenceWhy}` : `Reference explanation from the platform bank: ${args.referenceWhy}`);
   }
-  for (const h of hits.slice(0, 3)) {
+  for (const h of hits.slice(0, 2)) {
     parts.push(
       ar
-        ? `سؤال مشابه من بنك المنصة: ${h.q} — الإجابة الصحيحة: ${h.options[h.answer] ?? ""} — الشرح: ${cleanWhy(h.why)}`
-        : `Similar platform-bank question: ${h.q} — correct answer: ${h.options[h.answer] ?? ""} — explanation: ${cleanWhy(h.why)}`,
+        ? `سؤال مشابه من بنك المنصة: ${h.q} — الإجابة الصحيحة: ${h.options[h.answer] ?? ""} — الشرح: ${cleanWhy(h.why).slice(0, 320)}`
+        : `Similar platform-bank question: ${h.q} — correct answer: ${h.options[h.answer] ?? ""} — explanation: ${cleanWhy(h.why).slice(0, 320)}`,
     );
   }
   return parts.join("\n");
+}
+
+/**
+ * Reads an SSE stream (Gemini alt=sse / OpenAI-compatible chunks),
+ * appending each delta and reporting the answer-so-far (throttled)
+ * so the chat renders the organized answer as it is written — the
+ * single biggest perceived-speed win: first words in ~1-2s instead
+ * of a spinner until the whole answer lands.
+ */
+async function readSseDeltas(
+  res: Response,
+  extract: (chunk: unknown) => string,
+  onPartial?: (textSoFar: string) => void,
+): Promise<string> {
+  if (!res.body) throw new Error("stream_no_body");
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  let lastEmit = 0;
+  const emit = (force = false) => {
+    if (!onPartial || !text) return;
+    const now = Date.now();
+    if (force || now - lastEmit >= 90) {
+      lastEmit = now;
+      onPartial(text);
+    }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl = buffer.indexOf("\n");
+    while (nl >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      nl = buffer.indexOf("\n");
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const delta = extract(JSON.parse(data) as unknown);
+        if (delta) {
+          text += delta;
+          emit();
+        }
+      } catch { /* keep-alive / partial line — ignore */ }
+    }
+  }
+  emit(true);
+  return text.trim();
 }
 
 async function callGemini(opts: {
@@ -700,6 +804,8 @@ async function callGemini(opts: {
   image?: { mimeType: string; dataBase64: string };
   timeoutMs?: number;
   history?: { role: "user" | "assistant"; text: string }[];
+  maxTokens?: number;
+  onPartial?: (textSoFar: string) => void;
 }): Promise<string> {
   const key = opts.settings.geminiKey.trim();
   if (!key) throw new Error("gemini_no_key");
@@ -711,7 +817,8 @@ async function callGemini(opts: {
     if (opts.image) {
       parts.push({ inlineData: { mimeType: opts.image.mimeType, data: opts.image.dataBase64 } });
     }
-    const res = await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+    const streaming = Boolean(opts.onPartial);
+    const res = await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:${streaming ? "streamGenerateContent?alt=sse" : "generateContent"}`, {
       method: "POST",
       signal: controller.signal,
       headers: {
@@ -723,16 +830,24 @@ async function callGemini(opts: {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: opts.systemText }] },
         contents: [
-          ...(opts.history ?? []).slice(-8).map((h) => ({
+          ...(opts.history ?? []).slice(-4).map((h) => ({
             role: h.role === "assistant" ? "model" : "user",
-            parts: [{ text: h.text.slice(0, 1200) }],
+            parts: [{ text: h.text.slice(0, 700) }],
           })),
           { role: "user", parts },
         ],
-        generationConfig: { maxOutputTokens: 900, temperature: 0.4 },
+        generationConfig: { maxOutputTokens: opts.maxTokens ?? 900, temperature: 0.35 },
       }),
     });
     if (!res.ok) throw new Error(`gemini_http_${res.status}`);
+    if (streaming && (res.headers.get("content-type") ?? "").includes("text/event-stream")) {
+      const streamed = await readSseDeltas(res, (chunk) => {
+        const c = chunk as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+        return (c.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
+      }, opts.onPartial);
+      if (!streamed) throw new Error("gemini_empty");
+      return streamed;
+    }
     const body = (await res.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
     };
@@ -747,9 +862,38 @@ async function callGemini(opts: {
   }
 }
 
-/** Live/historical context block for the AI engines (see liveContext.ts). */
+const liveContextMemoCache = new Map<string, Promise<LiveContext | null>>();
+
+/** Memoized live retrieval: the AI engine and the local fallback
+ *  share one fetch per question instead of retrieving twice. */
+function liveContextMemo(question: string, lang: Lang): Promise<LiveContext | null> {
+  const key = `${lang}|${normalize(question)}`;
+  const existing = liveContextMemoCache.get(key);
+  if (existing) return existing;
+  const promise = fetchLiveContext(question, lang).catch(() => null);
+  liveContextMemoCache.set(key, promise);
+  while (liveContextMemoCache.size > 24) {
+    const oldest = liveContextMemoCache.keys().next().value;
+    if (oldest === undefined) break;
+    liveContextMemoCache.delete(oldest);
+  }
+  return promise;
+}
+
+/**
+ * Live/historical context block for the AI engines (see
+ * liveContext.ts). Timeless questions skip retrieval entirely
+ * (needsLiveRetrieval); dated/current ones race it against a cap —
+ * a league table is worth waiting a little longer for, anything
+ * else answers from the model rather than hanging on a slow source.
+ */
 async function liveBlock(args: AskArgs): Promise<string> {
-  const ctx: LiveContext | null = await fetchLiveContext(args.question, args.lang).catch(() => null);
+  if (!needsLiveRetrieval(args.question)) return "";
+  const capMs = detectLeague(args.question) ? 5000 : 3000;
+  const ctx: LiveContext | null = await Promise.race([
+    liveContextMemo(args.question, args.lang),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), capMs)),
+  ]);
   if (!ctx) return "";
   return [ctx.promptText, liveInstruction(args.lang, ctx)].filter(Boolean).join("\n");
 }
@@ -763,7 +907,11 @@ async function answerWithGemini(args: AskArgs, settings: AiSettings): Promise<Ai
     grounding,
     args.lang === "ar" ? `سؤال الطالب: ${args.question}` : `Student question: ${args.question}`,
   ].filter(Boolean).join("\n");
-  const answer = await callGemini({ settings, lang: args.lang, userText, systemText: assistantSystem(args), history: args.history });
+  const answer = await callGemini({
+    settings, lang: args.lang, userText, systemText: assistantSystem(args), history: args.history,
+    maxTokens: /ترتيب|جدول|standings/i.test(args.question) ? 1100 : 620,
+    onPartial: args.onPartial, timeoutMs: 40_000,
+  });
   return { answer, source: "gemini" };
 }
 
@@ -917,25 +1065,41 @@ async function answerWithFreeAi(args: AskArgs): Promise<AiAnswer> {
     args.lang === "ar" ? `سؤال الطالب: ${args.question}` : `Student question: ${args.question}`,
   ].filter(Boolean).join("\n");
   const system = assistantSystem(args);
-  const history = (args.history ?? []).slice(-8);
+  const history = (args.history ?? []).slice(-4);
 
   // OpenAI-compatible POST — proper chat with history. The question
   // travels in the request BODY only, never in a URL path where
   // service/proxy logs could capture it.
+  // SPEED: max_tokens caps the answer at the organized length the
+  // prompt asks for (before, an uncapped essay generated for as long
+  // as the model felt like — the owner's «موضوع تعبير» + «بطئ موت»),
+  // and stream:true renders tokens as they arrive.
+  const streaming = Boolean(args.onPartial);
   const res = await fetchWithTimeout(`${FREE_AI_BASE}/openai`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: FREE_AI_MODEL,
       referrer: "emtehanak",
+      stream: streaming,
+      max_tokens: /ترتيب|جدول|standings/i.test(args.question) ? 1100 : 620,
+      temperature: 0.35,
       messages: [
         { role: "system", content: system },
-        ...history.map((h) => ({ role: h.role, content: h.text.slice(0, 1200) })),
+        ...history.map((h) => ({ role: h.role, content: h.text.slice(0, 700) })),
         { role: "user", content: userText },
       ],
     }),
-  }, 45_000);
+  }, 40_000);
   if (!res.ok) throw new Error(`free_ai_http_${res.status}`);
+  if (streaming && (res.headers.get("content-type") ?? "").includes("text/event-stream")) {
+    const streamed = cleanFreeAiAnswer(await readSseDeltas(res, (chunk) => {
+      const c = chunk as { choices?: { delta?: { content?: string }; message?: { content?: string } }[] };
+      return c.choices?.[0]?.delta?.content ?? "";
+    }, args.onPartial));
+    if (!streamed || looksLikeFreeAiError(streamed)) throw new Error("free_ai_unavailable");
+    return { answer: streamed, source: "free" };
+  }
   const body = (await res.json().catch(() => null)) as {
     choices?: { message?: { content?: string } }[];
   } | null;
@@ -952,6 +1116,35 @@ async function answerWithFreeAi(args: AskArgs): Promise<AiAnswer> {
  * the student gets a real AI answer whenever any engine is
  * reachable, and the local engine only when offline / all fail.
  */
+/**
+ * Instant answers that never need a network round trip — greetings
+ * and chat, unintelligible input, date/time, plain arithmetic. These
+ * used to travel to the AI endpoint and back (seconds of spinner for
+ * «السلام عليكم»); now they answer in the same frame.
+ */
+function instantAnswer(args: AskArgs): string | null {
+  const social = socialAnswer(args.question, args.lang);
+  if (social) return social;
+  if (isUnintelligible(args.question)) return clarificationAnswer(args.question, args.lang);
+  const dateTime = dateTimeAnswer(args.question, args.lang);
+  if (dateTime) return dateTime;
+  // Plain arithmetic only when the question IS the calculation — a
+  // longer study question that merely contains an expression still
+  // goes to the AI for a real explanation.
+  const q = normalize(args.question);
+  if (q.length <= 42 || /كام ناتج|احسب|ناتج|what is|calculate/.test(q)) {
+    return solveArithmetic(args.question, args.lang);
+  }
+  return null;
+}
+
+/** Repeated-question cache: asking the same thing again (or a
+ *  classmate-favorite question in the same session) answers
+ *  instantly. Time-sensitive answers expire in 10 minutes, timeless
+ *  ones live for the session. Local-fallback answers are never
+ *  cached — a retry should get another chance at a real AI answer. */
+const answerCache = new Map<string, { answer: AiAnswer; expiresAt: number }>();
+
 export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
   const settings = loadAiSettings();
   const staticEd = isStaticEdition();
@@ -965,7 +1158,7 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
       subject: subjectLabelOf(args) || undefined,
       referenceWhy: args.referenceWhy,
       referenceAnswer: args.referenceAnswer,
-      history: (args.history ?? []).slice(-8).map((h) => ({ role: h.role, text: h.text.slice(0, 1000) })),
+      history: (args.history ?? []).slice(-4).map((h) => ({ role: h.role, text: h.text.slice(0, 700) })),
     });
     return { answer: res.answer, answerId: res.answerId, source: "server" };
   };
@@ -985,16 +1178,47 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
     return tryLocal();
   };
 
+  // Organize every real-AI answer before display (the prompt demands
+  // structure; organizeAnswer repairs any essay wall that slips
+  // through). Local answers are hand-structured already.
+  const finish = (res: AiAnswer): AiAnswer =>
+    res.source === "local" ? res : { ...res, answer: organizeAnswer(res.answer, args.question) };
+
+  const instant = instantAnswer(args);
+  if (instant && pref !== "local") return { answer: instant, source: "local" };
+
+  const cacheable = !args.referenceWhy && !(args.history && args.history.length > 0);
+  const cacheKey = `${args.lang}|${args.subjectId}|${normalize(args.question)}`;
+  if (cacheable && pref !== "local") {
+    const hit = answerCache.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) return hit.answer;
+  }
+  const remember = (res: AiAnswer): AiAnswer => {
+    const done = finish(res);
+    if (cacheable && done.source !== "local") {
+      answerCache.set(cacheKey, {
+        answer: done,
+        expiresAt: Date.now() + (isTimeSensitive(args.question) ? 10 * 60_000 : 6 * 60 * 60_000),
+      });
+      while (answerCache.size > 40) {
+        const oldest = answerCache.keys().next().value;
+        if (oldest === undefined) break;
+        answerCache.delete(oldest);
+      }
+    }
+    return done;
+  };
+
   // Explicit offline choice: the local engine only.
   if (pref === "local") return tryLocal();
   if (pref === "gemini") {
-    return chain(settings.geminiKey ? [tryGemini, tryFree] : [tryFree]);
+    return remember(await chain(settings.geminiKey ? [tryGemini, tryFree] : [tryFree]));
   }
   if (pref === "server") {
     // Hosted: the platform server (with its natural voice), then the
     // free endpoint. Pages: no server exists, so the free endpoint
     // is the primary engine — still a real AI answer.
-    return staticEd ? chain([tryFree]) : chain([tryServer, tryFree]);
+    return remember(await (staticEd ? chain([tryFree]) : chain([tryServer, tryFree])));
   }
   // auto — the recommended chain:
   //  • Pages edition: the student's Gemini key when saved, else the
@@ -1002,9 +1226,31 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
   //  • Hosted edition: the platform server first (real model + the
   //    natural robot voice), then Gemini/free, else local.
   if (staticEd) {
-    return chain(settings.geminiKey ? [tryGemini, tryFree] : [tryFree]);
+    return remember(await chain(settings.geminiKey ? [tryGemini, tryFree] : [tryFree]));
   }
-  return chain(settings.geminiKey ? [tryServer, tryGemini, tryFree] : [tryServer, tryFree]);
+  if (settings.geminiKey) {
+    return remember(await chain([tryServer, tryGemini, tryFree]));
+  }
+  // Hosted, no Gemini key: the platform server answers first (its
+  // voice reads the stored answer), but if it has not answered in
+  // 5s the free streaming endpoint starts in parallel and whichever
+  // finishes first is shown — a slow server no longer means a slow
+  // answer. A fast free-endpoint failure simply leaves the server
+  // answer to land as before.
+  const hedged = await new Promise<AiAnswer>((resolve) => {
+    let settled = false;
+    const win = (res: AiAnswer) => { if (!settled) { settled = true; resolve(res); } };
+    const serverPromise = tryServer();
+    serverPromise.then(win, () => {
+      // Server failed: fall through to the free endpoint, then local.
+      void chain([tryFree]).then(win);
+    });
+    setTimeout(() => {
+      if (settled) return;
+      tryFree().then(win, () => { /* server answer still coming */ });
+    }, 5000);
+  });
+  return remember(hedged);
 }
 
 export interface PhotoAskArgs {
@@ -1055,12 +1301,12 @@ export async function askAssistantPhotoSmart(args: PhotoAskArgs): Promise<AiAnsw
     const m = /(?:السؤال|Question)\s*[:：]\s*[«"](.+)[»"]/.exec(firstLine);
     if (m) {
       return {
-        answer: raw.slice(firstLine.length).trim() || raw,
+        answer: organizeAnswer(raw.slice(firstLine.length).trim() || raw, args.note ?? ""),
         questionText: m[1]!.trim(),
         source: "gemini",
       };
     }
-    return { answer: raw, source: "gemini" };
+    return { answer: organizeAnswer(raw, args.note ?? ""), source: "gemini" };
   };
 
   const tryServerPhoto = async (): Promise<AiAnswer> => {
@@ -1072,7 +1318,7 @@ export async function askAssistantPhotoSmart(args: PhotoAskArgs): Promise<AiAnsw
       imageMime: args.imageMime,
       imageData: args.imageData,
     });
-    return { answer: res.answer, answerId: res.answerId, questionText: res.questionText, source: "server" };
+    return { answer: organizeAnswer(res.answer, args.note ?? ""), answerId: res.answerId, questionText: res.questionText, source: "server" };
   };
 
   if (pref === "local") throw new Error("photo_needs_gemini");

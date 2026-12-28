@@ -22,7 +22,8 @@
 // نقطة»), consecutive lines of that shape are converted into the
 // same clean standings table, so old-style answers are fixed too.
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Loader2 } from "lucide-react";
 
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
 function westernDigits(s: string): string {
@@ -118,9 +119,9 @@ function AnswerTable({ headers, rows }: { headers: string[]; rows: string[][] })
                     className={`border-t border-line px-2.5 py-1.5 align-top ${
                       numeric
                         ? "bidi-iso whitespace-nowrap text-center tabular-nums"
-                        : cell.length > 28
+                        : cell.length > 28 && headers.length > 4
                           ? "min-w-[9.5rem] max-w-[14rem] text-start leading-relaxed"
-                          : `whitespace-nowrap ${c <= 1 && rtl ? "text-start font-bold" : "text-center"}`
+                          : `break-words text-start leading-relaxed ${c === 0 && rtl ? "font-bold" : ""}`
                     } ${isLast && headers.length > 4 ? "font-black text-accent" : ""}`}
                   >
                     {inline(cell, `td${r}-${c}`)}
@@ -360,12 +361,72 @@ export function AnswerText({ text }: { text: string }) {
       buf.push(next);
       i++;
     }
-    blocks.push(
-      <p key={key++} className="my-1.5 first:mt-0 last:mb-0">
-        {inline(buf.join(" "), `p${key}`)}
-      </p>,
-    );
+    const paragraph = buf.join(" ");
+    if (paragraph.length > 520) {
+      // Last-resort readability: an essay-length paragraph (old
+      // answers, any engine) renders as short 2-sentence paragraphs
+      // instead of one wall. organizeAnswer normally prevents this.
+      const sentences = paragraph.match(/[^.!؟?…]+(?:[.!؟?…]+["»)]*)?/g) ?? [paragraph];
+      const chunks: string[] = [];
+      for (let n = 0; n < sentences.length; n += 2) {
+        chunks.push(sentences.slice(n, n + 2).join(" ").trim());
+      }
+      for (const chunk of chunks.filter(Boolean)) {
+        blocks.push(
+          <p key={key++} className="my-1.5 first:mt-0 last:mb-0">
+            {inline(chunk, `p${key}`)}
+          </p>,
+        );
+      }
+    } else {
+      blocks.push(
+        <p key={key++} className="my-1.5 first:mt-0 last:mb-0">
+          {inline(paragraph, `p${key}`)}
+        </p>,
+      );
+    }
   }
 
   return <div className="answer-md leading-[1.9]">{blocks}</div>;
+}
+
+/**
+ * The pending-answer surface shared by the assistant screen and the
+ * floating robot: while tokens stream in, the organized answer
+ * renders live in its bubble with a pulsing cursor; before the first
+ * token (or on the non-streaming server engine) a staged status
+ * line shows immediately and changes after a few seconds, so the
+ * wait never looks frozen (owner: «بطئ موت في الاجابة»).
+ */
+export function PendingAnswer({ partial, thinkingLabel, stillLabel, bubbleClassName }: {
+  partial: string;
+  thinkingLabel: string;
+  stillLabel: string;
+  bubbleClassName?: string;
+}) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
+  if (partial) {
+    return (
+      <div
+        role="status"
+        aria-label={thinkingLabel}
+        className={`${bubbleClassName ?? "w-full max-w-[97%]"} rounded-3xl px-4 py-3 text-sm leading-loose shadow-sm`}
+        style={{ background: "var(--surface)", color: "var(--ink)", border: "1px solid var(--border)", borderStartStartRadius: 8 }}
+      >
+        <AnswerText text={partial} />
+        <span aria-hidden className="mt-1 inline-block h-2 w-2 animate-pulse rounded-full bg-accent" />
+      </div>
+    );
+  }
+  return (
+    <p className="flex items-center gap-2 px-1 text-sm font-bold text-dim" role="status">
+      <Loader2 className="h-4.5 w-4.5 animate-spin text-accent" />
+      {slow ? stillLabel : thinkingLabel}
+    </p>
+  );
 }

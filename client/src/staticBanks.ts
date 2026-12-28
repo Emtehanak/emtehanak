@@ -334,8 +334,12 @@ export async function searchBanks(args: { bankIds: string[]; query: string }): P
   };
   const topicHits: TopicHit[] = [];
   const questionHits: QuestionHit[] = [];
-  for (const bankId of args.bankIds) {
-    const bank = await loadBank(bankId);
+  // Load every bank in parallel first (they were fetched one by one,
+  // which made the assistant's grounding search crawl on phones).
+  const banks = await Promise.all(args.bankIds.map((bankId) => loadBank(bankId).catch(() => [] as BankQuestion[])));
+  for (let bi = 0; bi < args.bankIds.length; bi++) {
+    const bankId = args.bankIds[bi]!;
+    const bank = banks[bi] ?? [];
     const counts = new Map<string, number>();
     const topicsOf: (string | null)[] = new Array(bank.length);
     for (let i = 0; i < bank.length; i++) {
