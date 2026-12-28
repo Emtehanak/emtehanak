@@ -160,6 +160,10 @@ const attemptSummarySchema = z.object({
   durationSec: z.number(),
   timeLimitSec: z.number().nullable(),
   createdAt: z.string(),
+  // False only for summary-only rows (a Supabase-mirrored attempt in
+  // the Pages edition whose per-question detail lives on the
+  // student's own device) — the UI must not offer a review for those.
+  hasDetail: z.boolean(),
 });
 
 const statsSchema = z.object({
@@ -258,6 +262,7 @@ function toSummary(row: AttemptRow): z.infer<typeof attemptSummarySchema> {
     durationSec: row.durationSec,
     timeLimitSec: row.timeLimitSec,
     createdAt: row.createdAt.toISOString(),
+    hasDetail: true,
   };
 }
 
@@ -1819,13 +1824,18 @@ async function finishDuelIfDone(ctx: Ctx, duel: DuelRow): Promise<DuelRow> {
   if (!bothDone && !capped) return duel;
   const db = ctx.db<typeof schema>();
   const answers = await db.select().from(schema.duelAnswers).where(eq(schema.duelAnswers.duelId, duel.id));
-  const elapsedOf = (uid: number) => answers.filter((a) => a.userId === uid).reduce((s, a) => s + a.elapsedMs, 0);
+  // Unanswered questions count the FULL question time in the speed
+  // tie-break: a player who never answered must not win it as the
+  // "fastest" with 0 ms (found in a real trial, 2026-12-28).
+  const elapsedOf = (uid: number, answered: number) =>
+    answers.filter((a) => a.userId === uid).reduce((s, a) => s + a.elapsedMs, 0) +
+    Math.max(0, DUEL_QUESTION_COUNT - answered) * DUEL_QUESTION_SECONDS * 1000;
   let winner: number | null = null;
   if (duel.hostScore !== duel.guestScore) winner = duel.hostScore > duel.guestScore ? duel.hostUserId : duel.guestUserId;
   else if (duel.hostCorrect !== duel.guestCorrect) winner = duel.hostCorrect > duel.guestCorrect ? duel.hostUserId : duel.guestUserId;
   else {
-    const hostMs = elapsedOf(duel.hostUserId);
-    const guestMs = duel.guestUserId !== null ? elapsedOf(duel.guestUserId) : Number.MAX_SAFE_INTEGER;
+    const hostMs = elapsedOf(duel.hostUserId, duel.hostAnswered);
+    const guestMs = duel.guestUserId !== null ? elapsedOf(duel.guestUserId, duel.guestAnswered) : Number.MAX_SAFE_INTEGER;
     if (hostMs !== guestMs) winner = hostMs < guestMs ? duel.hostUserId : duel.guestUserId;
   }
   await db
@@ -2154,13 +2164,17 @@ async function finishWordRaceIfDone(ctx: Ctx, race: WordRaceRow): Promise<WordRa
   const capped = race.startedAt !== null && Date.now() - race.startedAt.getTime() > WORD_RACE_TIME_CAP_MS;
   if (!bothDone && !capped) return race;
   const answers = await db.select().from(schema.wordRaceAnswers).where(eq(schema.wordRaceAnswers.raceId, race.id));
-  const elapsedOf = (uid: number) => answers.filter((a) => a.userId === uid).reduce((s, a) => s + a.elapsedMs, 0);
+  // Unanswered rounds count the FULL round time in the speed
+  // tie-break (same fix as duels: silence is not speed).
+  const elapsedOf = (uid: number, answered: number) =>
+    answers.filter((a) => a.userId === uid).reduce((s, a) => s + a.elapsedMs, 0) +
+    Math.max(0, WORD_RACE_COUNT - answered) * WORD_RACE_SECONDS * 1000;
   let winner: number | null = null;
   if (race.hostScore !== race.guestScore) winner = race.hostScore > race.guestScore ? race.hostUserId : race.guestUserId;
   else if (race.hostCorrect !== race.guestCorrect) winner = race.hostCorrect > race.guestCorrect ? race.hostUserId : race.guestUserId;
   else {
-    const hostMs = elapsedOf(race.hostUserId);
-    const guestMs = race.guestUserId !== null ? elapsedOf(race.guestUserId) : Number.MAX_SAFE_INTEGER;
+    const hostMs = elapsedOf(race.hostUserId, race.hostAnswered);
+    const guestMs = race.guestUserId !== null ? elapsedOf(race.guestUserId, race.guestAnswered) : Number.MAX_SAFE_INTEGER;
     if (hostMs !== guestMs) winner = hostMs < guestMs ? race.hostUserId : race.guestUserId;
   }
   await db
@@ -4384,13 +4398,17 @@ async function finishExamChallengeIfDone(ctx: Ctx, challenge: ExamChallengeRow):
     .select()
     .from(schema.examChallengeAnswers)
     .where(eq(schema.examChallengeAnswers.challengeId, challenge.id));
-  const elapsedOf = (uid: number) => answers.filter((a) => a.userId === uid).reduce((s, a) => s + a.elapsedMs, 0);
+  // Unanswered questions carry a 60s penalty each in the speed
+  // tie-break, so not answering can never look like answering fast.
+  const elapsedOf = (uid: number, answered: number) =>
+    answers.filter((a) => a.userId === uid).reduce((s, a) => s + a.elapsedMs, 0) +
+    Math.max(0, EXAM_CHALLENGE_QUESTION_COUNT - answered) * 60_000;
   let winner: number | null = null;
   if (challenge.challengerCorrect !== challenge.opponentCorrect) {
     winner = challenge.challengerCorrect > challenge.opponentCorrect ? challenge.challengerUserId : challenge.opponentUserId;
   } else {
-    const challengerMs = elapsedOf(challenge.challengerUserId);
-    const opponentMs = elapsedOf(challenge.opponentUserId);
+    const challengerMs = elapsedOf(challenge.challengerUserId, challenge.challengerAnswered);
+    const opponentMs = elapsedOf(challenge.opponentUserId, challenge.opponentAnswered);
     if (challengerMs !== opponentMs) winner = challengerMs < opponentMs ? challenge.challengerUserId : challenge.opponentUserId;
   }
   const finishedAt = new Date();
@@ -5368,7 +5386,7 @@ export const Actions = {
       timeLimitSec: z.number().int().min(0).max(86400).nullable(),
       detail: z.array(detailItemSchema).min(1).max(200),
     }),
-    response: z.object({ id: z.number() }),
+    response: z.object({ id: z.number(), synced: z.boolean() }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
       const user = await userForToken(ctx, args.token);
@@ -5394,20 +5412,26 @@ export const Actions = {
         .returning({ id: schema.attempts.id });
       const inserted = result[0];
       if (!inserted) throw new Error("recordAttempt: insert returned no rows");
+      // The mirror result is REPORTED, never swallowed: synced=false
+      // tells the result screen to say the result is saved here and
+      // still syncing, instead of silently never reaching Supabase
+      // (the admin panel reads the shared record).
+      let synced = true;
       if (user?.supabaseId) {
         try {
-          await ctx.executePrivileged(PrivilegedContracts.supabaseSyncAttempt, {
+          const mirror = await ctx.executePrivileged(PrivilegedContracts.supabaseSyncAttempt, {
             supabaseUserId: user.supabaseId,
             subject: args.subject,
             score: args.correct,
             total: args.total,
           });
+          synced = mirror.ok;
         } catch {
-          // Best effort mirror — the local attempt above is already saved.
+          synced = false;
         }
       }
       ctx.invalidateQueries();
-      return { id: inserted.id };
+      return { id: inserted.id, synced };
     },
   }),
 
@@ -8302,12 +8326,11 @@ export const Actions = {
 
   adminDeleteUser: defineAction({
     description:
-      "Admin only: PERMANENTLY deletes an account and everything it owns — profile, sessions and sign-in codes, exam/practice attempts, game results and points, usage minutes, store purchases, certificates, friendships and friend requests, guardian links, duels / word races / board matches / contests / tournament / study-room / exam-challenge rows it took part in, its teams (and their battles), its community posts, notes, translations, dialogues, assistant answers, favourites, notifications and anti-cheat events — then the account row itself and its avatar photo. There is no undo. Safety rules: an admin cannot delete their own account (error 'cannot_delete_self'), the platform owner's account can never be deleted (error 'owner_locked'), and the caller must re-type the account's exact name as `confirmName` (error 'confirm_mismatch') so a stray tap can never erase an account. The account's mirrored Supabase rows (profile / attempts / game results / usage) are removed best-effort through the delete contract; the Supabase Auth login itself can only be removed by the project owner in the Supabase dashboard, because deleting Auth users needs the service_role key, which never ships in this codebase.",
+      "Admin only: PERMANENTLY deletes an account and everything it owns — profile, sessions and sign-in codes, exam/practice attempts, game results and points, usage minutes, store purchases, certificates, friendships and friend requests, guardian links, duels / word races / board matches / contests / tournament / study-room / exam-challenge rows it took part in, its teams (and their battles), its community posts, notes, translations, dialogues, assistant answers, favourites, notifications and anti-cheat events — then the account row itself and its avatar photo. There is no undo. Safety rules: an admin cannot delete their own account (error 'cannot_delete_self'), the platform owner's account can never be deleted (error 'owner_locked'), the admin UI shows a clear warning naming the account with confirm/cancel (موافقة/رفض) before calling this — no name typing is required (owner's request, 2026-12-28). The account's mirrored Supabase rows (profile / attempts / game results / usage) are removed best-effort through the delete contract; the Supabase Auth login itself can only be removed by the project owner in the Supabase dashboard, because deleting Auth users needs the service_role key, which never ships in this codebase.",
     privileged: [PrivilegedContracts.supabaseDeleteAccountData],
     request: z.object({
       token: z.string().min(10).max(120),
       userId: z.number().int().positive(),
-      confirmName: z.string().trim().min(1).max(120),
     }),
     response: z.object({ ok: z.boolean(), error: z.string().nullable(), deletedName: z.string().nullable() }),
     async handler(ctx, args) {
@@ -8320,9 +8343,6 @@ export const Actions = {
       if (!target) return { ok: false, error: "user_not_found", deletedName: null };
       if (target.identifier === OWNER_ADMIN_IDENTIFIER) {
         return { ok: false, error: "owner_locked", deletedName: null };
-      }
-      if (args.confirmName.trim() !== target.name) {
-        return { ok: false, error: "confirm_mismatch", deletedName: null };
       }
       const uid = target.id;
       // Parent rows first: collect the ids of every shared activity the

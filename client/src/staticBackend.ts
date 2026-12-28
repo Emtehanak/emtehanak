@@ -1462,6 +1462,86 @@ function attemptSummary(a: LocalAttempt) {
     durationSec: a.durationSec,
     timeLimitSec: a.timeLimitSec,
     createdAt: a.createdAt,
+    hasDetail: a.detail.length > 0,
+  };
+}
+
+/** Remote (Supabase summary) attempt ids live far above local ids so
+ *  they can never collide with a local row's id in lists/keys. */
+const REMOTE_ATTEMPT_ID_BASE = 1_000_000_000;
+
+/**
+ * Merge THIS device's full local attempts for an account with the
+ * account's shared Supabase attempt summaries — the admin dossier /
+ * guardian view of another student.
+ *
+ * BUG FIXED (2026-12-28, owner: «صاحبي امتحن ومظهرش في الإدارة»):
+ * the dossier used the local rows INSTEAD of the shared record
+ * whenever this device held ANY local attempt for the account, so
+ * exams the student sat on their own phone never appeared if the
+ * admin's device had even one older local row for them (and the
+ * reverse shadowing hid local-only rows). Both sources now merge:
+ * a remote summary that matches a local attempt (same subject,
+ * score and total — the mirror of that very exam) is consumed by
+ * it, every other remote summary is added as a summary-only row
+ * (hasDetail=false; its per-question detail lives on the student's
+ * device), and "sync" aggregate rows never render as exams.
+ */
+function mergeRemoteAttempts(
+  local: LocalAttempt[],
+  remoteRows: Record<string, unknown>[],
+  userId: string,
+): LocalAttempt[] {
+  const unmatched = [...local];
+  const merged: LocalAttempt[] = [...local];
+  let remoteIndex = 0;
+  for (const r of remoteRows) {
+    if (r.user_id !== userId) continue;
+    const subject = String(r.subject ?? "");
+    if (!subject || subject === "sync") continue;
+    const total = num(r.total);
+    const correct = num(r.score);
+    const twin = unmatched.findIndex(
+      (a) => a.subject === subject && a.correct === correct && a.total === total,
+    );
+    if (twin >= 0) {
+      unmatched.splice(twin, 1);
+      continue;
+    }
+    remoteIndex += 1;
+    merged.push({
+      id: REMOTE_ATTEMPT_ID_BASE + remoteIndex,
+      bankId: "", stage: "", grade: "", subject,
+      topic: null, mode: "exam", total, correct,
+      scorePct: total > 0 ? Math.round((correct / total) * 1000) / 10 : 0,
+      durationSec: 0, timeLimitSec: null,
+      createdAt: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
+      detail: [],
+    });
+  }
+  return merged.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id));
+}
+
+/** Headline stats over merged attempts, max-merged with the shared
+ *  totals so aggregate "sync" rows and any summary the list could
+ *  not show still count in the numbers the admin compares. */
+function mergedAttemptStats(
+  attempts: LocalAttempt[],
+  remote: { exams: number; questionsAnswered: number; correctAnswers: number } | undefined,
+) {
+  const local = statsOf(attempts);
+  if (!remote) return local;
+  const exams = Math.max(local.exams, remote.exams);
+  const questionsAnswered = Math.max(local.questionsAnswered, remote.questionsAnswered);
+  const correctTotal = Math.max(local.correctTotal, remote.correctAnswers);
+  return {
+    exams,
+    questionsAnswered,
+    correctTotal,
+    avgPct: questionsAnswered > local.questionsAnswered && questionsAnswered > 0
+      ? Math.round((correctTotal / questionsAnswered) * 1000) / 10
+      : local.avgPct,
+    bestPct: local.bestPct,
   };
 }
 
@@ -2703,44 +2783,64 @@ function enqueueOutbox(session: SbSession, entry: OutboxEntry): void {
   saveOutbox(session.userId, entries);
 }
 
-const outboxFlushRunning = new Set<string>();
+const outboxFlushRunning = new Map<string, Promise<void>>();
 
 /** Drains the account's outbox in order; stops at the first write
  *  that still fails so order (and the daily-bonus semantics of the
- *  rows) is preserved for the next flush. */
-async function flushOutbox(session: SbSession): Promise<void> {
-  if (outboxFlushRunning.has(session.userId)) return;
-  outboxFlushRunning.add(session.userId);
-  try {
+ *  rows) is preserved for the next flush. Concurrent callers WAIT
+ *  for the running flush (then re-check) instead of returning
+ *  early, and each landed row is removed from a FRESH read of the
+ *  queue — removing it from the stale snapshot taken before the
+ *  network call would erase entries enqueued while the post was
+ *  in flight (a real lost-row race when an exam finish and a game
+ *  result mirror at the same moment). */
+function flushOutbox(session: SbSession): Promise<void> {
+  const running = outboxFlushRunning.get(session.userId);
+  if (running) return running.then(() => flushOutbox(session));
+  const run = (async () => {
     for (;;) {
-      const entries = loadOutbox(session.userId);
-      const head = entries[0];
+      const head = loadOutbox(session.userId)[0];
       if (!head) return;
       const ok = head.kind === "game"
         ? await postGameRow(session, head.game, head.points)
         : await postAttemptRow(session, head.subject, head.score, head.total);
       if (!ok) return;
-      entries.shift();
-      saveOutbox(session.userId, entries);
+      const current = loadOutbox(session.userId);
+      const idx = current.findIndex((e) =>
+        e.kind === head.kind && e.game === head.game && e.points === head.points
+        && e.subject === head.subject && e.score === head.score && e.total === head.total);
+      if (idx >= 0) {
+        current.splice(idx, 1);
+        saveOutbox(session.userId, current);
+      }
     }
-  } finally {
-    outboxFlushRunning.delete(session.userId);
-  }
+  })();
+  outboxFlushRunning.set(session.userId, run);
+  return run.finally(() => {
+    if (outboxFlushRunning.get(session.userId) === run) outboxFlushRunning.delete(session.userId);
+  });
 }
 
 /** Mirror one game result to Supabase — verified, with the durable
  *  outbox as the safety net (see the section note above). */
-async function mirrorGameResult(session: SbSession, game: string, points: number): Promise<void> {
-  if (await postGameRow(session, game, points)) return;
+async function mirrorGameResult(session: SbSession, game: string, points: number): Promise<boolean> {
+  // OUTBOX FIRST, then flush (2026-12-28): the entry is durable in
+  // device storage BEFORE any network attempt, so closing the tab
+  // mid-request can no longer lose the row — the next sign-in /
+  // session restore / usage ping flushes it. Returns whether the
+  // shared record now holds it, so callers can surface a pending
+  // sync instead of swallowing the failure.
   enqueueOutbox(session, { kind: "game", game, points, subject: "", score: 0, total: 0 });
-  void flushOutbox(session);
+  await flushOutbox(session);
+  return loadOutbox(session.userId).length === 0;
 }
 
-/** Mirror one attempt summary to Supabase — verified, outbox-backed. */
-async function mirrorAttempt(session: SbSession, subject: string, score: number, total: number): Promise<void> {
-  if (await postAttemptRow(session, subject, score, total)) return;
+/** Mirror one attempt summary to Supabase — outbox-first, verified.
+ *  Returns true only when the row actually landed in Supabase. */
+async function mirrorAttempt(session: SbSession, subject: string, score: number, total: number): Promise<boolean> {
   enqueueOutbox(session, { kind: "attempt", game: "", points: 0, subject, score, total });
-  void flushOutbox(session);
+  await flushOutbox(session);
+  return loadOutbox(session.userId).length === 0;
 }
 
 // ---------- usage days against the live `day` column ----------
@@ -2944,34 +3044,32 @@ Object.assign(handlers, {
     };
     rows.push(attempt);
     saveAttempts(session.userId, rows);
-    void mirrorAttempt(session, attempt.subject, attempt.correct, attempt.total);
-    return { id: attempt.id };
+    // Awaited (bounded by the fetch budget): the result screen learns
+    // whether the shared record — the one the admin panel reads —
+    // actually holds this exam yet, and says so when it is still
+    // syncing instead of the failure being swallowed.
+    const synced = await mirrorAttempt(session, attempt.subject, attempt.correct, attempt.total);
+    return { id: attempt.id, synced };
   },
   listAttempts: async (args: Args) => {
     const session = await currentSession();
     if (!session) return { attempts: [], stats: statsOf([]) };
-    const all = [...loadAttempts(session.userId)].sort((a, b) => b.id - a.id);
     const limit = typeof args.limit === "number" ? args.limit : 30;
-    // The attempt HISTORY (with per-question detail) exists only on
-    // the device that sat the exam, but the headline stats merge
-    // with the account's shared totals (max per field) so the
-    // progress numbers match on every device. When the shared record
-    // is ahead, the average becomes the merged weighted average —
-    // the per-exam percentages behind it live on the other device.
-    const local = statsOf(all);
-    const remote = await fetchRemoteTotals(session);
-    const exams = Math.max(local.exams, remote.attemptsCount);
-    const questionsAnswered = Math.max(local.questionsAnswered, remote.examAnswered);
-    const correctTotal = Math.max(local.correctTotal, remote.examCorrect);
-    const stats = {
-      exams,
-      questionsAnswered,
-      correctTotal,
-      avgPct: questionsAnswered > local.questionsAnswered && questionsAnswered > 0
-        ? Math.round((correctTotal / questionsAnswered) * 1000) / 10
-        : local.avgPct,
-      bestPct: local.bestPct,
-    };
+    // History merges this device's full attempts with the account's
+    // shared Supabase summaries, so an exam sat on the student's
+    // other device still lists here (summary-only, hasDetail=false)
+    // instead of the history looking empty on a fresh device. The
+    // headline stats max-merge with the shared totals as before.
+    const [remote, attemptRows] = await Promise.all([
+      fetchRemoteTotals(session),
+      fetchAllRows(session, "attempts", "user_id,subject,score,total,created_at", 5000, `user_id=eq.${session.userId}`),
+    ]);
+    const all = mergeRemoteAttempts(loadAttempts(session.userId), attemptRows, session.userId);
+    const stats = mergedAttemptStats(all, {
+      exams: remote.attemptsCount,
+      questionsAnswered: remote.examAnswered,
+      correctAnswers: remote.examCorrect,
+    });
     return { attempts: all.slice(0, limit).map(attemptSummary), stats };
   },
   getAttempt: async (args: Args) => {
@@ -3777,10 +3875,11 @@ async function fetchAllRows(
   table: string,
   select: string,
   limit = 5000,
+  filter = "",
 ): Promise<Record<string, unknown>[]> {
   try {
     const res = await sbFetch(
-      `/rest/v1/${table}?select=${select}&limit=${limit}`,
+      `/rest/v1/${table}?select=${select}&limit=${limit}${filter ? `&${filter}` : ""}`,
       { method: "GET" },
       session.accessToken,
     );
@@ -4349,25 +4448,22 @@ Object.assign(handlers, {
     if (!row || !linkedIds.includes(row.id)) return empty;
     const local = loadAttempts(row.id);
     const limit = Math.min(100, Math.max(1, num(args.limit) || 30));
-    if (local.length > 0) {
-      const sorted = [...local].sort((a, b) => b.id - a.id);
-      return { student: publicUserFromRow(row), attempts: sorted.slice(0, limit).map(attemptSummary), stats: statsOf(local) };
-    }
-    const attemptRows = await fetchAllRows(session, "attempts", "user_id,subject,score,total,created_at");
+    // Local rows MERGE with the shared record (never shadow it):
+    // exams sat on the student's own device show here even when
+    // this device also holds local rows for the account.
+    const attemptRows = await fetchAllRows(session, "attempts", "user_id,subject,score,total,created_at", 5000, `user_id=eq.${row.id}`);
+    const merged = mergeRemoteAttempts(local, attemptRows, row.id);
     const mine = attemptRows.filter((r) => r.user_id === row.id);
-    const pseudo: LocalAttempt[] = mine.map((r, i) => {
-      const total = num(r.total);
-      const correct = num(r.score);
-      return {
-        id: i + 1, bankId: "", stage: "", grade: "", subject: String(r.subject ?? ""),
-        topic: null, mode: "exam", total, correct,
-        scorePct: total > 0 ? Math.round((correct / total) * 1000) / 10 : 0,
-        durationSec: 0, timeLimitSec: null,
-        createdAt: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
-        detail: [],
-      };
-    }).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-    return { student: publicUserFromRow(row), attempts: pseudo.slice(0, limit).map(attemptSummary), stats: statsOf(pseudo) };
+    const remoteTotals = {
+      exams: mine.length,
+      questionsAnswered: mine.reduce((s, r) => s + num(r.total), 0),
+      correctAnswers: mine.reduce((s, r) => s + num(r.score), 0),
+    };
+    return {
+      student: publicUserFromRow(row),
+      attempts: merged.slice(0, limit).map(attemptSummary),
+      stats: mergedAttemptStats(merged, remoteTotals),
+    };
   },
 
   // ----- official announcements & contests -----
@@ -4481,6 +4577,7 @@ Object.assign(handlers, {
           durationSec: 0,
           timeLimitSec: null,
           createdAt: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
+          hasDetail: false,
           userName: typeof r.user_id === "string" ? (nameOf.get(r.user_id) ?? null) : null,
         };
       });
@@ -4675,8 +4772,9 @@ Object.assign(handlers, {
     if (!target) return { ok: false, error: "user_not_found", deletedName: null };
     if (target.id === admin.session.userId) return { ok: false, error: "cannot_delete_self", deletedName: null };
     if (target.email === OWNER_ADMIN_EMAIL) return { ok: false, error: "owner_locked", deletedName: null };
-    const confirmName = typeof args.confirmName === "string" ? args.confirmName.trim() : "";
-    if (confirmName !== target.full_name) return { ok: false, error: "confirm_mismatch", deletedName: null };
+    // No name-typing gate (owner's request, 2026-12-28): the admin UI
+    // shows a clear warning naming the account with موافقة/رفض first.
+    // Own-account and owner-account protection above still apply.
     const uid = target.id;
     const session = admin.session;
     const sweeps: Array<[string, string]> = [
@@ -4773,25 +4871,13 @@ Object.assign(handlers, {
     // device; otherwise the dossier is built from the shared
     // Supabase summaries (subject/score/total per attempt).
     const local = loadAttempts(target.id);
-    let attempts: LocalAttempt[] = local;
-    if (local.length === 0) {
-      const attemptRows = await fetchAllRows(admin.session, "attempts", "user_id,subject,score,total,created_at");
-      attempts = attemptRows
-        .filter((r) => r.user_id === target.id)
-        .map((r, i) => {
-          const total = num(r.total);
-          const correct = num(r.score);
-          return {
-            id: i + 1, bankId: "", stage: "", grade: "", subject: String(r.subject ?? ""),
-            topic: null, mode: "exam", total, correct,
-            scorePct: total > 0 ? Math.round((correct / total) * 1000) / 10 : 0,
-            durationSec: 0, timeLimitSec: null,
-            createdAt: typeof r.created_at === "string" ? r.created_at : new Date().toISOString(),
-            detail: [],
-          };
-        });
-    }
-    const sorted = [...attempts].sort((a, b) => b.id - a.id || (a.createdAt < b.createdAt ? 1 : -1));
+    // Local rows MERGE with the shared Supabase record (never
+    // shadow it — see mergeRemoteAttempts): an exam the student
+    // sat on their own phone appears in this dossier even when
+    // the admin's device holds older local rows for the account.
+    const attemptRows = await fetchAllRows(admin.session, "attempts", "user_id,subject,score,total,created_at", 5000, `user_id=eq.${target.id}`);
+    const attempts = mergeRemoteAttempts(local, attemptRows, target.id);
+    const sorted = attempts;
     const localGames = loadGameResults(target.id);
     const totals = await fetchAccountTotals(admin.session);
     const t = totals.get(target.id);
@@ -4801,23 +4887,24 @@ Object.assign(handlers, {
       attempts.reduce((s, r) => s + r.correct, 0),
       t?.correctAnswers ?? 0,
     );
-    // Usage: local per-day rows when present, else Supabase rows.
+    // Usage: local per-day rows MERGED with Supabase rows (max per
+    // day, the same rule reconciliation uses) — local rows used to
+    // shadow the shared record entirely, hiding usage from the
+    // student's own device in this dossier.
     const localUsage = loadUsage(target.id);
-    let usageDays: { date: string; minutes: number }[] = [];
-    if (Object.keys(localUsage).length > 0) {
-      usageDays = Object.entries(localUsage)
-        .map(([date, minutes]) => ({ date, minutes }))
-        .sort((a, b) => b.date.localeCompare(a.date));
-    } else {
-      const usageRows = await fetchAllRows(admin.session, "usage_minutes", "user_id,day,minutes");
-      const byDay = new Map<string, number>();
-      for (const r of usageRows) {
-        if (r.user_id !== target.id) continue;
-        const day = typeof r.day === "string" ? r.day : "";
-        if (day) byDay.set(day, (byDay.get(day) ?? 0) + num(r.minutes));
-      }
-      usageDays = [...byDay.entries()].map(([date, minutes]) => ({ date, minutes })).sort((a, b) => b.date.localeCompare(a.date));
+    const usageRows = await fetchAllRows(admin.session, "usage_minutes", "user_id,day,minutes", 5000, `user_id=eq.${target.id}`);
+    const byDay = new Map<string, number>();
+    for (const r of usageRows) {
+      if (r.user_id !== target.id) continue;
+      const day = typeof r.day === "string" ? r.day : "";
+      if (day) byDay.set(day, (byDay.get(day) ?? 0) + num(r.minutes));
     }
+    for (const [date, minutes] of Object.entries(localUsage)) {
+      byDay.set(date, Math.max(byDay.get(date) ?? 0, minutes));
+    }
+    const usageDays = [...byDay.entries()]
+      .map(([date, minutes]) => ({ date, minutes }))
+      .sort((a, b) => b.date.localeCompare(a.date));
     const bySubject = new Map<string, { subject: string; grade: string; exams: number; questions: number; correct: number; pctSum: number; bestPct: number }>();
     for (const a of attempts) {
       const key = `${a.subject}|${a.grade}`;
@@ -4842,7 +4929,7 @@ Object.assign(handlers, {
     return {
       user: publicUserFromRow(target),
       attempts: sorted.slice(0, limit).map(attemptSummary),
-      stats: statsOf(attempts),
+      stats: mergedAttemptStats(attempts, t),
       details: {
         usageMinutes: usageDays.reduce((s, d) => s + d.minutes, 0),
         activeDays: usageDays.length,
@@ -7422,16 +7509,19 @@ async function finishExamChallengeSb(session: SbSession, row: SbRow): Promise<Sb
   if (!bothDone && !expired) return row;
   const answersRes = await sbTable(session, "exam_challenge_answers",
     `select=user_id,elapsed_ms&challenge_id=eq.${challengeId}&limit=100`);
-  const elapsedOf = (uuid: string) => answersRes.rows
+  // Unanswered questions carry a 60s penalty each in the speed
+  // tie-break, so not answering can never look like answering fast.
+  const elapsedOf = (uuid: string, answered: number) => answersRes.rows
     .filter((a) => str(a.user_id) === uuid)
-    .reduce((s, a) => s + num(a.elapsed_ms), 0);
+    .reduce((s, a) => s + num(a.elapsed_ms), 0) +
+    Math.max(0, 10 - answered) * 60_000;
   const cCorrect = num(row.challenger_correct);
   const oCorrect = num(row.opponent_correct);
   let winnerId: string | null = null;
   if (cCorrect !== oCorrect) winnerId = cCorrect > oCorrect ? str(row.challenger_id) : str(row.opponent_id);
   else {
-    const cElapsed = elapsedOf(str(row.challenger_id));
-    const oElapsed = elapsedOf(str(row.opponent_id));
+    const cElapsed = elapsedOf(str(row.challenger_id), num(row.challenger_answered));
+    const oElapsed = elapsedOf(str(row.opponent_id), num(row.opponent_answered));
     if (cElapsed !== oElapsed) winnerId = cElapsed < oElapsed ? str(row.challenger_id) : str(row.opponent_id);
   }
   const claim = await sbPatchRows(session, "exam_challenges", `id=eq.${challengeId}&status=eq.active`, {

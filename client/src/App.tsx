@@ -531,13 +531,11 @@ function StageCard({ stage, lang, onPick }: { stage: StageId; lang: Lang; onPick
 
 function AttemptRow({ attempt, lang, onOpen }: { attempt: AttemptSummary; lang: Lang; onOpen: () => void }) {
   const pct = Math.round(attempt.scorePct);
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`${subjectName(attempt.subject, lang)} — ${pct}%`}
-      className="flex w-full min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-start shadow-sm transition active:scale-[0.99]"
-    >
+  // Summary-only rows (exam sat on another device; per-question
+  // detail lives there) render as a plain row — tapping them used
+  // to open a review that could only fail to load.
+  const inner = (
+    <>
       <span
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-sm font-bold"
         style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
@@ -553,6 +551,20 @@ function AttemptRow({ attempt, lang, onOpen }: { attempt: AttemptSummary; lang: 
       <span className="shrink-0 text-sm font-bold" style={{ color: pctColor(attempt.scorePct) }}>
         {attempt.correct}/{attempt.total}
       </span>
+    </>
+  );
+  const rowClass = "flex w-full min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-start shadow-sm";
+  if (!attempt.hasDetail) {
+    return <div className={rowClass}>{inner}</div>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${subjectName(attempt.subject, lang)} — ${pct}%`}
+      className={`${rowClass} transition active:scale-[0.99]`}
+    >
+      {inner}
     </button>
   );
 }
@@ -2144,30 +2156,26 @@ function AdminPanel({
     onError: () => setMsg({ ok: false, text: t(lang, "authErrGeneric") }),
   });
 
-  // Permanent deletion flow (حذف نهائي): the account whose inline
-  // delete-confirm form is open, and the name typed into it — the
-  // delete button only arms when the typed name matches the
-  // account's name exactly, and the server re-checks the match.
+  // Permanent deletion flow (حذف نهائي): tapping delete opens a
+  // clear warning naming the account, with موافقة / رفض only — no
+  // name to type (owner's request, 2026-12-28). The server still
+  // refuses deleting your own account or the owner's account.
   const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
-  const [deleteConfirmName, setDeleteConfirmName] = useState("");
   const deleteErrText = (error: string | null) =>
     error === "cannot_delete_self"
       ? t(lang, "adminErrDeleteSelf")
       : error === "owner_locked"
         ? t(lang, "adminErrOwnerLocked")
-        : error === "confirm_mismatch"
-          ? t(lang, "adminErrConfirmMismatch")
-          : error === "delete_failed"
-            ? t(lang, "adminErrDeleteFailed")
-            : authErrText(lang, error);
+        : error === "delete_failed"
+          ? t(lang, "adminErrDeleteFailed")
+          : authErrText(lang, error);
   const deleteM = useMutation({
-    mutationFn: async (v: { userId: number; name: string; confirmName: string }) =>
-      await api.adminDeleteUser({ token, userId: v.userId, confirmName: v.confirmName }),
+    mutationFn: async (v: { userId: number; name: string }) =>
+      await api.adminDeleteUser({ token, userId: v.userId }),
     onSuccess: (res, v) => {
       if (res.ok) {
         setMsg({ ok: true, text: t(lang, "adminDeletedDone", { name: res.deletedName ?? v.name }) });
         setDeleteTargetId(null);
-        setDeleteConfirmName("");
         if (selectedId === v.userId) setSelectedId(null);
         if (detailsId === v.userId) setDetailsId(null);
         refreshAdminLists();
@@ -2685,37 +2693,32 @@ function AdminPanel({
               {u.id !== meId && (
                 <div className="mt-2.5">
                   {deleteTargetId === u.id ? (
-                    <div className="pop-in rounded-xl border-2 p-3" style={{ borderColor: "var(--bad)", background: "var(--bad-soft)" }}>
-                      <p className="text-sm font-bold leading-6" style={{ color: "var(--bad)" }}>{t(lang, "adminDeleteConfirmQ")}</p>
-                      <label htmlFor={`admin-delete-name-${u.id}`} className="mt-2 block text-xs font-bold" style={{ color: "var(--bad)" }}>
-                        {t(lang, "adminDeleteTypeName", { name: u.name })}
-                      </label>
-                      <input {...FIELDS.adminDeleteUser.confirmName} id={`admin-delete-name-${u.id}`} type="text" value={deleteConfirmName}
-                        onChange={(e) => setDeleteConfirmName(e.target.value)}
-                        placeholder={u.name}
-                        autoComplete="off"
-                        className="mt-1.5 min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-accent" />
+                    <div className="pop-in rounded-xl border-2 p-3" role="alertdialog" aria-label={t(lang, "adminDelete")}
+                      style={{ borderColor: "var(--bad)", background: "var(--bad-soft)" }}>
+                      <p className="text-sm font-bold leading-6" style={{ color: "var(--bad)" }}>
+                        {t(lang, "adminDeleteConfirmQ", { name: u.name })}
+                      </p>
                       {isStaticEdition() && (
                         <p className="mt-2 text-xs leading-5 text-dim">{t(lang, "adminDeleteAuthNote")}</p>
                       )}
                       <div className="mt-2 flex gap-2">
-                        <button type="button" disabled={deleteM.isPending || deleteConfirmName.trim() !== u.name}
-                          onClick={() => { setMsg(null); deleteM.mutate({ userId: u.id, name: u.name, confirmName: deleteConfirmName.trim() }); }}
+                        <button type="button" disabled={deleteM.isPending}
+                          onClick={() => { setMsg(null); deleteM.mutate({ userId: u.id, name: u.name }); }}
                           className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl px-3 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50"
                           style={{ background: "var(--bad)" }}>
                           {deleteM.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                           {t(lang, "adminDeleteConfirm")}
                         </button>
-                        <button type="button"
-                          onClick={() => { setDeleteTargetId(null); setDeleteConfirmName(""); }}
-                          className="min-h-11 shrink-0 rounded-xl border border-line bg-surface px-3 text-sm font-bold text-ink transition active:scale-95">
-                          {t(lang, "cancel")}
+                        <button type="button" disabled={deleteM.isPending}
+                          onClick={() => setDeleteTargetId(null)}
+                          className="min-h-11 flex-1 rounded-xl border border-line bg-surface px-3 text-sm font-bold text-ink transition active:scale-95 disabled:opacity-50">
+                          {t(lang, "adminDeleteReject")}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <button type="button"
-                      onClick={() => { setMsg(null); setDeleteTargetId(u.id); setDeleteConfirmName(""); setBanTargetId(null); }}
+                      onClick={() => { setMsg(null); setDeleteTargetId(u.id); setBanTargetId(null); }}
                       className="flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-bold text-white transition active:scale-95"
                       style={{ background: "var(--bad)" }}>
                       <Trash2 className="h-4 w-4" /> {t(lang, "adminDelete")}
@@ -4116,11 +4119,17 @@ export function App() {
     onError: () => setStartError(true),
   });
 
+  // Whether the just-finished exam is still syncing to the shared
+  // record (the one the admin panel reads) — shown on the result
+  // screen instead of the sync state being swallowed.
+  const [resultSyncPending, setResultSyncPending] = useState(false);
   const recordAttemptM = useMutation({
     mutationFn: async (args: Parameters<typeof api.recordAttempt>[0]) => await api.recordAttempt(args),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      setResultSyncPending(data.synced === false);
       void queryClient.invalidateQueries({ queryKey: ["attempts"] });
     },
+    onError: () => setResultSyncPending(true),
   });
 
   // Anti-cheat reporting: fire-and-forget — the event matters server-side
@@ -4137,6 +4146,7 @@ export function App() {
     const detail: DetailItem[] = s.questions.map((q, i) => ({ ...q, chosen: s.answers[i] ?? null }));
     const correct = detail.filter((d) => d.chosen === d.answer).length;
     const durationSec = Math.max(1, Math.round((Date.now() - s.startedAt) / 1000));
+    setResultSyncPending(false);
     recordAttemptM.mutate({
       token: tokenRef.current ?? undefined,
       bankId: s.bankId,
@@ -7759,6 +7769,11 @@ export function App() {
             <p className="mt-2 flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }}>
               <ShieldAlert className="h-4 w-4 shrink-0" />
               {t(lang, "cheatResultLine", { n: result.cheatCount })}
+            </p>
+          )}
+          {resultSyncPending && (
+            <p className="mt-2 max-w-md rounded-2xl px-3 py-2 text-center text-sm font-bold leading-6" style={{ background: "var(--gold-soft)", color: "var(--gold)" }}>
+              {t(lang, "attemptSyncPending")}
             </p>
           )}
           <div className="mt-6">

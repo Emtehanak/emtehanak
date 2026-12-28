@@ -725,7 +725,12 @@ async function settleTwo(game: TwoGame, userId: string): Promise<void> {
     const [a, b] = [rows[0]!, rows[1]!];
     if (a.score !== b.score) game.winnerId = a.score > b.score ? a.player.userId : b.player.userId;
     else if (a.correct !== b.correct) game.winnerId = a.correct > b.correct ? a.player.userId : b.player.userId;
-    else if (a.totalElapsedMs !== b.totalElapsedMs) game.winnerId = a.totalElapsedMs < b.totalElapsedMs ? a.player.userId : b.player.userId;
+    else {
+      // Unanswered questions count the full question time: a player
+      // who never answered must not win the speed tie-break at 0 ms.
+      const eff = (r: typeof a) => r.totalElapsedMs + Math.max(0, cfg.count - r.answered) * cfg.seconds * 1000;
+      if (eff(a) !== eff(b)) game.winnerId = eff(a) < eff(b) ? a.player.userId : b.player.userId;
+    }
   }
   if (!game.settled && hooks) {
     const opp = rows.find((r) => r.player.userId !== userId);
