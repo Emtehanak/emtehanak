@@ -258,6 +258,21 @@ const stats = build("stats", [
   ["correlation", "الارتباط", "Correlation", "علاقة بين متغيرين تتغير فيها قيمهما معاً: طردي إذا زادا معاً، وعكسي إذا زاد أحدهما ونقص الآخر.", "A relationship between two variables moving together: positive if both rise, negative if one rises as the other falls.", "بين ساعات المذاكرة والدرجات ارتباط طردي غالباً.", "Study hours and marks usually have a positive correlation."],
 ]);
 
+const national = build("national", [
+  ["citizenship", "المواطنة", "Citizenship", "علاقة بين الفرد والدولة يحددها الدستور والقانون وتقوم على حقوق وواجبات متبادلة دون تمييز.", "A relationship between the individual and the state, defined by the constitution and law, built on mutual rights and duties without discrimination.", "حصول المواطن على التعليم مقابل احترامه للقانون ودفعه الضرائب.", "A citizen receives education in return for respecting the law and paying taxes."],
+  ["civil-state", "الدولة المدنية", "Civil State", "دولة تقوم على المواطنة وسيادة القانون والمساواة بين جميع المواطنين دون تمييز.", "A state built on citizenship, the rule of law and equality among all citizens without discrimination.", "تمتع جميع المواطنين بحقوقهم بغض النظر عن الدين أو الجنس.", "All citizens enjoy their rights regardless of religion or gender."],
+  ["human-rights", "حقوق الإنسان", "Human Rights", "حقوق يتمتع بها كل إنسان لمجرد كونه إنسانًا، وهي عالمية وغير قابلة للتصرف أو التجزئة.", "Rights every person enjoys simply for being human; they are universal, inalienable and indivisible.", "حق كل طفل في التعليم والحياة الكريمة في أي دولة.", "Every child's right to education and a dignified life in any country."],
+  ["digital-citizenship", "المواطنة الرقمية", "Digital Citizenship", "الاستخدام المسؤول والأخلاقي والآمن للتكنولوجيا والإنترنت واحترام خصوصية الآخرين.", "The responsible, ethical and safe use of technology and the internet, respecting others' privacy.", "التحقق من صحة الخبر قبل مشاركته على مواقع التواصل.", "Checking a news item's accuracy before sharing it on social media."],
+  ["volunteering", "العمل التطوعي", "Voluntary Work", "جهد يقدمه الفرد أو الجماعة لخدمة المجتمع دون مقابل مادي.", "Effort offered by an individual or group to serve society without material reward.", "مشاركة الطلاب في حملة تشجير الحي دون أجر.", "Students joining a neighbourhood tree-planting campaign unpaid."],
+  ["civil-society", "منظمات المجتمع المدني", "Civil Society Organisations", "منظمات غير حكومية وغير هادفة للربح تعمل لخدمة المجتمع وتنميته كالجمعيات الأهلية والنقابات.", "Non-governmental, non-profit organisations serving and developing society, such as NGOs and unions.", "جمعية أهلية تقدم دروس تقوية مجانية للطلاب الفقراء.", "An NGO offering free tutoring to poor students."],
+  ["constitution", "الدستور", "Constitution", "القانون الأعلى في الدولة الذي يحدد نظام الحكم وسلطاتها وحقوق المواطنين وحرياتهم.", "The supreme law of the state, defining the system of government, its powers, and citizens' rights and freedoms.", "نص دستور مصر 2014 على أن الشعب مصدر السلطات.", "Egypt's 2014 constitution states that the people are the source of powers."],
+  ["rule-of-law", "سيادة القانون", "Rule of Law", "خضوع جميع الأفراد والسلطات للقانون دون استثناء، فلا أحد فوق القانون.", "Everyone, individuals and authorities alike, is subject to the law; no one is above it.", "محاسبة المسؤول والمواطن العادي بنفس القواعد القانونية.", "Holding an official and an ordinary citizen to the same legal rules."],
+  ["democracy", "الديمقراطية", "Democracy", "نظام حكم يقوم على مشاركة الشعب في اختيار حكامه وإدارة شؤون بلده بحرية.", "A system of government based on the people's free participation in choosing their rulers and running their country.", "انتخاب الشعب لأعضاء البرلمان ورئيس الدولة بحرية.", "The people freely electing parliament members and the president."],
+  ["political-party", "الحزب السياسي", "Political Party", "تنظيم سياسي يضم أفرادًا يتفقون على برنامج ويسعون للوصول إلى الحكم بالوسائل الديمقراطية.", "A political organisation of people who agree on a programme and seek power through democratic means.", "حزب يقدم برنامجًا اقتصاديًا وينافس في الانتخابات البرلمانية.", "A party presenting an economic programme and competing in parliamentary elections."],
+  ["political-participation", "المشاركة السياسية", "Political Participation", "إسهام المواطن في الحياة السياسية بالتصويت والترشح والعضوية الحزبية والنقابية.", "A citizen's contribution to political life through voting, candidacy, and party or union membership.", "تصويت المواطن في الانتخابات وانضمامه لحزب أو نقابة.", "A citizen voting in elections and joining a party or union."],
+  ["separation-of-powers", "الفصل بين السلطات", "Separation of Powers", "توزيع سلطات الدولة بين التشريعية والتنفيذية والقضائية مع رقابة متبادلة لمنع الاستبداد.", "Dividing state powers among legislative, executive and judicial branches with mutual oversight to prevent tyranny.", "البرلمان يشرّع، والحكومة تنفّذ، والقضاء يفصل في المنازعات.", "Parliament legislates, the government executes, and the judiciary settles disputes."],
+]);
+
 export const ALL_TERMS: TermEntry[] = [
   ...arabic,
   ...english,
@@ -274,6 +289,7 @@ export const ALL_TERMS: TermEntry[] = [
   ...psychology,
   ...lang2,
   ...stats,
+  ...national,
 ];
 
 /** Terms of one subject, in curriculum order. */

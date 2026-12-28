@@ -281,6 +281,13 @@
       "when": 1796575000615,
       "tag": "0040_daily_rewards_one_claim_per_day",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1798479089433,
+      "tag": "0041_national_education_curriculum_fact",
+      "breakpoints": true
     }
   ]
 }

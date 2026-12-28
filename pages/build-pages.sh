@@ -8,7 +8,7 @@
 #   site/index.html      the app shell (with the static-edition flag set)
 #   site/assets/…        the built client bundle (relative paths, so the
 #                        site works under the /emtehanak/ project path)
-#   site/banks/*.json    the 86 question banks + the Qur'an file, fetched
+#   site/banks/*.json    the 88 question banks + the Qur'an file, fetched
 #                        by the browser on demand (one file per exam)
 #   site/404.html        SPA fallback (a copy of index.html)
 #   site/.nojekyll       stop GitHub Pages from running Jekyll

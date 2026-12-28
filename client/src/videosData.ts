@@ -18,6 +18,9 @@
 // the player now sends the site origin. Any candidate that failed
 // the embed check was dropped, never shipped.
 //
+// +4 التربية الوطنية revisions (sec2 term1/term2, sec3 x2) added
+// 2026-12-28, same embed verification.
+//
 // Curation: YouTube search per grade/subject slot (Arabic queries,
 // EG locale); lesson slots keep only شرح/درس titles (مراجعة / حل
 // امتحان / ليلة الامتحان titles are excluded from lessons and live
@@ -67,6 +70,10 @@ export const VIDEOS: VideoItem[] = [
   {"cat": "revisions", "grade": "sec2", "stage": "الثانوي", "subject": "الفيزياء", "id": "RPngLxMc_4k", "title": "مراجعة الفيزياء كامله ليله الامتحان ٢٠٢٧ _ مراجعه المنهج كامل في محاضره واحده-فيزياء ٢ث |متبقاش جهاز", "lesson": "مراجعة الفيزياء كامله ليله الامتحان ٢٠٢٧ _ مراجعه المنهج كامل في محاضره واحده-فيزياء ٢ث", "channel": "متبقاش جهاز"},
   {"cat": "revisions", "grade": "sec3", "stage": "الثانوي", "subject": "الرياضيات", "id": "kPI-X5f5w8g", "title": "🔥 ليلة الامتحان في الرياضيات البحتة 2026 | المراجعة النهائية | الصف الثالث الثانوي", "lesson": "ليلة الامتحان في الرياضيات البحتة 2026", "channel": "Just Math"},
   {"cat": "revisions", "grade": "sec3", "stage": "الثانوي", "subject": "الفيزياء", "id": "SaRH-0LhTVM", "title": "مراجعة ليالي الإمتحان الفيزياء الحديثه في فيديو واحد ✅️فيزياء تالته ثانوي 2026 ملخص شامل ", "lesson": "مراجعة ليالي الإمتحان الفيزياء الحديثه في فيديو واحد ✅️فيزياء تالته ثانوي 2026 ملخص شامل", "channel": "Ahmed Fayez - أحمد فايز  ( FayzX )"},
+  {"cat": "revisions", "grade": "sec2", "stage": "الثانوي", "subject": "التربية الوطنية", "id": "t18FkzP_wgU", "title": "مراجعة ليلة الامتحان | المواطنة وحقوق الإنسان | تانية ثانوي | الترم الاول | المنهج كامل 2025", "lesson": "مراجعة ليلة الامتحان المواطنة وحقوق الإنسان — الترم الأول", "channel": "طه رمضان _ فلسفة وعلم نفس "},
+  {"cat": "revisions", "grade": "sec2", "stage": "الثانوي", "subject": "التربية الوطنية", "id": "0aHS56iVkkM", "title": "مراجعة ليلة الامتحان | المواطنة وحقوق الإنسان | تانية ثانوي | الترم الثاني | 2026", "lesson": "مراجعة ليلة الامتحان المواطنة وحقوق الإنسان — الترم الثاني", "channel": "طه رمضان _ فلسفة وعلم نفس "},
+  {"cat": "revisions", "grade": "sec3", "stage": "الثانوي", "subject": "التربية الوطنية", "id": "hdYfJKAYkzs", "title": "مراجعه تربيه وطنيه تالته ثانوي 2026 - مراجعة المنهج كامل", "lesson": "مراجعة المنهج كامل — التربية الوطنية", "channel": "هنذاكر أونلاين "},
+  {"cat": "revisions", "grade": "sec3", "stage": "الثانوي", "subject": "التربية الوطنية", "id": "9xb7xQ6gxD4", "title": "مراجعة تربية وطنية تالته ثانوي 2026_لن يخرج عنها الإمتحان | مستر أحمد سعيد", "lesson": "مراجعة ليلة الامتحان — التربية الوطنية", "channel": "مستر أحمد سعيد"},
   {"cat": "languages", "grade": "de", "stage": "لغات", "subject": "الألمانية", "id": "kolo85cQdxo", "title": "أول درس لك في الألمانية (A1): قل \"Hallo\" وعرف بنفسك بسهولة!", "lesson": "أول درس لك في الألمانية (A1): قل \"Hallo\" وعرف بنفسك بسهولة!", "channel": "Nexa_Deutsch"},
   {"cat": "languages", "grade": "de", "stage": "لغات", "subject": "الألمانية", "id": "ksDYRyXG0A8", "title": "A1 تعلم الألمانية من الصفر - الدرس 1 {الحروف}", "lesson": "A1 تعلم الألمانية من الصفر - الدرس 1 {الحروف}", "channel": "Deutsch mit Mira"},
   {"cat": "languages", "grade": "de", "stage": "لغات", "subject": "الألمانية", "id": "Hpdpj3BdSFw", "title": "الماني من الصفر - الدرس الاول", "lesson": "الماني من الصفر - الدرس الاول", "channel": "Muhammed Gomaa - المدرب"},

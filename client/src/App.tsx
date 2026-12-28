@@ -15,7 +15,7 @@ CircuitBoard, Clapperboard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu,
 Gauge, Hand, Heart, Hexagon, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, Layers, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Podcast, Sigma, Sprout,
 Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, ScanSearch, Search, ScrollText, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, ShieldPlus, Sparkles, Speech, SpellCheck, Star, Sun, Timer,
-ThermometerSun, TrafficCone, TrainFront, Fish, FerrisWheel, Snowflake, Ship, Dam, Wind, Trash2, TrendingUp, Triangle, Trophy, Type, Upload, UserRound, Users, Volume2, Vote, Wallet, Waves, X, Zap, Volleyball, Ambulance, Shirt, PawPrint, Orbit, Pyramid, TreePalm, Biohazard, Drama, Car,
+ThermometerSun, TrafficCone, TrainFront, Fish, FerrisWheel, Flag, Snowflake, Ship, Dam, Wind, Trash2, TrendingUp, Triangle, Trophy, Type, Upload, UserRound, Users, Volume2, Vote, Wallet, Waves, X, Zap, Volleyball, Ambulance, Shirt, PawPrint, Orbit, Pyramid, TreePalm, Biohazard, Drama, Car,
 } from "lucide-react";
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
 import { QuestsScreen, SocialScreen, TournamentScreen } from "./Social";
@@ -276,7 +276,7 @@ const SUBJECT_ICONS: Record<string, typeof BookOpen> = {
   arabic: BookOpen, english: Languages, math: Calculator, religion: MoonStar,
   science: Microscope, social: MapIcon, biology: Dna, chemistry: FlaskConical,
   physics: Atom, history: Landmark, geography: Globe, philosophy: Lightbulb,
-  psychology: Brain, lang2: Languages, stats: BarChart3,
+  psychology: Brain, lang2: Languages, stats: BarChart3, national: Flag,
 };
 
 const SESSION_KEY = "emtehanak.session.v1";
