@@ -1242,7 +1242,7 @@ const dict = {
   aiSettingsBtn: { ar: "مصدر الذكاء الاصطناعي", en: "AI source" },
   aiSettingsTitle: { ar: "مصدر إجابات المساعد", en: "Where the assistant's answers come from" },
   aiSourceAuto: { ar: "تلقائي (موصى به)", en: "Automatic (recommended)" },
-  aiSourceAutoDesc: { ar: "المساعد بيجاوب على أي سؤال زي مساعد ذكي حقيقي: خادم المنصة لو متاح، وإلا Gemini بمفتاحك لو حاطه، وإلا خدمة ذكاء مجانية، والمحلي بس لو مفيش إنترنت.", en: "The assistant answers any question like a real AI chat: the platform server when available, else Gemini with your key if you saved one, else a free AI service, and the local assistant only when offline." },
+  aiSourceAutoDesc: { ar: "المساعد بيجاوب على أي سؤال زي مساعد ذكي حقيقي: خادم المنصة لو متاح، وإلا Gemini بمفتاحك لو حاطه، وإلا خدمة ذكاء مجانية، والمحلي بس لو مفيش إنترنت. والكاميرا السحرية وتصوير الأسئلة بيشتغلوا من غير أي مفتاح.", en: "The assistant answers any question like a real AI chat: the platform server when available, else Gemini with your key if you saved one, else a free AI service, and the local assistant only when offline. The magic camera and photo questions work with no key at all." },
   aiSourceServer: { ar: "خادم المنصة", en: "Platform server" },
   aiSourceServerDesc: { ar: "المساعد الأصلي بخادم المنصة — متاح في نسخة الخادم بس. لكن الصوت الطبيعي شغال هنا في الموقع: المساعد والأسئلة والشروحات بتتقال بصوت عربي مصري طبيعي، وخدمة الذكاء المجانية أو Gemini بيجاوبوا بدل مساعد الخادم.", en: "The original server assistant — hosted edition only. But the natural voice works here on the site: the assistant, questions and explanations are spoken in a natural Egyptian Arabic voice, and the free AI service or Gemini answers in the server assistant's place." },
   aiSourceLocal: { ar: "المساعد المحلي (في المتصفح)", en: "Local assistant (in the browser)" },
@@ -1264,7 +1264,7 @@ const dict = {
   aiBadgeLocal: { ar: "من المساعد المحلي", en: "From the local assistant" },
   aiBadgeGemini: { ar: "من Gemini", en: "From Gemini" },
   aiBadgeFree: { ar: "من المساعد الذكي", en: "From the smart assistant" },
-  aiPhotoNeedsGemini: { ar: "تصوير الأسئلة في النسخة دي محتاج مفتاح Gemini (من إعدادات المساعد) — أو اكتب السؤال نصيًا والمساعد الذكي هيشرحه على طول.", en: "Photo questions in this edition need a Gemini key (in the assistant settings) — or type the question and the smart assistant will explain it right away." },
+  aiPhotoNeedsGemini: { ar: "تعذّرت قراءة الصورة دلوقتي — صوّر السؤال من قريب وبإضاءة أحسن وحاول تاني، أو اكتبه نصيًا والمساعد الذكي هيشرحه على طول.", en: "Could not read the photo right now — shoot the question closer in better light and try again, or type it and the smart assistant will explain it right away." },
   aiBrowserVoiceNote: { ar: "الصوت هنا صوت طبيعي (عصبي) بييجي من خدمة قراءة صوتية مجانية على الإنترنت — بصوت عربي مصري طبيعي — ولو الخدمة مش متاحة على شبكتك بيشتغل صوت جهازك بدلها، والإجابة المكتوبة موجودة دايمًا.", en: "Here the voice is a natural neural voice streamed from a free read-aloud service (a natural Egyptian Arabic voice); if that service is unreachable on your network, your device's own voice takes over, and the written answer is always there." },
   // ---- learning path (المسار التعليمي) ----
   pathTitle: { ar: "مساري التعليمي", en: "My Learning Path" },

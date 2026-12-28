@@ -227,7 +227,7 @@ export function AssistantWidget({ lang, token, user }: {
       celebrate(res);
     },
     onError: (e) => {
-      if (e instanceof Error && e.message === "photo_needs_gemini") setPhotoNeedsGemini(true);
+      if (e instanceof Error && e.message === "photo_unavailable") setPhotoNeedsGemini(true);
       else setFailed(true);
       setMood("wave");
     },

@@ -1254,20 +1254,338 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
 }
 
 export interface PhotoAskArgs {
-  token: string;
+  token: string | null;
   lang: Lang;
   subjectId: string;
   note?: string;
   imageMime: "image/jpeg" | "image/png";
   imageData: string;
+  /** object = magic-camera recognition; sign = sign-language check;
+   *  question (default) = photograph-a-question. Only object mode has
+   *  an on-device label fallback (a label can't read a question). */
+  mode?: "question" | "object" | "sign";
+}
+
+/** The instruction sent with the photo, per mode — shared by every
+ *  vision engine so the answer shape is the same whoever reads it. */
+function photoInstruction(args: PhotoAskArgs): string {
+  const ar = args.lang === "ar";
+  const subjectLabel = args.subjectId ? subjectName(args.subjectId, args.lang) : "";
+  const head = [
+    subjectLabel ? (ar ? `المادة: ${subjectLabel}` : `Subject: ${subjectLabel}`) : "",
+    args.note ? (ar ? `ملحوظة الطالب: ${args.note}` : `Student note: ${args.note}`) : "",
+  ].filter(Boolean);
+  if (args.mode === "object" || args.mode === "sign") {
+    // The caller's note already carries the full recognition task.
+    return head.join("\n") || (ar ? "اتعرف على اللي في الصورة واشرحه ببساطة." : "Recognise what is in the photo and explain it simply.");
+  }
+  return [
+    ...head,
+    ar
+      ? "الصورة فيها سؤال من كتاب الطالب. أولاً اكتب نص السؤال المقروء وحده بين علامتي تنصيص في أول سطر بصيغة: السؤال: «...» ثم اشرحه خطوة بخطوة ببساطة وبمثال، ولو فيه اختيارات حدّد الصحيحة وقول ليه. لو الصورة مش واضحة قول كده بلطف واطلب صورة أوضح."
+      : "The photo shows a question from the student's book. First write the recognized question text alone on the first line as: Question: \"...\" then explain it step by step, simply, with an example; if it has choices, name the correct one and say why. If the photo is unclear, say so gently and ask for a clearer photo.",
+  ].filter(Boolean).join("\n");
+}
+
+/** Splits the recognized question out of a question-mode answer's
+ *  first line, mirroring the server action's { questionText, answer }. */
+function finishPhotoAnswer(raw: string, args: PhotoAskArgs, source: AiUsedSource): AiAnswer {
+  if (args.mode !== "object" && args.mode !== "sign") {
+    const firstLine = raw.split("\n")[0] ?? "";
+    const m = /(?:السؤال|Question)\s*[:：]\s*[«"](.+)[»"]/.exec(firstLine);
+    if (m?.[1]) {
+      return {
+        answer: organizeAnswer(raw.slice(firstLine.length).trim() || raw, args.note ?? ""),
+        questionText: m[1].trim(),
+        source,
+      };
+    }
+  }
+  return { answer: organizeAnswer(raw, args.note ?? ""), source };
+}
+
+// ---------- free vision endpoint (التعرف على الصور من غير مفتاح) ----------
+//
+// The magic camera must work for EVERY student with NO key (owner,
+// 2026-12-28: «مش عايزها محتاجة مفتاح عايزها تشتغل عادي»). Pollinations'
+// classic API is text-only now (vision:false, 16k-char cap — verified
+// live), so the free vision attempt goes to OVHcloud AI Endpoints'
+// anonymous OpenAI-compatible API (CORS *, vision models, no key;
+// anonymous calls are rate-limited per network, so a 429 simply moves
+// the chain to the on-device recogniser below). A student's own Gemini
+// key remains an optional enhancement in the chain — never a gate.
+
+const FREE_VISION_BASE = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1";
+const FREE_VISION_MODELS = [
+  "qwen3-vl-30b-a3b",
+  "Qwen2.5-VL-72B-Instruct",
+  "Mistral-Small-3.2-24B-Instruct-2506",
+];
+
+async function answerWithFreeVision(args: PhotoAskArgs): Promise<AiAnswer> {
+  const system = assistantSystem({
+    token: args.token ?? "", lang: args.lang, question: args.note ?? "", grade: "", subjectId: args.subjectId,
+  });
+  const userText = photoInstruction(args);
+  for (const model of FREE_VISION_MODELS) {
+    try {
+      const res = await fetchWithTimeout(`${FREE_VISION_BASE}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          max_tokens: 700,
+          temperature: 0.35,
+          messages: [
+            { role: "system", content: system },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: userText },
+                { type: "image_url", image_url: { url: `data:${args.imageMime};base64,${args.imageData}` } },
+              ],
+            },
+          ],
+        }),
+      }, 55_000);
+      if (!res.ok) continue;
+      const body = (await res.json().catch(() => null)) as {
+        choices?: { message?: { content?: string } }[];
+      } | null;
+      const text = cleanFreeAiAnswer((body?.choices?.[0]?.message?.content ?? "")
+        .replace(/<think>[\s\S]*?<\/think>/gi, "").trim());
+      if (text.length < 25 || looksLikeFreeAiError(text)) continue;
+      return finishPhotoAnswer(text, args, "free");
+    } catch { /* next model / next engine in the chain */ }
+  }
+  throw new Error("free_vision_unavailable");
+}
+
+// ---------- on-device recognition (التعرف على الجهاز نفسه) ----------
+//
+// The guaranteed no-key fallback for the magic camera: MobileNet
+// (TensorFlow.js) classifies the photo ON the student's device — no
+// key, no account, the photo never leaves the phone for this step —
+// and the free text assistant then explains the recognised label and
+// links it to the curriculum. If even the text endpoint is down, a
+// built-in organized explanation for common objects is shown. The
+// libraries load lazily from CDN only when this fallback runs, so
+// they cost nothing on normal opens.
+
+interface OnDeviceLabel { label: string; prob: number }
+
+const scriptLoads = new Map<string, Promise<void>>();
+function loadScriptOnce(src: string): Promise<void> {
+  let pending = scriptLoads.get(src);
+  if (!pending) {
+    pending = new Promise<void>((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = src;
+      el.async = true;
+      el.onload = () => resolve();
+      el.onerror = () => { scriptLoads.delete(src); reject(new Error("script_load_failed")); };
+      document.head.appendChild(el);
+    });
+    scriptLoads.set(src, pending);
+  }
+  return pending;
+}
+
+interface MobileNetModel {
+  classify: (img: HTMLImageElement, topk?: number) => Promise<{ className: string; probability: number }[]>;
+}
+let mobileNetPromise: Promise<MobileNetModel> | null = null;
+function loadMobileNet(): Promise<MobileNetModel> {
+  if (!mobileNetPromise) {
+    mobileNetPromise = (async () => {
+      await loadScriptOnce("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js");
+      await loadScriptOnce("https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js");
+      const w = window as unknown as {
+        mobilenet?: { load: (opts: { version: number; alpha: number }) => Promise<MobileNetModel> };
+      };
+      if (!w.mobilenet) throw new Error("mobilenet_missing");
+      return w.mobilenet.load({ version: 2, alpha: 1.0 });
+    })().catch((e: unknown) => { mobileNetPromise = null; throw e; });
+  }
+  return mobileNetPromise;
+}
+
+function loadPhotoImage(args: PhotoAskArgs): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("image_load_failed"));
+    img.src = `data:${args.imageMime};base64,${args.imageData}`;
+  });
+}
+
+/** Dominant colour names of the photo (sampled on-device), so the
+ *  explanation can mention the real colours the student sees. */
+function dominantColours(img: HTMLImageElement, lang: Lang): string[] {
+  try {
+    const size = 48;
+    const canvas = document.createElement("canvas");
+    canvas.width = size; canvas.height = size;
+    const cx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!cx) return [];
+    cx.drawImage(img, 0, 0, size, size);
+    const data = cx.getImageData(0, 0, size, size).data;
+    const buckets = new Map<string, number>();
+    const name = (r: number, g: number, b: number): [string, string] => {
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      if (max > 225 && max - min < 28) return ["أبيض", "white"];
+      if (max < 45) return ["أسود", "black"];
+      if (max - min < 26) return max > 150 ? ["رمادي فاتح", "light grey"] : ["رمادي", "grey"];
+      if (r > 150 && g > 110 && b < 90 && r >= g) return ["ذهبي", "gold"];
+      if (r >= g && r >= b) return g > 110 ? ["برتقالي", "orange"] : ["أحمر", "red"];
+      if (g >= r && g >= b) return ["أخضر", "green"];
+      if (b >= r && b >= g) return r > 110 ? ["بنفسجي", "purple"] : ["أزرق", "blue"];
+      return ["بني", "brown"];
+    };
+    for (let i = 0; i < data.length; i += 16) {
+      const [arName, enName] = name(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
+      const key = lang === "ar" ? arName : enName;
+      buckets.set(key, (buckets.get(key) ?? 0) + 1);
+    }
+    return [...buckets.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+  } catch {
+    return [];
+  }
+}
+
+/** Arabic names + a one-line lesson link for the objects a student is
+ *  most likely to point the magic camera at (ImageNet label keys). */
+const LABEL_AR: Record<string, { ar: string; whatAr: string; whatEn: string; lessonAr: string; lessonEn: string }> = {
+  "vase": { ar: "فازة (مزهرية)", whatAr: "وعاء مزخرف بنحط فيه الورد والزينة، غالبًا من الخزف أو الزجاج أو المعدن.", whatEn: "A decorated vessel for flowers, usually ceramic, glass or metal.", lessonAr: "الخزف والزجاج من دروس المواد وخواصها، وشكلها المتناسق من الهندسة والتماثل.", lessonEn: "Ceramics and glass link to materials and their properties; its symmetry links to geometry." },
+  "flowerpot": { ar: "قصيص زرع", whatAr: "وعاء بنزرع فيه النباتات وبيحتفظ بالتربة والمية.", whatEn: "A pot that holds soil and water for a plant.", lessonAr: "نمو النبات والبناء الضوئي في العلوم.", lessonEn: "Plant growth and photosynthesis in science." },
+  "coffee mug": { ar: "مج (كوباية)", whatAr: "كوباية بمقبض بنشرب فيها المشروبات السخنة، والمقبض بيحمينا من الحرارة.", whatEn: "A handled cup for hot drinks; the handle protects your hand from heat.", lessonAr: "انتقال الحرارة والعوازل في العلوم.", lessonEn: "Heat transfer and insulators in science." },
+  "teapot": { ar: "براد شاي", whatAr: "وعاء لغلي المية وتقديم الشاي، شكله بيساعد على صب المية من غير ما تقع.", whatEn: "A vessel for brewing and pouring tea.", lessonAr: "غليان المية وحالات المادة في العلوم.", lessonEn: "Boiling water and states of matter in science." },
+  "water bottle": { ar: "زجاجة مية", whatAr: "زجاجة لحفظ المية ونقلها، غالبًا بلاستيك أو معدن.", whatEn: "A bottle for carrying water, usually plastic or metal.", lessonAr: "ترشيد المية وإعادة التدوير في العلوم والدراسات.", lessonEn: "Water saving and recycling in science." },
+  "wine bottle": { ar: "زجاجة", whatAr: "زجاجة طويلة العنق لحفظ السوائل.", whatEn: "A long-necked bottle for liquids.", lessonAr: "صناعة الزجاج من الرمل في العلوم.", lessonEn: "Glass made from sand, in science." },
+  "beer bottle": { ar: "زجاجة", whatAr: "زجاجة لحفظ المشروبات.", whatEn: "A bottle for drinks.", lessonAr: "صناعة الزجاج وإعادة التدوير.", lessonEn: "Glass-making and recycling." },
+  "pop bottle": { ar: "زجاجة مشروب غازي", whatAr: "زجاجة بلاستيك للمشروبات الغازية، الغاز المضغوط جواها بيعمل الفوران.", whatEn: "A plastic soda bottle; pressurised gas makes the fizz.", lessonAr: "الغازات والضغط في العلوم.", lessonEn: "Gases and pressure in science." },
+  "book jacket": { ar: "كتاب", whatAr: "كتاب بغلافه — صفحات مجمعة فيها معرفة وقصص.", whatEn: "A book with its cover — bound pages of knowledge and stories.", lessonAr: "القراءة واللغة العربية والإنجليزية.", lessonEn: "Reading, Arabic and English." },
+  "notebook": { ar: "لابتوب", whatAr: "كمبيوتر محمول فيه معالج وذاكرة وشاشة وبطارية.", whatEn: "A portable computer with processor, memory, screen and battery.", lessonAr: "الحاسب الآلي والبرمجة.", lessonEn: "Computing and programming." },
+  "laptop": { ar: "لابتوب", whatAr: "كمبيوتر محمول فيه معالج وذاكرة وشاشة وبطارية.", whatEn: "A portable computer with processor, memory, screen and battery.", lessonAr: "الحاسب الآلي والبرمجة.", lessonEn: "Computing and programming." },
+  "cellular telephone": { ar: "موبايل", whatAr: "هاتف ذكي بيتصل بشبكات لاسلكية وبيشغل تطبيقات وكاميرا.", whatEn: "A smartphone on wireless networks, with apps and a camera.", lessonAr: "الموجات الكهرومغناطيسية والاتصالات في الفيزياء.", lessonEn: "Electromagnetic waves and communication in physics." },
+  "television": { ar: "تلفزيون", whatAr: "شاشة بتعرض صورًا متحركة من إشارات بث أو إنترنت.", whatEn: "A screen showing moving pictures from broadcast or internet signals.", lessonAr: "الضوء والألوان والكهرباء في العلوم.", lessonEn: "Light, colour and electricity in science." },
+  "desktop computer": { ar: "كمبيوتر مكتبي", whatAr: "كمبيوتر بشاشة ووحدة معالجة منفصلة.", whatEn: "A computer with a separate screen and processing unit.", lessonAr: "الحاسب الآلي ومكوناته.", lessonEn: "Computing and its components." },
+  "mountain bike": { ar: "عجلة (دراجة)", whatAr: "دراجة بعجلتين وتروس، بتحول قوة رجليك لحركة.", whatEn: "A two-wheeled bicycle whose gears turn leg power into motion.", lessonAr: "الاحتكاك والحركة والآلات البسيطة في العلوم.", lessonEn: "Friction, motion and simple machines in science." },
+  "sports car": { ar: "عربية رياضية", whatAr: "سيارة سريعة بمحرك قوي وشكل انسيابي بيقلل مقاومة الهواء.", whatEn: "A fast car with a powerful engine and a streamlined shape.", lessonAr: "السرعة والعجلة ومقاومة الهواء في الفيزياء.", lessonEn: "Speed, acceleration and air resistance in physics." },
+  "limousine": { ar: "عربية", whatAr: "سيارة بتنقل الناس بمحرك بيحرق وقود أو بموتور كهربائي.", whatEn: "A car that carries people, fuel or electric powered.", lessonAr: "الطاقة والحركة في العلوم.", lessonEn: "Energy and motion in science." },
+  "minivan": { ar: "عربية عائلية", whatAr: "سيارة واسعة لنقل العيلة.", whatEn: "A roomy family car.", lessonAr: "الطاقة والحركة في العلوم.", lessonEn: "Energy and motion in science." },
+  "pickup": { ar: "عربية نقل", whatAr: "سيارة بصندوق خلفي لنقل الحاجات.", whatEn: "A truck with an open bed for carrying things.", lessonAr: "القوى والاحتكاك في العلوم.", lessonEn: "Forces and friction in science." },
+  "tabby": { ar: "قطة", whatAr: "حيوان أليف من الثدييات، حواسه قوية وبيشوف كويس في الضلمة.", whatEn: "A pet mammal with sharp senses and good night vision.", lessonAr: "تصنيف الحيوانات والثدييات في العلوم.", lessonEn: "Animal classification and mammals in science." },
+  "tiger cat": { ar: "قطة", whatAr: "حيوان أليف من الثدييات، حواسه قوية وبيشوف كويس في الضلمة.", whatEn: "A pet mammal with sharp senses and good night vision.", lessonAr: "تصنيف الحيوانات والثدييات في العلوم.", lessonEn: "Animal classification and mammals in science." },
+  "persian cat": { ar: "قطة شيرازي", whatAr: "قطة أليفة بشعر طويل.", whatEn: "A long-haired pet cat.", lessonAr: "تصنيف الحيوانات في العلوم.", lessonEn: "Animal classification in science." },
+  "siamese cat": { ar: "قطة سيامي", whatAr: "قطة أليفة بعلامات غامقة على الوش والأطراف.", whatEn: "A pet cat with dark points on face and limbs.", lessonAr: "الوراثة والصفات في العلوم.", lessonEn: "Heredity and traits in science." },
+  "golden retriever": { ar: "كلب", whatAr: "حيوان أليف وفيّ، حاسة الشم عنده أقوى من الإنسان بكتير.", whatEn: "A loyal pet dog with a sense of smell far stronger than ours.", lessonAr: "الحواس الخمس وتصنيف الحيوانات في العلوم.", lessonEn: "The five senses and animal classification in science." },
+  "labrador retriever": { ar: "كلب", whatAr: "حيوان أليف وفيّ، حاسة الشم عنده أقوى من الإنسان بكتير.", whatEn: "A loyal pet dog with a sense of smell far stronger than ours.", lessonAr: "الحواس الخمس وتصنيف الحيوانات في العلوم.", lessonEn: "The five senses and animal classification in science." },
+  "german shepherd": { ar: "كلب راعي ألماني", whatAr: "كلب ذكي وقوي بيستخدم في الحراسة والمساعدة.", whatEn: "A smart, strong dog used for guarding and assistance.", lessonAr: "تصنيف الحيوانات في العلوم.", lessonEn: "Animal classification in science." },
+  "hen": { ar: "فرخة", whatAr: "طائر أليف بيبيض، ومن أهم مصادر البروتين.", whatEn: "A domestic bird that lays eggs, a key protein source.", lessonAr: "الطيور والتكاثر بالبيض في العلوم.", lessonEn: "Birds and reproduction by eggs in science." },
+  "cock": { ar: "ديك", whatAr: "ذكر الفراخ، صوته بيميز بداية اليوم.", whatEn: "A male chicken whose crow marks the morning.", lessonAr: "الطيور في العلوم.", lessonEn: "Birds in science." },
+  "banana": { ar: "موز", whatAr: "فاكهة غنية بالبوتاسيوم والطاقة.", whatEn: "A fruit rich in potassium and energy.", lessonAr: "الغذاء الصحي والفيتامينات في العلوم.", lessonEn: "Healthy food and vitamins in science." },
+  "orange": { ar: "برتقال", whatAr: "فاكهة حمضية غنية بفيتامين سي.", whatEn: "A citrus fruit rich in vitamin C.", lessonAr: "الفيتامينات والغذاء الصحي في العلوم.", lessonEn: "Vitamins and healthy food in science." },
+  "lemon": { ar: "ليمون", whatAr: "فاكهة حمضية حامضة غنية بفيتامين سي.", whatEn: "A sour citrus fruit rich in vitamin C.", lessonAr: "الأحماض في الكيمياء والعلوم.", lessonEn: "Acids in chemistry and science." },
+  "strawberry": { ar: "فراولة", whatAr: "فاكهة حمراء حلوة، البذور بتاعتها على سطحها من بره.", whatEn: "A sweet red fruit whose seeds sit on its surface.", lessonAr: "أجزاء النبات والثمار في العلوم.", lessonEn: "Plant parts and fruits in science." },
+  "pineapple": { ar: "أناناس", whatAr: "فاكهة استوائية بقشرة شوكية وطعم حلو حامض.", whatEn: "A tropical fruit with a spiky skin and sweet-sour taste.", lessonAr: "البيئات والمناخ في الدراسات والعلوم.", lessonEn: "Environments and climate in science." },
+  "broccoli": { ar: "بروكلي", whatAr: "خضار أخضر غني بالفيتامينات والألياف.", whatEn: "A green vegetable rich in vitamins and fibre.", lessonAr: "الغذاء الصحي في العلوم.", lessonEn: "Healthy food in science." },
+  "cauliflower": { ar: "قرنبيط", whatAr: "خضار أبيض من عيلة الكرنب.", whatEn: "A white vegetable from the cabbage family.", lessonAr: "الغذاء الصحي في العلوم.", lessonEn: "Healthy food in science." },
+  "cucumber": { ar: "خيار", whatAr: "خضار أغلبه مية، بيروي وينعش.", whatEn: "A vegetable that is mostly water, refreshing and hydrating.", lessonAr: "أهمية المية للجسم في العلوم.", lessonEn: "Water's importance for the body in science." },
+  "bell pepper": { ar: "فلفل رومي", whatAr: "خضار ملون غني بفيتامين سي.", whatEn: "A colourful vegetable rich in vitamin C.", lessonAr: "الفيتامينات في العلوم.", lessonEn: "Vitamins in science." },
+  "mushroom": { ar: "مشروم (فطر)", whatAr: "فطر بيتاكل، مش نبات لأنه مبيعرفش يعمل بناء ضوئي.", whatEn: "An edible fungus — not a plant, it cannot photosynthesise.", lessonAr: "تصنيف الكائنات والفطريات في العلوم.", lessonEn: "Classification of living things and fungi in science." },
+  "daisy": { ar: "زهرة", whatAr: "زهرة ببتلات بيضاء وقلب أصفر، بتجذب النحل للتلقيح.", whatEn: "A flower with white petals and a yellow heart, attracting bees.", lessonAr: "أجزاء الزهرة والتلقيح في العلوم.", lessonEn: "Flower parts and pollination in science." },
+  "sunflower": { ar: "عباد الشمس", whatAr: "زهرة كبيرة بتلف ورا الشمس وبذورها بتتاكل.", whatEn: "A large flower that turns toward the sun; its seeds are eaten.", lessonAr: "البناء الضوئي وحركة النبات في العلوم.", lessonEn: "Photosynthesis and plant movement in science." },
+  "tree frog": { ar: "ضفدع شجر", whatAr: "ضفدع صغير بيعيش على الشجر وجلده بيتنفس.", whatEn: "A small frog that lives in trees and breathes through its skin.", lessonAr: "البرمائيات ودورة حياة الضفدع في العلوم.", lessonEn: "Amphibians and the frog life cycle in science." },
+  "ostrich": { ar: "نعامة", whatAr: "أكبر طائر في العالم، مبيطيرش لكنه بيجري بسرعة.", whatEn: "The world's largest bird; flightless but a fast runner.", lessonAr: "تكيف الحيوانات مع البيئة في العلوم.", lessonEn: "Animal adaptation in science." },
+  "electric fan": { ar: "مروحة كهربائية", whatAr: "مروحة بتحول الكهرباء لحركة هواء.", whatEn: "A fan turning electricity into moving air.", lessonAr: "تحولات الطاقة والكهرباء في العلوم.", lessonEn: "Energy transformations and electricity in science." },
+  "wall clock": { ar: "ساعة حائط", whatAr: "ساعة بتعرض الوقت بعقارب بتلف بانتظام.", whatEn: "A clock showing time with regularly turning hands.", lessonAr: "قياس الوقت في الرياضيات والعلوم.", lessonEn: "Measuring time in maths and science." },
+  "analog clock": { ar: "ساعة", whatAr: "ساعة بعقارب بتعرض الوقت.", whatEn: "A clock with hands showing the time.", lessonAr: "قياس الوقت في الرياضيات.", lessonEn: "Measuring time in maths." },
+  "backpack": { ar: "شنطة ظهر", whatAr: "شنطة بنشيلها على الضهر وبتوزع الحمل على الكتفين.", whatEn: "A bag worn on the back, spreading the load over both shoulders.", lessonAr: "القوى وتوزيع الحمل في العلوم.", lessonEn: "Forces and load distribution in science." },
+  "running shoe": { ar: "كوتشي جري", whatAr: "حذاء رياضي خفيف بنعل بيمتص الصدمات.", whatEn: "A light sports shoe with a shock-absorbing sole.", lessonAr: "الاحتكاك وامتصاص الصدمات في العلوم.", lessonEn: "Friction and shock absorption in science." },
+  "sunglasses": { ar: "نضارة شمس", whatAr: "نضارة بعدسات غامقة بتحمي العين من أشعة الشمس.", whatEn: "Dark-lensed glasses protecting eyes from sunlight.", lessonAr: "الضوء وانكساره في العلوم.", lessonEn: "Light and refraction in science." },
+  "umbrella": { ar: "شمسية (مظلة)", whatAr: "مظلة بتحمينا من المطر والشمس.", whatEn: "An umbrella shielding us from rain and sun.", lessonAr: "الطقس وحالات المية في العلوم.", lessonEn: "Weather and water states in science." },
+  "chair": { ar: "كرسي", whatAr: "مقعد للجلوس، توازنه جاي من أرجله الموزعة.", whatEn: "A seat whose balance comes from its spread legs.", lessonAr: "التوازن ومركز الثقل في العلوم.", lessonEn: "Balance and centre of gravity in science." },
+  "table lamp": { ar: "أباجورة", whatAr: "مصباح مكتب بيحول الكهرباء لضوء.", whatEn: "A desk lamp turning electricity into light.", lessonAr: "الكهرباء والدوائر في العلوم.", lessonEn: "Electricity and circuits in science." },
+  "candle": { ar: "شمعة", whatAr: "شمع بيحترق ببطء ويدي نور وحرارة.", whatEn: "Wax burning slowly to give light and heat.", lessonAr: "الاحتراق وتغيرات المادة في العلوم.", lessonEn: "Burning and material changes in science." },
+};
+
+function labelInfo(label: string) {
+  const key = (label.split(",")[0] ?? "").trim().toLowerCase();
+  return LABEL_AR[key] ?? Object.entries(LABEL_AR).find(([k]) => key.includes(k))?.[1];
+}
+
+async function answerWithOnDevice(args: PhotoAskArgs): Promise<AiAnswer> {
+  const ar = args.lang === "ar";
+  const [model, img] = await Promise.all([loadMobileNet(), loadPhotoImage(args)]);
+  const raw = await model.classify(img, 5);
+  const labels: OnDeviceLabel[] = raw
+    .map((r) => ({ label: (r.className.split(",")[0] ?? r.className).trim(), prob: r.probability }))
+    .filter((l) => l.label && l.prob > 0.02);
+  const top = labels[0];
+  if (!top) throw new Error("ondevice_no_label");
+  const colours = dominantColours(img, args.lang);
+  const info = labelInfo(top.label);
+  const topName = ar ? (info?.ar ?? top.label) : top.label;
+  const pct = Math.round(top.prob * 100);
+
+  // The free text assistant explains the recognised label (organized,
+  // curriculum-linked) — recognition itself already happened on-device.
+  try {
+    const guessList = labels.map((l) => `${l.label} (${Math.round(l.prob * 100)}%)`).join(ar ? "، " : ", ");
+    const question = ar
+      ? `الكاميرا السحرية صوّرت حاجة حوالين الطالب، والتعرف على الجهاز نفسه قال أقرب احتمالات: ${guessList}. ألوان الصورة الغالبة: ${colours.join(" و") || "مش واضحة"}. ${args.note ?? ""} اختار الاحتمال الأقرب واشرحه منظمًا بعناوين ونقط: اللي شفته في الصورة (الاسم والألوان)، إيه دي وبتعمل إيه، ٣ حقائق مدهشة، اربطها بدرس من منهج الطالب، واختم بسؤال تفكير. لو أعلى ثقة أقل من ٤٠٪ قول بصراحة إن التعرف تقريبي واطلب صورة أوضح بإضاءة أحسن. متخترعش تفاصيل مش في الاحتمالات والألوان دي.`
+      : `The magic camera photographed something around the student; on-device recognition gave these closest guesses: ${guessList}. Dominant photo colours: ${colours.join(", ") || "unclear"}. ${args.note ?? ""} Pick the closest guess and explain it organized with headings and bullets: what you see (name and colours), what it is and does, 3 amazing facts, a link to a curriculum lesson, and a closing thinking question. If top confidence is under 40%, honestly say recognition is approximate and ask for a clearer, better-lit photo. Do not invent details beyond these guesses and colours.`;
+    const res = await answerWithFreeAi({
+      token: args.token ?? "", lang: args.lang, question, grade: "", subjectId: args.subjectId,
+    });
+    if (res.answer.trim().length >= 40) {
+      return { answer: organizeAnswer(res.answer, args.note ?? ""), source: "free" };
+    }
+    throw new Error("free_text_short");
+  } catch { /* built-in explanation below */ }
+
+  const colourText = colours.length
+    ? (ar ? ` وألوان الصورة الغالبة: **${colours.join(" و")}**.` : ` Dominant colours: **${colours.join(", ")}**.`)
+    : "";
+  const approx = top.prob < 0.4
+    ? (ar ? "\n\nالتعرف ده تقريبي — صورة أوضح بإضاءة أحسن هتخليه أدق." : "\n\nThis recognition is approximate — a clearer, better-lit photo will sharpen it.")
+    : "";
+  const answer = ar
+    ? [
+        `## اللي شفته في الصورة`,
+        `أقرب تعرّف على جهازك: **${topName}** (ثقة ${pct}٪).${colourText}`,
+        `## إيه دي؟`,
+        info?.whatAr ?? "حاجة من اللي حوالينا كل يوم — قرّب الكاميرا منها وصوّرها لوحدها بإضاءة كويسة عشان شرح أدق.",
+        `## اربطها بمنهجك`,
+        info?.lessonAr ?? "كل حاجة حوالينا وراها درس: اسأل نفسك بتتكون من إيه وبتشتغل إزاي.",
+        `## سؤال تفكير`,
+        `لو اختفت الحاجة دي من حياتنا يوم واحد، إيه اللي هيتغير؟${approx}`,
+      ].join("\n")
+    : [
+        `## What I see`,
+        `Closest on-device recognition: **${topName}** (${pct}% confidence).${colourText}`,
+        `## What is it?`,
+        info?.whatEn ?? "An everyday object — photograph it alone, closer and well-lit, for a sharper explanation.",
+        `## Link it to your curriculum`,
+        info?.lessonEn ?? "Everything around us hides a lesson: ask what it is made of and how it works.",
+        `## Thinking question`,
+        `If this disappeared from our lives for one day, what would change?${approx}`,
+      ].join("\n");
+  return { answer, source: "local" };
 }
 
 /**
- * Photograph-a-question through the chosen source. The platform server
- * (hosted edition) reads photos itself; in the Pages edition only
- * Gemini (with the student's own key) can read a photo — the local
- * engine is text-only, and this throws `photo_needs_gemini` so the UI
- * can say exactly that instead of pretending.
+ * Photograph-a-question / magic-camera / sign-check through a chain
+ * that NEVER requires a key (owner, 2026-12-28):
+ *   1) free vision endpoint (no key) — both editions;
+ *   2) the student's own Gemini key, only when they saved one
+ *      (optional enhancement, never a gate);
+ *   3) on-device recognition + explanation (object mode);
+ *   4) the platform server (hosted edition; tried first there, its
+ *      stored answer also gets the natural robot voice).
+ * Throws `photo_unavailable` only when every engine is unreachable,
+ * so the UI asks for a clearer photo / a retry — never for a key.
  */
 export async function askAssistantPhotoSmart(args: PhotoAskArgs): Promise<AiAnswer> {
   const settings = loadAiSettings();
@@ -1276,42 +1594,23 @@ export async function askAssistantPhotoSmart(args: PhotoAskArgs): Promise<AiAnsw
   const ar = args.lang === "ar";
 
   const tryGeminiPhoto = async (): Promise<AiAnswer> => {
-    const subjectLabel = args.subjectId ? subjectName(args.subjectId, args.lang) : "";
-    const userText = [
-      subjectLabel ? (ar ? `المادة: ${subjectLabel}` : `Subject: ${subjectLabel}`) : "",
-      args.note ? (ar ? `ملحوظة الطالب: ${args.note}` : `Student note: ${args.note}`) : "",
-      ar
-        ? "الصورة فيها سؤال من كتاب الطالب. أولاً اكتب نص السؤال المقروء وحده بين علامتي تنصيص في أول سطر بصيغة: السؤال: «...» ثم اشرحه خطوة بخطوة ببساطة وبمثال، ولو فيه اختيارات حدّد الصحيحة وقول ليه. لو الصورة مش واضحة قول كده بلطف واطلب صورة أوضح."
-        : "The photo shows a question from the student's book. First write the recognized question text alone on the first line as: Question: \"...\" then explain it step by step, simply, with an example; if it has choices, name the correct one and say why. If the photo is unclear, say so gently and ask for a clearer photo.",
-    ].filter(Boolean).join("\n");
+    if (!settings.geminiKey) throw new Error("gemini_no_key");
     const raw = await callGemini({
       settings,
       lang: args.lang,
-      userText,
+      userText: photoInstruction(args),
       systemText: assistantSystem({
-        token: args.token, lang: args.lang, question: args.note ?? "",
-        grade: "", subjectId: args.subjectId,
+        token: args.token ?? "", lang: args.lang, question: args.note ?? "", grade: "", subjectId: args.subjectId,
       }),
       image: { mimeType: args.imageMime, dataBase64: args.imageData },
       timeoutMs: 60_000,
     });
-    // Split the recognized question out of the first line, mirroring
-    // the server action's { questionText, answer } shape.
-    const firstLine = raw.split("\n")[0] ?? "";
-    const m = /(?:السؤال|Question)\s*[:：]\s*[«"](.+)[»"]/.exec(firstLine);
-    if (m) {
-      return {
-        answer: organizeAnswer(raw.slice(firstLine.length).trim() || raw, args.note ?? ""),
-        questionText: m[1]!.trim(),
-        source: "gemini",
-      };
-    }
-    return { answer: organizeAnswer(raw, args.note ?? ""), source: "gemini" };
+    return finishPhotoAnswer(raw, args, "gemini");
   };
 
   const tryServerPhoto = async (): Promise<AiAnswer> => {
     const res = await api.askAssistantPhoto({
-      token: args.token,
+      token: args.token ?? "",
       lang: args.lang,
       subject: args.subjectId ? subjectName(args.subjectId, args.lang) : undefined,
       note: args.note,
@@ -1321,36 +1620,34 @@ export async function askAssistantPhotoSmart(args: PhotoAskArgs): Promise<AiAnsw
     return { answer: organizeAnswer(res.answer, args.note ?? ""), answerId: res.answerId, questionText: res.questionText, source: "server" };
   };
 
-  if (pref === "local") throw new Error("photo_needs_gemini");
+  const tryFreeVision = () => answerWithFreeVision(args);
+  const tryOnDevice = async (): Promise<AiAnswer> => {
+    if (args.mode !== "object") throw new Error("ondevice_object_only");
+    return answerWithOnDevice(args);
+  };
+
+  const chain = async (engines: (() => Promise<AiAnswer>)[]): Promise<AiAnswer> => {
+    for (const engine of engines) {
+      try {
+        return await engine();
+      } catch { /* next engine */ }
+    }
+    throw new Error("photo_unavailable");
+  };
+  void ar;
+
+  // Explicit offline choice: recognition on the device itself.
+  if (pref === "local") return chain([tryOnDevice]);
+  // The student explicitly chose Gemini: their key first, then the
+  // no-key engines — a missing/failing key never blocks the photo.
   if (pref === "gemini") {
-    try {
-      return await tryGeminiPhoto();
-    } catch (e) {
-      if (!staticEd) return tryServerPhoto();
-      throw e;
-    }
+    return chain(staticEd
+      ? [tryGeminiPhoto, tryFreeVision, tryOnDevice]
+      : [tryGeminiPhoto, tryServerPhoto, tryFreeVision, tryOnDevice]);
   }
-  if (staticEd) {
-    if (settings.geminiKey) {
-      try {
-        return await tryGeminiPhoto();
-      } catch {
-        throw new Error("photo_needs_gemini");
-      }
-    }
-    throw new Error("photo_needs_gemini");
-  }
-  // Hosted edition, auto/server: the platform server reads the photo.
-  try {
-    return await tryServerPhoto();
-  } catch (e) {
-    if (settings.geminiKey) {
-      try {
-        return await tryGeminiPhoto();
-      } catch {
-        /* fall through to the server's error */
-      }
-    }
-    throw e;
-  }
+  // Pages edition: free vision for everyone, Gemini key as optional
+  // enhancement, on-device recognition as the guaranteed fallback.
+  if (staticEd) return chain([tryFreeVision, tryGeminiPhoto, tryOnDevice]);
+  // Hosted edition: platform server first, then the same no-key chain.
+  return chain([tryServerPhoto, tryFreeVision, tryGeminiPhoto, tryOnDevice]);
 }

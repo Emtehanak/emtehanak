@@ -1,4 +1,4 @@
-// الميزات الأسطورية العشر (2026-12-28، صاحب المنصة: «كله»):
+// ميزات متقدمة (2026-12-28، صاحب المنصة: «كله»):
 // ١ مدرس صوتي تفاعلي ٢ لجنة امتحان حقيقية ٣ توأمك الرقمي
 // ٤ مدينة امتحانك ثلاثية الأبعاد ٥ رحلة سينمائية جوه جسم الإنسان
 // ٦ الكاميرا السحرية ٧ مناظرة مع الذكاء الاصطناعي
@@ -1324,15 +1324,12 @@ export function MagicCameraScreen(p: LegendaryProps) {
         note: lang === "ar"
           ? `دي صورة حاجة حوالين طالب في ${gradeName(grade, "ar")}. اتعرف عليها واشرحها ببساطة: إيه دي، بتشتغل إزاي أو بتعمل إيه، ٣ حقائق مدهشة عنها، واربطها بدرس من منهجه، واختم بسؤال يفكر فيه. نظّم الإجابة بعناوين ونقط.`
           : `This is a photo of something around a ${gradeName(grade, "en")} student. Recognise and explain it simply: what it is, how it works or what it does, 3 amazing facts, link it to a curriculum lesson, and end with a thinking question. Organise with headings and bullets.`,
-        imageMime: "image/jpeg", imageData: dataBase64,
+        imageMime: "image/jpeg", imageData: dataBase64, mode: "object",
       });
       setAnswer(res.answer); mark("recognized");
       if (CURRICULUM_LINKS.some((c) => c.kw.some((k) => res.answer.toLowerCase().includes(k)))) mark("linked");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "";
-      setErr(msg.includes("photo_needs_gemini")
-        ? L(lang, "التعرف على الصور في نسخة الموقع دي يحتاج مفتاح Gemini من إعدادات المساعد — أو جرّب من نسخة المنصة.", "Photo recognition on this site edition needs a Gemini key in assistant settings — or try the platform edition.")
-        : L(lang, "تعذّر التعرف على الصورة — جرّب صورة أوضح وإضاءة أفضل.", "Could not recognise the photo — try a clearer shot with better light."));
+      setErr(L(lang, "تعذّر التعرف على الصورة دلوقتي — صوّر الحاجة لوحدها من قريب وبإضاءة أحسن وحاول تاني.", "Could not recognise the photo right now — shoot the object alone, closer and in better light, then try again."));
     } finally { setBusy(false); }
   };
 
@@ -2317,7 +2314,7 @@ export function SignCameraScreen(p: LegendaryProps) {
         note: lang === "ar"
           ? "الصورة فيها يد تعمل إشارة بلغة الإشارة العربية (حرف أو رقم بعدّ الأصابع أو كلمة بسيطة). قول الإشارة دي معناها إيه باختصار، ولو مش واضحة قول كده."
           : "The photo shows a hand making an Arabic sign-language sign (a letter, a finger-count number, or a simple word). Say briefly what the sign means, or say if it is unclear.",
-        imageMime: "image/jpeg", imageData: url.replace(/^data:image\/jpeg;base64,/, ""),
+        imageMime: "image/jpeg", imageData: url.replace(/^data:image\/jpeg;base64,/, ""), mode: "sign",
       });
       setAiText(res.answer); mark("ai");
     } catch {

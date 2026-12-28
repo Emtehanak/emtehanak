@@ -162,7 +162,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
       if (voiceOn) speakAnswer(res);
     },
     onError: (e) => {
-      if (e instanceof Error && e.message === "photo_needs_gemini") setPhotoNeedsGemini(true);
+      if (e instanceof Error && e.message === "photo_unavailable") setPhotoNeedsGemini(true);
       else setFailed(true);
     },
   });
