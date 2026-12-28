@@ -147,11 +147,14 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
         token: token ?? "",
         lang,
         subjectId: subject,
+        grade,
         note: args.note || undefined,
         imageMime: args.photo.mimeType,
         imageData: args.photo.dataBase64,
+        onPartial: setPartial,
       }),
     onSuccess: (res) => {
+      setPartial("");
       setMessages((m) => [...m, {
         role: "assistant",
         text: res.answer,
@@ -162,6 +165,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
       if (voiceOn) speakAnswer(res);
     },
     onError: (e) => {
+      setPartial("");
       if (e instanceof Error && e.message === "photo_unavailable") setPhotoNeedsGemini(true);
       else setFailed(true);
     },
@@ -393,7 +397,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
           ))}
           {pending && (
             <PendingAnswer
-              partial={photoM.isPending ? "" : partial}
+              partial={partial}
               thinkingLabel={photoM.isPending ? t(lang, "assistantReadingPhoto") : t(lang, "assistantThinking")}
               stillLabel={t(lang, "assistantStillWorking")}
             />

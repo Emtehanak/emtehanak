@@ -1,11 +1,13 @@
 // تصوير السؤال — preparing a question photo for the assistant.
 //
 // The picked file (camera or gallery) is drawn onto a canvas,
-// downscaled to at most 1600px on its long edge and re-encoded as
-// JPEG — the vision input accepts JPEG/PNG only, phone photos can be
-// HEIC/WebP and several megabytes, and a downscaled JPEG keeps the
-// question text sharp while the upload stays small. The original
-// File's object URL serves as the chat preview thumbnail.
+// downscaled and re-encoded as JPEG — the vision input accepts
+// JPEG/PNG only, phone photos can be HEIC/WebP and several
+// megabytes, and a downscaled JPEG keeps the question text sharp
+// while the upload stays small (upload size is the magic camera's
+// biggest speed cost on mobile data: object recognition needs far
+// fewer pixels than reading a printed question, so callers pick).
+// The original File's object URL serves as the chat preview.
 
 export interface PreparedPhoto {
   dataBase64: string;
@@ -13,10 +15,13 @@ export interface PreparedPhoto {
   previewUrl: string;
 }
 
-export async function prepareQuestionPhoto(file: File): Promise<PreparedPhoto> {
+export async function prepareQuestionPhoto(
+  file: File,
+  opts?: { maxEdge?: number; quality?: number },
+): Promise<PreparedPhoto> {
   const previewUrl = URL.createObjectURL(file);
   const bitmap = await loadBitmap(file);
-  const maxEdge = 1600;
+  const maxEdge = opts?.maxEdge ?? 1280;
   const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale));
   const h = Math.max(1, Math.round(bitmap.height * scale));
@@ -29,7 +34,7 @@ export async function prepareQuestionPhoto(file: File): Promise<PreparedPhoto> {
   cx.fillRect(0, 0, w, h);
   cx.drawImage(bitmap.source, 0, 0, w, h);
   bitmap.close();
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+  const dataUrl = canvas.toDataURL("image/jpeg", opts?.quality ?? 0.8);
   const dataBase64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
   if (!dataBase64 || dataBase64 === dataUrl) throw new Error("encode_failed");
   return { dataBase64, mimeType: "image/jpeg", previewUrl };

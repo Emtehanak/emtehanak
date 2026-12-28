@@ -1045,17 +1045,31 @@ function cleanFreeAiAnswer(text: string): string {
     .trim();
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", onExternalAbort);
   }
 }
 
-async function answerWithFreeAi(args: AskArgs): Promise<AiAnswer> {
+async function answerWithFreeAi(
+  args: AskArgs,
+  opts?: { timeoutMs?: number; maxTokens?: number },
+): Promise<AiAnswer> {
   const [{ hits }, live] = await Promise.all([searchBanksFor(args), liveBlock(args)]);
   const grounding = [groundingText(args, hits), live].filter(Boolean).join("\n");
   const subjectLabel = subjectLabelOf(args);
@@ -1082,7 +1096,7 @@ async function answerWithFreeAi(args: AskArgs): Promise<AiAnswer> {
       model: FREE_AI_MODEL,
       referrer: "emtehanak",
       stream: streaming,
-      max_tokens: /ترتيب|جدول|standings/i.test(args.question) ? 1100 : 620,
+      max_tokens: opts?.maxTokens ?? (/ترتيب|جدول|standings/i.test(args.question) ? 1100 : 620),
       temperature: 0.35,
       messages: [
         { role: "system", content: system },
@@ -1090,7 +1104,7 @@ async function answerWithFreeAi(args: AskArgs): Promise<AiAnswer> {
         { role: "user", content: userText },
       ],
     }),
-  }, 40_000);
+  }, opts?.timeoutMs ?? 40_000);
   if (!res.ok) throw new Error(`free_ai_http_${res.status}`);
   if (streaming && (res.headers.get("content-type") ?? "").includes("text/event-stream")) {
     const streamed = cleanFreeAiAnswer(await readSseDeltas(res, (chunk) => {
@@ -1145,6 +1159,98 @@ function instantAnswer(args: AskArgs): string | null {
  *  cached — a retry should get another chance at a real AI answer. */
 const answerCache = new Map<string, { answer: AiAnswer; expiresAt: number }>();
 
+/**
+ * Hedged parallel engines (SPEED, owner 2026-12-28: «بطئ جدا»):
+ * the first engine starts immediately; each next engine starts
+ * after its delay OR as soon as every started engine has failed —
+ * whichever comes first — so a slow engine no longer serialises
+ * the whole wait behind its timeout, and a fast failure (429/503)
+ * moves on instantly. The first VALID answer wins and the losers
+ * are aborted. Streaming partials are gated to the first engine
+ * that produces tokens, so two racing streams never interleave.
+ * `validate` may reject an answer (photo sanity check); a rejected
+ * answer counts as that engine failing and the race continues.
+ */
+interface HedgedEngine {
+  delayMs: number;
+  run: (signal: AbortSignal, onPartial?: (textSoFar: string) => void) => Promise<AiAnswer>;
+}
+
+function runHedged(
+  engines: HedgedEngine[],
+  opts?: {
+    onPartial?: (textSoFar: string) => void;
+    validate?: (res: AiAnswer) => boolean | Promise<boolean>;
+  },
+): Promise<AiAnswer> {
+  return new Promise<AiAnswer>((resolve, reject) => {
+    let settled = false;
+    let started = 0;
+    let failed = 0;
+    let partialOwner = -1;
+    const controllers: AbortController[] = [];
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const cleanup = () => {
+      timers.forEach(clearTimeout);
+      controllers.forEach((c) => c.abort());
+    };
+    const win = (res: AiAnswer) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(res);
+    };
+    const failOne = () => {
+      failed += 1;
+      if (settled) return;
+      if (failed >= engines.length) {
+        settled = true;
+        cleanup();
+        reject(new Error("all_engines_failed"));
+        return;
+      }
+      // Every started engine failed: start the next one now instead
+      // of waiting out its hedge delay.
+      if (failed >= started && started < engines.length) start(started);
+    };
+    const start = (index: number) => {
+      if (settled || index >= engines.length || controllers[index]) return;
+      started = Math.max(started, index + 1);
+      const controller = new AbortController();
+      controllers[index] = controller;
+      const gatedPartial = opts?.onPartial
+        ? (text: string) => {
+            if (settled) return;
+            if (partialOwner === -1) partialOwner = index;
+            if (partialOwner === index) opts.onPartial?.(text);
+          }
+        : undefined;
+      engines[index]!.run(controller.signal, gatedPartial).then(
+        async (res) => {
+          if (settled) return;
+          try {
+            if (opts?.validate && !(await opts.validate(res))) {
+              if (partialOwner === index) partialOwner = -1;
+              failOne();
+              return;
+            }
+          } catch {
+            failOne();
+            return;
+          }
+          win(res);
+        },
+        () => { if (!settled) failOne(); },
+      );
+    };
+    engines.forEach((engine, index) => {
+      if (engine.delayMs <= 0) start(index);
+      else timers.push(setTimeout(() => start(index), engine.delayMs));
+    });
+    if (engines.length === 0) reject(new Error("no_engines"));
+  });
+}
+
 export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
   const settings = loadAiSettings();
   const staticEd = isStaticEdition();
@@ -1162,21 +1268,34 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
     });
     return { answer: res.answer, answerId: res.answerId, source: "server" };
   };
-  const tryGemini = async (): Promise<AiAnswer> => answerWithGemini(args, settings);
-  const tryFree = async (): Promise<AiAnswer> => answerWithFreeAi(args);
+  const tryGemini = async (onPartial?: (t: string) => void): Promise<AiAnswer> =>
+    answerWithGemini({ ...args, onPartial: onPartial ?? args.onPartial }, settings);
+  const tryFree = async (onPartial?: (t: string) => void): Promise<AiAnswer> =>
+    answerWithFreeAi({ ...args, onPartial: onPartial ?? args.onPartial });
   const tryLocal = async (): Promise<AiAnswer> => answerLocally(args);
 
-  // Run a chain of engines in order; the local engine is always the
-  // last resort and never throws, so the student always gets an
-  // answer — a real AI one whenever any endpoint is reachable.
-  const chain = async (engines: (() => Promise<AiAnswer>)[]): Promise<AiAnswer> => {
-    for (const engine of engines) {
-      try {
-        return await engine();
-      } catch { /* next engine */ }
+  // Hedged race between engines (see runHedged); the local engine is
+  // always the last resort and never throws, so the student always
+  // gets an answer — a real AI one whenever any endpoint is reachable.
+  const race = async (engines: HedgedEngine[]): Promise<AiAnswer> => {
+    try {
+      return await runHedged(engines, { onPartial: args.onPartial });
+    } catch {
+      return tryLocal();
     }
-    return tryLocal();
   };
+  const geminiEngine = (delayMs: number): HedgedEngine => ({
+    delayMs,
+    run: (_signal, onPartial) => tryGemini(onPartial),
+  });
+  const freeEngine = (delayMs: number): HedgedEngine => ({
+    delayMs,
+    run: (_signal, onPartial) => tryFree(onPartial),
+  });
+  const serverEngine = (delayMs: number): HedgedEngine => ({
+    delayMs,
+    run: () => tryServer(),
+  });
 
   // Organize every real-AI answer before display (the prompt demands
   // structure; organizeAnswer repairs any essay wall that slips
@@ -1212,45 +1331,30 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
   // Explicit offline choice: the local engine only.
   if (pref === "local") return tryLocal();
   if (pref === "gemini") {
-    return remember(await chain(settings.geminiKey ? [tryGemini, tryFree] : [tryFree]));
+    return remember(await race(settings.geminiKey ? [geminiEngine(0), freeEngine(4000)] : [freeEngine(0)]));
   }
   if (pref === "server") {
-    // Hosted: the platform server (with its natural voice), then the
-    // free endpoint. Pages: no server exists, so the free endpoint
-    // is the primary engine — still a real AI answer.
-    return remember(await (staticEd ? chain([tryFree]) : chain([tryServer, tryFree])));
+    // Hosted: the platform server (with its natural voice) first,
+    // free endpoint hedged behind it. Pages: no server exists, so
+    // the free endpoint is the primary engine — still a real AI answer.
+    return remember(await (staticEd ? race([freeEngine(0)]) : race([serverEngine(0), freeEngine(6000)])));
   }
-  // auto — the recommended chain:
-  //  • Pages edition: the student's Gemini key when saved, else the
-  //    free AI endpoint for everyone, else local.
+  // auto — the recommended chain, hedged in parallel so no single
+  // slow engine serialises the wait (owner: «بطئ جدا»):
+  //  • Pages edition: the student's Gemini key when saved (free
+  //    endpoint hedged 4s behind it), else the free endpoint.
   //  • Hosted edition: the platform server first (real model + the
-  //    natural robot voice), then Gemini/free, else local.
+  //    natural robot voice); if it has not answered in 3.5s the
+  //    free streaming endpoint races it, and the student's Gemini
+  //    key joins at 7s. First valid answer wins.
   if (staticEd) {
-    return remember(await chain(settings.geminiKey ? [tryGemini, tryFree] : [tryFree]));
+    return remember(await race(settings.geminiKey ? [geminiEngine(0), freeEngine(4000)] : [freeEngine(0)]));
   }
-  if (settings.geminiKey) {
-    return remember(await chain([tryServer, tryGemini, tryFree]));
-  }
-  // Hosted, no Gemini key: the platform server answers first (its
-  // voice reads the stored answer), but if it has not answered in
-  // 5s the free streaming endpoint starts in parallel and whichever
-  // finishes first is shown — a slow server no longer means a slow
-  // answer. A fast free-endpoint failure simply leaves the server
-  // answer to land as before.
-  const hedged = await new Promise<AiAnswer>((resolve) => {
-    let settled = false;
-    const win = (res: AiAnswer) => { if (!settled) { settled = true; resolve(res); } };
-    const serverPromise = tryServer();
-    serverPromise.then(win, () => {
-      // Server failed: fall through to the free endpoint, then local.
-      void chain([tryFree]).then(win);
-    });
-    setTimeout(() => {
-      if (settled) return;
-      tryFree().then(win, () => { /* server answer still coming */ });
-    }, 5000);
-  });
-  return remember(hedged);
+  return remember(await race([
+    serverEngine(0),
+    freeEngine(3500),
+    ...(settings.geminiKey ? [geminiEngine(7000)] : []),
+  ]));
 }
 
 export interface PhotoAskArgs {
@@ -1264,6 +1368,31 @@ export interface PhotoAskArgs {
    *  question (default) = photograph-a-question. Only object mode has
    *  an on-device label fallback (a label can't read a question). */
   mode?: "question" | "object" | "sign";
+  /** Student grade id (object mode: pitch + curriculum link). */
+  grade?: string;
+  /** Streaming: answer-so-far as tokens arrive (free vision/Gemini). */
+  onPartial?: (textSoFar: string) => void;
+}
+
+/**
+ * LITERAL-FIRST vision prompt (owner, 2026-12-28: he photographed a
+ * PERSON and the magic camera answered «صورة مجهرية لخلية حيوانية»).
+ * Root cause: the photo engines reused the giant curriculum-tutor
+ * system prompt + a note begging for a curriculum link, which
+ * pushed a small vision model to invent a curriculum object
+ * instead of describing the photo. Photo engines now get a SHORT
+ * dedicated prompt whose first job is literal description — a
+ * person is a person, nothing microscopic is invented, uncertainty
+ * is said out loud — and only then a brief explanation + link.
+ * The short prompt is also much faster to process than the tutor
+ * prompt was.
+ */
+function photoSystem(args: PhotoAskArgs): string {
+  const ar = args.lang === "ar";
+  if (ar) {
+    return "أنت عين كاميرا تعليمية لطالب مصري. مهمتك الأولى والأهم قبل أي شرح: وصف ما في الصورة حرفيًا كما يظهر فعلًا. قواعد صارمة: لو في الصورة شخص أو وش إنسان، قول صراحة إن اللي في الصورة شخص واوصف ملابسه والمكان حواليه، وممنوع تسميه أي حاجة تانية. ممنوع تمامًا تخترع حاجة مش باينة: متقولش خلية أو صورة مجهرية أو كائن مجهري إلا لو الصورة فعلًا صورة مجهر أو رسم خلية في كتاب، ومتفرضش موضوع درس من المنهج على الصورة. لو مش متأكد، قول «مش متأكد» واوصف الألوان والأشكال اللي شايفها واطلب صورة أوضح. اتكلم عربي مصري بسيط وصحيح الإملاء، وخليك مختصر ومنظم بعناوين ونقط، من غير فقرات طويلة.";
+  }
+  return "You are the eye of an educational camera for an Egyptian student. Your first and most important job, before any explanation, is to describe literally what is actually in the photo. Strict rules: if the photo shows a person or a human face, say plainly that it is a person and describe their clothes and surroundings — never call them anything else. Never invent what is not visible: never say cell, microscopic image or microorganism unless the photo truly is a microscope image or a textbook cell diagram, and never force a curriculum topic onto the photo. If you are unsure, say so, describe the colours and shapes you can see, and ask for a clearer photo. Be brief and organized with headings and bullets, no long paragraphs.";
 }
 
 /** The instruction sent with the photo, per mode — shared by every
@@ -1271,19 +1400,32 @@ export interface PhotoAskArgs {
 function photoInstruction(args: PhotoAskArgs): string {
   const ar = args.lang === "ar";
   const subjectLabel = args.subjectId ? subjectName(args.subjectId, args.lang) : "";
+  const gradeLabel = args.grade ? gradeName(args.grade, args.lang) : "";
   const head = [
     subjectLabel ? (ar ? `المادة: ${subjectLabel}` : `Subject: ${subjectLabel}`) : "",
     args.note ? (ar ? `ملحوظة الطالب: ${args.note}` : `Student note: ${args.note}`) : "",
   ].filter(Boolean);
-  if (args.mode === "object" || args.mode === "sign") {
-    // The caller's note already carries the full recognition task.
-    return head.join("\n") || (ar ? "اتعرف على اللي في الصورة واشرحه ببساطة." : "Recognise what is in the photo and explain it simply.");
+  if (args.mode === "object") {
+    return [
+      ...head,
+      ar
+        ? `بص على الصورة واوصف اللي شايفه حرفيًا الأول، وبعدين اشرح باختصار. نظّم الرد كده بالظبط:\n## اللي في الصورة\nسطر واحد: اسم الحاجة الحقيقية اللي في الصورة ووصفها الحرفي (شكلها وألوانها)${gradeLabel ? ` — الطالب في ${gradeLabel}` : ""}.\n## شرح بسيط\n- نقطتين أو تلاتة قصيرة: إيه دي وبتعمل إيه أو بتشتغل إزاي، وحقيقة مدهشة واحدة.\n## اربطها بدرس\n- سطر واحد يربطها بدرس مناسب من منهج الطالب.\n## سؤال تفكير\n- سؤال واحد قصير.\nالرد كله في حدود ١٥٠ كلمة.`
+        : `Look at the photo and describe literally what you see first, then explain briefly. Organize exactly like this:\n## What's in the photo\nOne line: the real name of what is in the photo and its literal description (shape and colours)${gradeLabel ? ` — the student is in ${gradeLabel}` : ""}.\n## Simple explanation\n- Two or three short bullets: what it is and what it does or how it works, plus one amazing fact.\n## Link it to a lesson\n- One line linking it to a suitable curriculum lesson.\n## Thinking question\n- One short question.\nKeep the whole reply within about 150 words.`,
+    ].filter(Boolean).join("\n");
+  }
+  if (args.mode === "sign") {
+    return [
+      ...head,
+      ar
+        ? "الصورة فيها يد تعمل إشارة بلغة الإشارة العربية (حرف أو رقم بعدّ الأصابع أو كلمة بسيطة). اوصف شكل اليد والأصابع حرفيًا الأول، وبعدين قول الإشارة دي معناها إيه باختصار. لو مش واضحة قول كده واطلب صورة أوضح."
+        : "The photo shows a hand making an Arabic sign-language sign (a letter, a finger-count number, or a simple word). Describe the hand and fingers literally first, then say briefly what the sign means. If it is unclear, say so and ask for a clearer photo.",
+    ].filter(Boolean).join("\n");
   }
   return [
     ...head,
     ar
-      ? "الصورة فيها سؤال من كتاب الطالب. أولاً اكتب نص السؤال المقروء وحده بين علامتي تنصيص في أول سطر بصيغة: السؤال: «...» ثم اشرحه خطوة بخطوة ببساطة وبمثال، ولو فيه اختيارات حدّد الصحيحة وقول ليه. لو الصورة مش واضحة قول كده بلطف واطلب صورة أوضح."
-      : "The photo shows a question from the student's book. First write the recognized question text alone on the first line as: Question: \"...\" then explain it step by step, simply, with an example; if it has choices, name the correct one and say why. If the photo is unclear, say so gently and ask for a clearer photo.",
+      ? "الصورة غالبًا فيها سؤال من كتاب الطالب. لو فيها سؤال مكتوب فعلًا: أولاً اكتب نص السؤال المقروء وحده بين علامتي تنصيص في أول سطر بصيغة: السؤال: «...» ثم اشرحه خطوة بخطوة ببساطة وبمثال، ولو فيه اختيارات حدّد الصحيحة وقول ليه. لو الصورة مفيهاش سؤال مكتوب (شخص أو حاجة أو منظر)، قول اللي شايفه حرفيًا باختصار واطلب صورة السؤال نفسه. لو الصورة مش واضحة قول كده بلطف واطلب صورة أوضح."
+      : "The photo probably shows a question from the student's book. If it truly contains a written question: first write the recognized question text alone on the first line as: Question: \"...\" then explain it step by step, simply, with an example; if it has choices, name the correct one and say why. If the photo contains no written question (a person, an object, a scene), say literally what you see, briefly, and ask for a photo of the question itself. If the photo is unclear, say so gently and ask for a clearer photo.",
   ].filter(Boolean).join("\n");
 }
 
@@ -1316,49 +1458,72 @@ function finishPhotoAnswer(raw: string, args: PhotoAskArgs, source: AiUsedSource
 // key remains an optional enhancement in the chain — never a gate.
 
 const FREE_VISION_BASE = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1";
-const FREE_VISION_MODELS = [
-  "qwen3-vl-30b-a3b",
-  "Qwen2.5-VL-72B-Instruct",
-  "Mistral-Small-3.2-24B-Instruct-2506",
+/**
+ * Strongest first, hedged in parallel (was: weakest first, strictly
+ * sequential, 55s timeout EACH — the owner's «بطئ جدا» and part of
+ * the wrong-person answer). The 72B model starts immediately; the
+ * faster 30B joins after 3.5s and Mistral after 9s if nothing has
+ * answered yet (or instantly when a started model fails, e.g. a
+ * 429). First valid answer wins, losers are aborted, tokens stream
+ * to the screen as they arrive, temperature is low (recognition,
+ * not creativity) and the answer is capped at the organized length.
+ */
+const FREE_VISION_MODELS: { model: string; delayMs: number }[] = [
+  { model: "Qwen2.5-VL-72B-Instruct", delayMs: 0 },
+  { model: "qwen3-vl-30b-a3b", delayMs: 3500 },
+  { model: "Mistral-Small-3.2-24B-Instruct-2506", delayMs: 9000 },
 ];
 
-async function answerWithFreeVision(args: PhotoAskArgs): Promise<AiAnswer> {
-  const system = assistantSystem({
-    token: args.token ?? "", lang: args.lang, question: args.note ?? "", grade: "", subjectId: args.subjectId,
-  });
-  const userText = photoInstruction(args);
-  for (const model of FREE_VISION_MODELS) {
-    try {
-      const res = await fetchWithTimeout(`${FREE_VISION_BASE}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          max_tokens: 700,
-          temperature: 0.35,
-          messages: [
-            { role: "system", content: system },
-            {
-              role: "user",
-              content: [
-                { type: "text", text: userText },
-                { type: "image_url", image_url: { url: `data:${args.imageMime};base64,${args.imageData}` } },
-              ],
-            },
+async function answerWithFreeVisionModel(
+  args: PhotoAskArgs,
+  model: string,
+  signal: AbortSignal,
+  onPartial?: (textSoFar: string) => void,
+): Promise<AiAnswer> {
+  const streaming = Boolean(onPartial);
+  const res = await fetchWithTimeout(`${FREE_VISION_BASE}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      stream: streaming,
+      max_tokens: args.mode === "object" ? 450 : 700,
+      temperature: 0.1,
+      messages: [
+        { role: "system", content: photoSystem(args) },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: photoInstruction(args) },
+            { type: "image_url", image_url: { url: `data:${args.imageMime};base64,${args.imageData}` } },
           ],
-        }),
-      }, 55_000);
-      if (!res.ok) continue;
-      const body = (await res.json().catch(() => null)) as {
-        choices?: { message?: { content?: string } }[];
-      } | null;
-      const text = cleanFreeAiAnswer((body?.choices?.[0]?.message?.content ?? "")
-        .replace(/<think>[\s\S]*?<\/think>/gi, "").trim());
-      if (text.length < 25 || looksLikeFreeAiError(text)) continue;
-      return finishPhotoAnswer(text, args, "free");
-    } catch { /* next model / next engine in the chain */ }
+        },
+      ],
+    }),
+  }, 30_000, signal);
+  if (!res.ok) throw new Error(`free_vision_http_${res.status}`);
+  let text: string;
+  if (streaming && (res.headers.get("content-type") ?? "").includes("text/event-stream")) {
+    text = await readSseDeltas(res, (chunk) => {
+      const c = chunk as { choices?: { delta?: { content?: string } }[] };
+      return c.choices?.[0]?.delta?.content ?? "";
+    }, onPartial);
+  } else {
+    const body = (await res.json().catch(() => null)) as {
+      choices?: { message?: { content?: string } }[];
+    } | null;
+    text = body?.choices?.[0]?.message?.content ?? "";
   }
-  throw new Error("free_vision_unavailable");
+  text = cleanFreeAiAnswer(text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim());
+  if (text.length < 25 || looksLikeFreeAiError(text)) throw new Error("free_vision_unavailable");
+  return finishPhotoAnswer(text, args, "free");
+}
+
+function freeVisionEngines(args: PhotoAskArgs, baseDelayMs: number): HedgedEngine[] {
+  return FREE_VISION_MODELS.map(({ model, delayMs }) => ({
+    delayMs: baseDelayMs + delayMs,
+    run: (signal, onPartial) => answerWithFreeVisionModel(args, model, signal, onPartial),
+  }));
 }
 
 // ---------- on-device recognition (التعرف على الجهاز نفسه) ----------
@@ -1508,6 +1673,15 @@ const LABEL_AR: Record<string, { ar: string; whatAr: string; whatEn: string; les
   "chair": { ar: "كرسي", whatAr: "مقعد للجلوس، توازنه جاي من أرجله الموزعة.", whatEn: "A seat whose balance comes from its spread legs.", lessonAr: "التوازن ومركز الثقل في العلوم.", lessonEn: "Balance and centre of gravity in science." },
   "table lamp": { ar: "أباجورة", whatAr: "مصباح مكتب بيحول الكهرباء لضوء.", whatEn: "A desk lamp turning electricity into light.", lessonAr: "الكهرباء والدوائر في العلوم.", lessonEn: "Electricity and circuits in science." },
   "candle": { ar: "شمعة", whatAr: "شمع بيحترق ببطء ويدي نور وحرارة.", whatEn: "Wax burning slowly to give light and heat.", lessonAr: "الاحتراق وتغيرات المادة في العلوم.", lessonEn: "Burning and material changes in science." },
+  "convertible": { ar: "عربية مكشوفة", whatAr: "سيارة بسقف بيفتح ويتقفل.", whatEn: "A car whose roof folds open.", lessonAr: "الطاقة والحركة ومقاومة الهواء في العلوم.", lessonEn: "Energy, motion and air resistance in science." },
+  "racer": { ar: "عربية سباق", whatAr: "سيارة سباق سريعة جدًا بشكل انسيابي.", whatEn: "A very fast, streamlined racing car.", lessonAr: "السرعة والعجلة في الفيزياء.", lessonEn: "Speed and acceleration in physics." },
+  "jeep": { ar: "عربية جيب", whatAr: "سيارة دفع رباعي للطرق الوعرة.", whatEn: "A four-wheel-drive car for rough roads.", lessonAr: "الاحتكاك والقوى في العلوم.", lessonEn: "Friction and forces in science." },
+  "cab": { ar: "تاكسي", whatAr: "سيارة أجرة بتنقل الناس بمقابل.", whatEn: "A taxi carrying passengers for a fare.", lessonAr: "الطاقة والحركة في العلوم.", lessonEn: "Energy and motion in science." },
+  "minibus": { ar: "ميكروباص", whatAr: "عربية صغيرة لنقل مجموعة ركاب.", whatEn: "A small bus carrying a group of passengers.", lessonAr: "الطاقة والحركة في العلوم.", lessonEn: "Energy and motion in science." },
+  "comic book": { ar: "كتاب قصص مصورة", whatAr: "كتاب قصص بالرسوم والكلام في فقاعات.", whatEn: "A story book told in drawings and speech bubbles.", lessonAr: "القراءة واللغة العربية.", lessonEn: "Reading and Arabic." },
+  "binder": { ar: "ملف أوراق", whatAr: "ملف بحلقات بيجمع الورق ويرتبه.", whatEn: "A ring binder that keeps papers organized.", lessonAr: "تنظيم المذاكرة واللغة العربية.", lessonEn: "Study organization and Arabic." },
+  "menu": { ar: "قائمة (منيو)", whatAr: "قائمة مكتوبة بالأصناف والأسعار.", whatEn: "A written list of items and prices.", lessonAr: "القراءة والحساب في الرياضيات.", lessonEn: "Reading and arithmetic in maths." },
+  "envelope": { ar: "ظرف جواب", whatAr: "ظرف ورقي بنبعت فيه الجوابات.", whatEn: "A paper envelope for sending letters.", lessonAr: "اللغة العربية وكتابة الرسائل.", lessonEn: "Arabic and letter writing." },
 };
 
 function labelInfo(label: string) {
@@ -1515,75 +1689,279 @@ function labelInfo(label: string) {
   return LABEL_AR[key] ?? Object.entries(LABEL_AR).find(([k]) => key.includes(k))?.[1];
 }
 
-async function answerWithOnDevice(args: PhotoAskArgs): Promise<AiAnswer> {
-  const ar = args.lang === "ar";
+/**
+ * Person/clothing sanity check (the owner's photo): MobileNet has
+ * no "person" class, but a photo of a person reliably fires
+ * clothing classes (sweatshirt, jersey, suit…). Those labels are
+ * the on-device signal that the photo contains a person — used to
+ * (a) answer deterministically when vision engines are down and
+ * (b) REJECT a vision answer that calls the person something else
+ * (the «خلية حيوانية» failure) instead of showing it.
+ */
+const CLOTHING_AR: Record<string, string> = {
+  "sweatshirt": "هودي / سويت شيرت",
+  "jersey": "تيشيرت رياضي",
+  "suit": "بدلة",
+  "bow tie": "بابيون",
+  "wig": "باروكة شعر",
+  "groom": "عريس ببدلة",
+  "scuba diver": "غواص",
+  "baseball player": "لاعب بيسبول",
+  "football helmet": "خوذة كرة قدم أمريكية",
+  "crash helmet": "خوذة",
+  "mortarboard": "قبعة تخرج",
+  "sombrero": "قبعة سومبريرو",
+  "cowboy hat": "قبعة رعاة بقر",
+  "bonnet": "طاقية",
+  "swimming trunks": "مايوه",
+  "bikini": "مايوه",
+  "miniskirt": "جيبة قصيرة",
+  "abaya": "عباية",
+  "kimono": "كيمونو",
+  "poncho": "بونشو",
+  "cloak": "عباية / كاب",
+  "academic gown": "روب تخرج",
+  "lab coat": "بالطو معمل",
+  "fur coat": "بالطو فرو",
+  "trench coat": "بالطو مطر",
+  "jean": "بنطلون جينز",
+  "pajama": "بيجامة",
+  "cardigan": "كارديجان",
+  "maillot": "مايوه",
+  "hoopskirt": "فستان واسع",
+  "overskirt": "جيبة",
+  "stole": "شال",
+  "bearskin": "قبعة فرو",
+  "pickelhaube": "خوذة قديمة",
+};
+
+export interface PersonSignal { clothingAr: string; clothingEn: string; prob: number }
+
+/** Strongest clothing/person label, when it is strong enough to
+ *  trust that a person (or at least their clothes) is in frame. */
+export function personSignalOf(labels: OnDeviceLabel[]): PersonSignal | null {
+  let best: PersonSignal | null = null;
+  let clothingSum = 0;
+  for (const l of labels) {
+    const key = l.label.trim().toLowerCase();
+    const arName = CLOTHING_AR[key];
+    if (!arName) continue;
+    clothingSum += l.prob;
+    if (!best || l.prob > best.prob) best = { clothingAr: arName, clothingEn: key, prob: l.prob };
+  }
+  if (!best) return null;
+  if (best.prob >= 0.2 || clothingSum >= 0.35) return best;
+  return null;
+}
+
+const PERSON_MENTION_RE = /شخص|طالب|رجل|ولد|بنت|إنسان|انسان|شاب|فتاة|فتى|هودي|ملابس|قميص|سويت|جاكيت|تيشيرت|لابس|يرتدي|person|man|woman|boy|girl|student|wearing|hoodie|sweatshirt|shirt|jacket|clothes/i;
+const MICROSCOPIC_CLAIM_RE = /خلية حيوانية|خلية نباتية|صورة مجهرية|كائن مجهري|تحت المجهر|animal cell|plant cell|microscopic/i;
+
+/**
+ * Validates a vision engine's object answer against the on-device
+ * labels. Rejects the absurd cases — a person/clothing photo
+ * described as something else entirely, or a confident everyday
+ * object claimed as a microscopic cell — so the race falls through
+ * to the deterministic on-device answer instead of showing a
+ * confident hallucination. Without labels (MobileNet still loading
+ * or blocked) the answer is accepted: the literal-first prompt is
+ * the guard there.
+ */
+export function objectAnswerSane(answer: string, labels: OnDeviceLabel[] | null): boolean {
+  if (!labels || labels.length === 0) return true;
+  const person = personSignalOf(labels);
+  if (person && !PERSON_MENTION_RE.test(answer)) return false;
+  const head = answer.slice(0, 260);
+  if (MICROSCOPIC_CLAIM_RE.test(head)) {
+    const top = labels[0];
+    // A real microscope/textbook-cell photo would not classify as a
+    // confident everyday object or clothing on-device.
+    if (person || (top && top.prob >= 0.3)) return false;
+  }
+  const top = labels[0];
+  if (top && top.prob >= 0.55 && !person) {
+    const info = labelInfo(top.label);
+    const names = [top.label.toLowerCase(), ...(info ? info.ar.split(/[()\/]/).map((s) => s.trim()) : [])]
+      .filter((s) => s.length >= 3);
+    const hay = answer.toLowerCase();
+    if (names.length > 0 && !names.some((n) => hay.includes(n.toLowerCase()))) return false;
+  }
+  return true;
+}
+
+/** Warm the on-device recogniser (magic-camera screen open), so the
+ *  parallel classify is ready when the student shoots. */
+export function warmOnDeviceRecognition(): void {
+  void loadMobileNet().catch(() => undefined);
+}
+
+interface OnDeviceResult {
+  labels: OnDeviceLabel[];
+  colours: string[];
+}
+
+async function classifyOnDevice(args: PhotoAskArgs): Promise<OnDeviceResult> {
   const [model, img] = await Promise.all([loadMobileNet(), loadPhotoImage(args)]);
   const raw = await model.classify(img, 5);
   const labels: OnDeviceLabel[] = raw
     .map((r) => ({ label: (r.className.split(",")[0] ?? r.className).trim(), prob: r.probability }))
     .filter((l) => l.label && l.prob > 0.02);
-  const top = labels[0];
-  if (!top) throw new Error("ondevice_no_label");
-  const colours = dominantColours(img, args.lang);
-  const info = labelInfo(top.label);
-  const topName = ar ? (info?.ar ?? top.label) : top.label;
-  const pct = Math.round(top.prob * 100);
+  if (labels.length === 0) throw new Error("ondevice_no_label");
+  return { labels, colours: dominantColours(img, args.lang) };
+}
 
-  // The free text assistant explains the recognised label (organized,
-  // curriculum-linked) — recognition itself already happened on-device.
+function colourLine(colours: string[], ar: boolean): string {
+  if (colours.length === 0) return "";
+  return ar
+    ? ` وألوان الصورة الغالبة: **${colours.join(" و")}**.`
+    : ` Dominant colours: **${colours.join(", ")}**.`;
+}
+
+/**
+ * Deterministic on-device answer — built ONLY from the labels and
+ * colours actually detected, never invented:
+ *  • person/clothing signal → say it is a person wearing X;
+ *  • low confidence → honest «مش متأكد» + colours + closest
+ *    guesses + ask for a clearer photo (no curriculum invention);
+ *  • confident known object → its built-in explanation.
+ * The free-text explanation is used ONLY for a confident,
+ * non-person label, is time-capped, and its answer must pass the
+ * same sanity check — otherwise this template is shown.
+ */
+async function answerFromLabels(
+  args: PhotoAskArgs,
+  result: OnDeviceResult,
+  onPartial?: (textSoFar: string) => void,
+): Promise<AiAnswer> {
+  const ar = args.lang === "ar";
+  const { labels, colours } = result;
+  const top = labels[0]!;
+  const person = personSignalOf(labels);
+
+  if (person) {
+    const sure = person.prob >= 0.45;
+    const answer = ar
+      ? [
+          `## اللي في الصورة`,
+          `${sure ? "اللي في الصورة **شخص**" : "يبدو إن اللي في الصورة **شخص**"} لابس **${person.clothingAr}**.${colourLine(colours, true)}`,
+          `## شرح بسيط`,
+          `- جسم الإنسان مكوّن من أجهزة بتشتغل مع بعض: القلب بيضخ الدم، والمخ بيتحكم في التفكير والحركة، والحواس الخمس بتوصّلنا بالدنيا حوالينا.`,
+          `- الملابس بتحمي الجسم من البرد والشمس، وبتتعمل من ألياف طبيعية زي القطن أو صناعية زي البوليستر.`,
+          `## اربطها بدرس`,
+          `- العلوم — جسم الإنسان والحواس الخمس، وخواص المواد اللي بتتعمل منها الملابس.`,
+          `## سؤال تفكير`,
+          `- إيه أسرع حاسة عندك: النظر ولا السمع ولا اللمس؟ وازاي تختبرها؟`,
+        ].join("\n")
+      : [
+          `## What's in the photo`,
+          `${sure ? "The photo shows a **person**" : "The photo seems to show a **person**"} wearing a **${person.clothingEn}**.${colourLine(colours, false)}`,
+          `## Simple explanation`,
+          `- The human body is made of systems working together: the heart pumps blood, the brain controls thinking and movement, and the five senses connect us to the world.`,
+          `- Clothes protect the body from cold and sun, and are made from natural fibres like cotton or synthetic ones like polyester.`,
+          `## Link it to a lesson`,
+          `- Science — the human body and the five senses, and the properties of clothing materials.`,
+          `## Thinking question`,
+          `- Which of your senses is fastest: sight, hearing or touch? How could you test it?`,
+        ].join("\n");
+    return { answer, source: "local" };
+  }
+
+  if (top.prob < 0.35) {
+    const guesses = labels.slice(0, 3).map((l) => {
+      const info = labelInfo(l.label);
+      return ar ? (info?.ar ?? l.label) : l.label;
+    });
+    const answer = ar
+      ? [
+          `## مش متأكد`,
+          `مش متأكد من اللي في الصورة دي بالظبط.${colourLine(colours, true)}`,
+          `- أقرب احتمالات عندي: **${guesses.join("، ")}** — بس الثقة قليلة، فمش هخترع إجابة.`,
+          `- صوّر الحاجة لوحدها من قريب وبإضاءة أحسن وخلفية بسيطة، وهتعرف عليها بدقة أعلى.`,
+        ].join("\n")
+      : [
+          `## Not sure`,
+          `I'm not sure exactly what is in this photo.${colourLine(colours, false)}`,
+          `- My closest guesses: **${guesses.join(", ")}** — but confidence is low, so I won't invent an answer.`,
+          `- Photograph the object alone, closer, in better light with a simple background, and recognition will be far sharper.`,
+        ].join("\n");
+    return { answer, source: "local" };
+  }
+
+  // Confident non-person label: the free text assistant may explain
+  // it (organized, curriculum-linked), time-capped and validated.
   try {
     const guessList = labels.map((l) => `${l.label} (${Math.round(l.prob * 100)}%)`).join(ar ? "، " : ", ");
     const question = ar
-      ? `الكاميرا السحرية صوّرت حاجة حوالين الطالب، والتعرف على الجهاز نفسه قال أقرب احتمالات: ${guessList}. ألوان الصورة الغالبة: ${colours.join(" و") || "مش واضحة"}. ${args.note ?? ""} اختار الاحتمال الأقرب واشرحه منظمًا بعناوين ونقط: اللي شفته في الصورة (الاسم والألوان)، إيه دي وبتعمل إيه، ٣ حقائق مدهشة، اربطها بدرس من منهج الطالب، واختم بسؤال تفكير. لو أعلى ثقة أقل من ٤٠٪ قول بصراحة إن التعرف تقريبي واطلب صورة أوضح بإضاءة أحسن. متخترعش تفاصيل مش في الاحتمالات والألوان دي.`
-      : `The magic camera photographed something around the student; on-device recognition gave these closest guesses: ${guessList}. Dominant photo colours: ${colours.join(", ") || "unclear"}. ${args.note ?? ""} Pick the closest guess and explain it organized with headings and bullets: what you see (name and colours), what it is and does, 3 amazing facts, a link to a curriculum lesson, and a closing thinking question. If top confidence is under 40%, honestly say recognition is approximate and ask for a clearer, better-lit photo. Do not invent details beyond these guesses and colours.`;
-    const res = await answerWithFreeAi({
-      token: args.token ?? "", lang: args.lang, question, grade: "", subjectId: args.subjectId,
-    });
-    if (res.answer.trim().length >= 40) {
-      return { answer: organizeAnswer(res.answer, args.note ?? ""), source: "free" };
+      ? `الكاميرا السحرية صوّرت حاجة حوالين الطالب، والتعرف على الجهاز نفسه قال أقرب احتمالات: ${guessList}. ألوان الصورة الغالبة: ${colours.join(" و") || "مش واضحة"}. اشرح الاحتمال الأقرب بس، منظمًا كده: ## اللي في الصورة (الاسم والألوان في سطر)، ## شرح بسيط (نقطتين أو تلاتة)، ## اربطها بدرس (سطر واحد)، ## سؤال تفكير (سؤال واحد). الرد في حدود ١٥٠ كلمة، ومتخترعش أي تفاصيل مش في الاحتمالات والألوان دي، ومتقولش خلية أو صورة مجهرية أبدًا.`
+      : `The magic camera photographed something around the student; on-device recognition gave these closest guesses: ${guessList}. Dominant photo colours: ${colours.join(", ") || "unclear"}. Explain only the closest guess, organized as: ## What's in the photo (name and colours in one line), ## Simple explanation (two or three bullets), ## Link it to a lesson (one line), ## Thinking question (one question). Keep it within about 150 words, invent no details beyond these guesses and colours, and never say cell or microscopic.`;
+    const res = await answerWithFreeAi(
+      { token: args.token ?? "", lang: args.lang, question, grade: "", subjectId: args.subjectId, onPartial },
+      { timeoutMs: 15_000, maxTokens: 420 },
+    );
+    const organized = organizeAnswer(res.answer, args.note ?? "");
+    if (organized.trim().length >= 40 && objectAnswerSane(organized, labels)) {
+      return { answer: organized, source: "free" };
     }
-    throw new Error("free_text_short");
+    throw new Error("free_text_insane");
   } catch { /* built-in explanation below */ }
 
-  const colourText = colours.length
-    ? (ar ? ` وألوان الصورة الغالبة: **${colours.join(" و")}**.` : ` Dominant colours: **${colours.join(", ")}**.`)
-    : "";
-  const approx = top.prob < 0.4
-    ? (ar ? "\n\nالتعرف ده تقريبي — صورة أوضح بإضاءة أحسن هتخليه أدق." : "\n\nThis recognition is approximate — a clearer, better-lit photo will sharpen it.")
-    : "";
+  const info = labelInfo(top.label);
+  const topName = ar ? (info?.ar ?? top.label) : top.label;
+  const pct = Math.round(top.prob * 100);
   const answer = ar
     ? [
-        `## اللي شفته في الصورة`,
-        `أقرب تعرّف على جهازك: **${topName}** (ثقة ${pct}٪).${colourText}`,
-        `## إيه دي؟`,
+        `## اللي في الصورة`,
+        `أقرب تعرّف على جهازك: **${topName}** (ثقة ${pct}٪).${colourLine(colours, true)}`,
+        `## شرح بسيط`,
         info?.whatAr ?? "حاجة من اللي حوالينا كل يوم — قرّب الكاميرا منها وصوّرها لوحدها بإضاءة كويسة عشان شرح أدق.",
-        `## اربطها بمنهجك`,
+        `## اربطها بدرس`,
         info?.lessonAr ?? "كل حاجة حوالينا وراها درس: اسأل نفسك بتتكون من إيه وبتشتغل إزاي.",
         `## سؤال تفكير`,
-        `لو اختفت الحاجة دي من حياتنا يوم واحد، إيه اللي هيتغير؟${approx}`,
+        `لو اختفت الحاجة دي من حياتنا يوم واحد، إيه اللي هيتغير؟`,
       ].join("\n")
     : [
-        `## What I see`,
-        `Closest on-device recognition: **${topName}** (${pct}% confidence).${colourText}`,
-        `## What is it?`,
+        `## What's in the photo`,
+        `Closest on-device recognition: **${topName}** (${pct}% confidence).${colourLine(colours, false)}`,
+        `## Simple explanation`,
         info?.whatEn ?? "An everyday object — photograph it alone, closer and well-lit, for a sharper explanation.",
-        `## Link it to your curriculum`,
+        `## Link it to a lesson`,
         info?.lessonEn ?? "Everything around us hides a lesson: ask what it is made of and how it works.",
         `## Thinking question`,
-        `If this disappeared from our lives for one day, what would change?${approx}`,
+        `If this disappeared from our lives for one day, what would change?`,
       ].join("\n");
   return { answer, source: "local" };
 }
 
+/** Same-photo cache: re-shooting/re-uploading the identical photo
+ *  (or tapping again) answers instantly instead of re-running the
+ *  whole vision race. Keyed by a cheap hash of the image bytes. */
+const photoAnswerCache = new Map<string, AiAnswer>();
+
+function photoCacheKey(args: PhotoAskArgs): string {
+  const d = args.imageData;
+  const sample = d.slice(0, 512) + d.slice(Math.max(0, d.length / 2 - 256), d.length / 2 + 256) + d.slice(-512);
+  let hash = 5381;
+  for (let i = 0; i < sample.length; i++) hash = ((hash << 5) + hash + sample.charCodeAt(i)) >>> 0;
+  return `${args.mode ?? "question"}|${args.lang}|${args.subjectId}|${args.note ?? ""}|${d.length}|${hash}`;
+}
+
 /**
- * Photograph-a-question / magic-camera / sign-check through a chain
- * that NEVER requires a key (owner, 2026-12-28):
- *   1) free vision endpoint (no key) — both editions;
- *   2) the student's own Gemini key, only when they saved one
- *      (optional enhancement, never a gate);
- *   3) on-device recognition + explanation (object mode);
- *   4) the platform server (hosted edition; tried first there, its
- *      stored answer also gets the natural robot voice).
+ * Photograph-a-question / magic-camera / sign-check through a
+ * hedged parallel race that NEVER requires a key (owner,
+ * 2026-12-28) and answers FAST with a LITERAL description first
+ * (owner, 2026-12-28: a person was called «خلية حيوانية», and the
+ * reply was «بطئ جدا»):
+ *   • free vision models race in parallel, strongest first,
+ *     streaming tokens to the screen;
+ *   • hosted edition: the platform server races too (its stored
+ *     answer also gets the natural robot voice);
+ *   • the student's own Gemini key joins only when saved
+ *     (optional enhancement, never a gate);
+ *   • object mode: on-device MobileNet classification runs IN
+ *     PARALLEL from the first moment — it sanity-checks every
+ *     vision answer (person/clothing, absurd microscopic claims)
+ *     and is the guaranteed deterministic fallback, so a wrong or
+ *     slow engine never reaches the student.
  * Throws `photo_unavailable` only when every engine is unreachable,
  * so the UI asks for a clearer photo / a retry — never for a key.
  */
@@ -1591,63 +1969,123 @@ export async function askAssistantPhotoSmart(args: PhotoAskArgs): Promise<AiAnsw
   const settings = loadAiSettings();
   const staticEd = isStaticEdition();
   const pref = settings.source;
-  const ar = args.lang === "ar";
+  const objectMode = args.mode === "object";
 
-  const tryGeminiPhoto = async (): Promise<AiAnswer> => {
-    if (!settings.geminiKey) throw new Error("gemini_no_key");
-    const raw = await callGemini({
-      settings,
-      lang: args.lang,
-      userText: photoInstruction(args),
-      systemText: assistantSystem({
-        token: args.token ?? "", lang: args.lang, question: args.note ?? "", grade: "", subjectId: args.subjectId,
-      }),
-      image: { mimeType: args.imageMime, dataBase64: args.imageData },
-      timeoutMs: 60_000,
-    });
-    return finishPhotoAnswer(raw, args, "gemini");
-  };
-
-  const tryServerPhoto = async (): Promise<AiAnswer> => {
-    const res = await api.askAssistantPhoto({
-      token: args.token ?? "",
-      lang: args.lang,
-      subject: args.subjectId ? subjectName(args.subjectId, args.lang) : undefined,
-      note: args.note,
-      imageMime: args.imageMime,
-      imageData: args.imageData,
-    });
-    return { answer: organizeAnswer(res.answer, args.note ?? ""), answerId: res.answerId, questionText: res.questionText, source: "server" };
-  };
-
-  const tryFreeVision = () => answerWithFreeVision(args);
-  const tryOnDevice = async (): Promise<AiAnswer> => {
-    if (args.mode !== "object") throw new Error("ondevice_object_only");
-    return answerWithOnDevice(args);
-  };
-
-  const chain = async (engines: (() => Promise<AiAnswer>)[]): Promise<AiAnswer> => {
-    for (const engine of engines) {
-      try {
-        return await engine();
-      } catch { /* next engine */ }
+  const cacheKey = photoCacheKey(args);
+  const cached = photoAnswerCache.get(cacheKey);
+  if (cached) return cached;
+  const remember = (res: AiAnswer): AiAnswer => {
+    photoAnswerCache.set(cacheKey, res);
+    while (photoAnswerCache.size > 20) {
+      const oldest = photoAnswerCache.keys().next().value;
+      if (oldest === undefined) break;
+      photoAnswerCache.delete(oldest);
     }
-    throw new Error("photo_unavailable");
+    return res;
   };
-  void ar;
+
+  // On-device classification starts NOW, in parallel with the
+  // vision race — never serialised behind three model timeouts.
+  const onDevicePromise: Promise<OnDeviceResult | null> = objectMode
+    ? classifyOnDevice(args).catch(() => null)
+    : Promise.resolve(null);
+
+  const validate = async (res: AiAnswer): Promise<boolean> => {
+    if (!objectMode) return true;
+    // Give the parallel classify a brief chance to land before
+    // judging; a warm recogniser finishes in well under a second.
+    const labels = await Promise.race([
+      onDevicePromise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
+    return objectAnswerSane(res.answer, labels?.labels ?? null);
+  };
+
+  const geminiEngine = (delayMs: number): HedgedEngine => ({
+    delayMs,
+    run: async (_signal, onPartial) => {
+      if (!settings.geminiKey) throw new Error("gemini_no_key");
+      const raw = await callGemini({
+        settings,
+        lang: args.lang,
+        userText: photoInstruction(args),
+        systemText: photoSystem(args),
+        image: { mimeType: args.imageMime, dataBase64: args.imageData },
+        timeoutMs: 45_000,
+        maxTokens: args.mode === "object" ? 450 : 700,
+        onPartial,
+      });
+      return finishPhotoAnswer(raw, args, "gemini");
+    },
+  });
+
+  const serverEngine = (delayMs: number): HedgedEngine => ({
+    delayMs,
+    run: async () => {
+      const res = await api.askAssistantPhoto({
+        token: args.token ?? "",
+        lang: args.lang,
+        subject: args.subjectId ? subjectName(args.subjectId, args.lang) : undefined,
+        note: args.note?.slice(0, 300),
+        imageMime: args.imageMime,
+        imageData: args.imageData,
+        mode: args.mode ?? "question",
+      });
+      return {
+        answer: organizeAnswer(res.answer, args.note ?? ""),
+        answerId: res.answerId,
+        questionText: res.questionText,
+        source: "server" as const,
+      };
+    },
+  });
+
+  const onDeviceFallback = async (): Promise<AiAnswer> => {
+    const result = await onDevicePromise;
+    if (!result) throw new Error("photo_unavailable");
+    return answerFromLabels(args, result, args.onPartial);
+  };
+
+  const race = async (engines: HedgedEngine[]): Promise<AiAnswer> => {
+    try {
+      return remember(await runHedged(engines, { onPartial: args.onPartial, validate }));
+    } catch {
+      if (objectMode) return remember(await onDeviceFallback());
+      throw new Error("photo_unavailable");
+    }
+  };
 
   // Explicit offline choice: recognition on the device itself.
-  if (pref === "local") return chain([tryOnDevice]);
-  // The student explicitly chose Gemini: their key first, then the
-  // no-key engines — a missing/failing key never blocks the photo.
-  if (pref === "gemini") {
-    return chain(staticEd
-      ? [tryGeminiPhoto, tryFreeVision, tryOnDevice]
-      : [tryGeminiPhoto, tryServerPhoto, tryFreeVision, tryOnDevice]);
+  if (pref === "local") {
+    if (!objectMode) throw new Error("photo_unavailable");
+    return remember(await onDeviceFallback());
   }
-  // Pages edition: free vision for everyone, Gemini key as optional
-  // enhancement, on-device recognition as the guaranteed fallback.
-  if (staticEd) return chain([tryFreeVision, tryGeminiPhoto, tryOnDevice]);
-  // Hosted edition: platform server first, then the same no-key chain.
-  return chain([tryServerPhoto, tryFreeVision, tryGeminiPhoto, tryOnDevice]);
+  // The student explicitly chose Gemini: their key first, the
+  // no-key engines hedged behind it — a missing/failing key never
+  // blocks the photo.
+  if (pref === "gemini") {
+    return race([
+      geminiEngine(0),
+      ...freeVisionEngines(args, 4000),
+      ...(staticEd ? [] : [serverEngine(8000)]),
+    ]);
+  }
+  if (pref === "server" && !staticEd) {
+    return race([serverEngine(0), ...freeVisionEngines(args, 6000)]);
+  }
+  // Pages edition: free vision for everyone from the first moment,
+  // Gemini key hedged behind it, on-device fallback in parallel.
+  if (staticEd) {
+    return race([
+      ...freeVisionEngines(args, 0),
+      ...(settings.geminiKey ? [geminiEngine(6000)] : []),
+    ]);
+  }
+  // Hosted edition: platform server + free vision race (free joins
+  // at 4s), Gemini key at 8s, on-device fallback in parallel.
+  return race([
+    serverEngine(0),
+    ...freeVisionEngines(args, 4000),
+    ...(settings.geminiKey ? [geminiEngine(8000)] : []),
+  ]);
 }

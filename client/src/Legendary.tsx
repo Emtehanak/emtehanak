@@ -29,7 +29,7 @@ import { AnswerText } from "./AnswerText";
 import { GRADE_SUBJECTS, gradeName, subjectName, type Lang } from "./i18n";
 import { LESSONS } from "./lessonsData";
 import { STORIES } from "./storiesData";
-import { askAssistantPhotoSmart, askAssistantSmart } from "./localAi";
+import { askAssistantPhotoSmart, askAssistantSmart, warmOnDeviceRecognition } from "./localAi";
 import { prepareQuestionPhoto } from "./photoAsk";
 import { SegmentSpeaker, startListening, speechRecognitionSupported, stopBrowserSpeech } from "./voice";
 import {
@@ -1279,6 +1279,7 @@ const CURRICULUM_LINKS: { kw: string[]; ar: string; en: string }[] = [
   { kw: ["قطة", "كلب", "طائر", "سمكة", "cat", "dog", "bird", "fish"], ar: "الأحياء — تصنيف الكائنات الحية", en: "Biology — classifying living things" },
   { kw: ["شمس", "قمر", "سماء", "سحابة", "sun", "moon", "sky", "cloud"], ar: "العلوم — الفضاء والطقس", en: "Science — space & weather" },
   { kw: ["طعام", "خبز", "فاكهة", "food", "bread", "fruit"], ar: "الأحياء — التغذية والهضم", en: "Biology — nutrition & digestion" },
+  { kw: ["شخص", "طالب", "إنسان", "جسم الإنسان", "person", "student", "human body"], ar: "العلوم — جسم الإنسان والحواس الخمس", en: "Science — the human body & five senses" },
 ];
 
 export function MagicCameraScreen(p: LegendaryProps) {
@@ -1299,6 +1300,9 @@ export function MagicCameraScreen(p: LegendaryProps) {
     streamRef.current = null; setCamOn(false);
   }, []);
   useEffect(() => () => stopCam(), [stopCam]);
+  // Warm the on-device recogniser while the student frames the
+  // shot, so its parallel classify + sanity check is instant.
+  useEffect(() => { warmOnDeviceRecognition(); }, []);
 
   const startCam = async () => {
     setErr("");
@@ -1320,11 +1324,17 @@ export function MagicCameraScreen(p: LegendaryProps) {
     setPreview(previewUrl); setBusy(true); setErr(""); setAnswer("");
     try {
       const res = await askAssistantPhotoSmart({
-        token: p.token ?? "", lang, subjectId: "",
+        token: p.token ?? "", lang, subjectId: "", grade,
+        // Short context only — the literal-first recognition task
+        // itself lives in localAi's photo prompt (a long
+        // curriculum-begging note is what made a person photo come
+        // back as «خلية حيوانية»).
         note: lang === "ar"
-          ? `دي صورة حاجة حوالين طالب في ${gradeName(grade, "ar")}. اتعرف عليها واشرحها ببساطة: إيه دي، بتشتغل إزاي أو بتعمل إيه، ٣ حقائق مدهشة عنها، واربطها بدرس من منهجه، واختم بسؤال يفكر فيه. نظّم الإجابة بعناوين ونقط.`
-          : `This is a photo of something around a ${gradeName(grade, "en")} student. Recognise and explain it simply: what it is, how it works or what it does, 3 amazing facts, link it to a curriculum lesson, and end with a thinking question. Organise with headings and bullets.`,
+          ? `طالب في ${gradeName(grade, "ar")} صوّر حاجة حواليه بالكاميرا السحرية.`
+          : `A ${gradeName(grade, "en")} student photographed something around them with the magic camera.`,
         imageMime: "image/jpeg", imageData: dataBase64, mode: "object",
+        // Stream the organized answer as it is written.
+        onPartial: (text) => setAnswer(text),
       });
       setAnswer(res.answer); mark("recognized");
       if (CURRICULUM_LINKS.some((c) => c.kw.some((k) => res.answer.toLowerCase().includes(k)))) mark("linked");
@@ -1337,13 +1347,15 @@ export function MagicCameraScreen(p: LegendaryProps) {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
     const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 1280 / video.videoWidth);
+    // Recognition needs far fewer pixels than reading print; a
+    // smaller JPEG uploads much faster on mobile data.
+    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     const cx = canvas.getContext("2d");
     if (!cx) return;
     cx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL("image/jpeg", 0.85);
+    const url = canvas.toDataURL("image/jpeg", 0.75);
     stopCam();
     void recognize(url.replace(/^data:image\/jpeg;base64,/, ""), url);
   };
@@ -1351,7 +1363,7 @@ export function MagicCameraScreen(p: LegendaryProps) {
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const prepared = await prepareQuestionPhoto(file);
+      const prepared = await prepareQuestionPhoto(file, { maxEdge: 896, quality: 0.72 });
       mark("upload");
       await recognize(prepared.dataBase64, prepared.previewUrl);
     } catch {
@@ -2300,21 +2312,20 @@ export function SignCameraScreen(p: LegendaryProps) {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
     const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 1024 / video.videoWidth);
+    const scale = Math.min(1, 896 / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     const cx = canvas.getContext("2d");
     if (!cx) return;
     cx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL("image/jpeg", 0.85);
+    const url = canvas.toDataURL("image/jpeg", 0.75);
     setAiBusy(true); setErr("");
     try {
       const res = await askAssistantPhotoSmart({
         token: p.token ?? "", lang, subjectId: "",
-        note: lang === "ar"
-          ? "الصورة فيها يد تعمل إشارة بلغة الإشارة العربية (حرف أو رقم بعدّ الأصابع أو كلمة بسيطة). قول الإشارة دي معناها إيه باختصار، ولو مش واضحة قول كده."
-          : "The photo shows a hand making an Arabic sign-language sign (a letter, a finger-count number, or a simple word). Say briefly what the sign means, or say if it is unclear.",
+        note: lang === "ar" ? "فحص إشارة يد بالكاميرا." : "Camera hand-sign check.",
         imageMime: "image/jpeg", imageData: url.replace(/^data:image\/jpeg;base64,/, ""), mode: "sign",
+        onPartial: (text) => setAiText(text),
       });
       setAiText(res.answer); mark("ai");
     } catch {

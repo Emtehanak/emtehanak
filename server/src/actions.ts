@@ -8968,6 +8968,9 @@ export const Actions = {
       note: z.string().trim().max(300).optional(),
       imageMime: z.enum(["image/jpeg", "image/png"]),
       imageData: z.string().min(100).max(4_500_000),
+      // object = magic-camera recognition, sign = sign-language
+      // check, question (default) = photograph-a-question.
+      mode: z.enum(["question", "object", "sign"]).optional(),
     }),
     response: z.object({ questionText: z.string(), answer: z.string(), answerId: z.number() }),
     async handler(ctx, args) {
@@ -8980,21 +8983,45 @@ export const Actions = {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       if (!imageSignatureMatches(bytes, args.imageMime)) throw new Error("invalid_image");
       const ar = args.lang === "ar";
-      const { system, factRows } = await assistantGrounding(ctx, ar);
+      const mode = args.mode ?? "question";
+      // LITERAL-FIRST photo prompt (owner, 2026-12-28: a photographed
+      // PERSON was answered «صورة مجهرية لخلية حيوانية»): photo calls
+      // no longer reuse the giant curriculum-tutor system prompt,
+      // which pushed the model to invent a curriculum object. The
+      // short dedicated system makes literal description the first
+      // job — a person is a person, nothing microscopic is invented,
+      // uncertainty is said out loud — and is faster to process.
+      // Curriculum facts still ground question mode via the parts.
+      const { factRows } = await assistantGrounding(ctx, ar);
+      const system = ar
+        ? "أنت عين كاميرا تعليمية لطالب مصري. مهمتك الأولى والأهم قبل أي شرح: وصف ما في الصورة حرفيًا كما يظهر فعلًا. قواعد صارمة: لو في الصورة شخص أو وش إنسان، قول صراحة إن اللي في الصورة شخص واوصف ملابسه والمكان حواليه، وممنوع تسميه أي حاجة تانية. ممنوع تمامًا تخترع حاجة مش باينة: متقولش خلية أو صورة مجهرية أو كائن مجهري إلا لو الصورة فعلًا صورة مجهر أو رسم خلية في كتاب، ومتفرضش موضوع درس من المنهج على الصورة. لو مش متأكد، قول «مش متأكد» واوصف الألوان والأشكال اللي شايفها واطلب صورة أوضح. اتكلم عربي مصري بسيط وصحيح الإملاء، وخليك مختصر ومنظم بعناوين ونقط، من غير فقرات طويلة. والتزم بأي حقائق منهجية مؤكدة مرفقة ولا تخالفها."
+        : "You are the eye of an educational camera for an Egyptian student. Your first and most important job, before any explanation, is to describe literally what is actually in the photo. Strict rules: if the photo shows a person or a human face, say plainly that it is a person and describe their clothes and surroundings — never call them anything else. Never invent what is not visible: never say cell, microscopic image or microorganism unless the photo truly is a microscope image or a textbook cell diagram, and never force a curriculum topic onto the photo. If you are unsure, say so, describe the colours and shapes you can see, and ask for a clearer photo. Be brief and organized with headings and bullets, no long paragraphs. Stay faithful to any attached verified curriculum facts.";
       const parts: string[] = [];
       if (args.subject) parts.push(ar ? `المادة: ${args.subject}` : `Subject: ${args.subject}`);
       if (args.note) {
         parts.push(ar ? `ملحوظة الطالب مع الصورة: ${args.note}` : `The student's note with the photo: ${args.note}`);
-        parts.push(...matchedFactParts(factRows, `${args.note} ${args.subject ?? ""}`, ar));
+        if (mode === "question") {
+          parts.push(...matchedFactParts(factRows, `${args.note} ${args.subject ?? ""}`, ar));
+        }
       }
-      parts.push(ar
-        ? "الصورة المرفقة فيها سؤال من كتاب الطالب. اقرأ السؤال من الصورة بدقة كما هو مكتوب (بما فيه الاختيارات لو موجودة)، ثم اشرحه خطوة بخطوة ببساطة وبمثال، ولو فيه اختيارات حدّد الإجابة الصحيحة وقول ليه. حط نص السؤال المقروء في حقل questionText بنفس لغته الأصلية، والشرح في حقل answer. لو الصورة مش واضحة أو مفيهاش سؤال دراسي، اكتب في questionText ما ظهر لك واشرح في answer بلطف إن الصورة مش واضحة واطلب صورة أقرب وأوضح."
-        : "The attached photo shows a question from the student's book. Read the question from the photo exactly as written (including its choices if present), then explain it step by step, simply, with an example; if it has choices, name the correct one and say why. Put the recognized question text in the questionText field in its original language, and the explanation in the answer field. If the photo is unclear or contains no study question, put what you could see in questionText and use answer to gently say the photo is not clear and ask for a closer, clearer photo.");
+      if (mode === "object") {
+        parts.push(ar
+          ? "بص على الصورة واوصف اللي شايفه حرفيًا الأول، وبعدين اشرح باختصار. حط في حقل questionText اسم الحاجة الحقيقية اللي في الصورة في سطر واحد، وفي حقل answer الرد المنظم كده بالظبط:\n## اللي في الصورة\nسطر واحد: الاسم والوصف الحرفي (الشكل والألوان).\n## شرح بسيط\n- نقطتين أو تلاتة قصيرة: إيه دي وبتعمل إيه أو بتشتغل إزاي، وحقيقة مدهشة واحدة.\n## اربطها بدرس\n- سطر واحد يربطها بدرس مناسب من منهج الطالب.\n## سؤال تفكير\n- سؤال واحد قصير.\nالرد كله في حدود ١٥٠ كلمة."
+          : "Look at the photo and describe literally what you see first, then explain briefly. Put the real name of what is in the photo, in one line, in the questionText field, and the organized reply in the answer field, exactly like this:\n## What's in the photo\nOne line: the name and literal description (shape and colours).\n## Simple explanation\n- Two or three short bullets: what it is and what it does or how it works, plus one amazing fact.\n## Link it to a lesson\n- One line linking it to a suitable curriculum lesson.\n## Thinking question\n- One short question.\nKeep the whole reply within about 150 words.");
+      } else if (mode === "sign") {
+        parts.push(ar
+          ? "الصورة فيها يد تعمل إشارة بلغة الإشارة العربية (حرف أو رقم بعدّ الأصابع أو كلمة بسيطة). اوصف شكل اليد والأصابع حرفيًا الأول في حقل questionText، وقول في حقل answer الإشارة دي معناها إيه باختصار. لو مش واضحة قول كده واطلب صورة أوضح."
+          : "The photo shows a hand making an Arabic sign-language sign (a letter, a finger-count number, or a simple word). Describe the hand and fingers literally first in the questionText field, and say briefly in the answer field what the sign means. If it is unclear, say so and ask for a clearer photo.");
+      } else {
+        parts.push(ar
+          ? "الصورة غالبًا فيها سؤال من كتاب الطالب. لو فيها سؤال مكتوب فعلًا: اقرأه بدقة كما هو مكتوب (بما فيه الاختيارات لو موجودة) وحط نصه في حقل questionText بنفس لغته الأصلية، واشرحه في حقل answer خطوة بخطوة ببساطة وبمثال، ولو فيه اختيارات حدّد الإجابة الصحيحة وقول ليه. لو الصورة مفيهاش سؤال مكتوب (شخص أو حاجة أو منظر)، اكتب في questionText ما ظهر لك حرفيًا واشرح في answer باختصار اللي شايفه واطلب صورة السؤال نفسه. لو الصورة مش واضحة قول كده بلطف واطلب صورة أقرب وأوضح."
+          : "The photo probably shows a question from the student's book. If it truly contains a written question: read it exactly as written (including its choices if present), put its text in the questionText field in its original language, and explain it in the answer field step by step, simply, with an example; if it has choices, name the correct one and say why. If the photo contains no written question (a person, an object, a scene), put what you literally see in questionText and briefly describe it in answer, asking for a photo of the question itself. If the photo is unclear, say so gently and ask for a clearer photo.");
+      }
       const result = await ctx.inference.complete(parts.join("\n"), {
         system,
         images: [{ dataBase64: args.imageData, mimeType: args.imageMime }],
         schema: z.object({ questionText: z.string(), answer: z.string() }),
-        timeout_secs: 90,
+        timeout_secs: 60,
       });
       const answer = organizeAssistantAnswer(result.answer.trim(), args.note ?? "");
       const answerId = await storeAssistantAnswer(ctx, user.id, answer);
