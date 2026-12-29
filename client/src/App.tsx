@@ -177,6 +177,7 @@ import { AnalyticsSection } from "./Analytics";
 import { RankBadge, type RankTier } from "./Rank";
 import { AdminBadge } from "./AdminBadge";
 import { AdminPlus, PlusRuntime, SettingsPlus } from "./SettingsAdminPlus";
+import { AdminPlus2, PlusRuntime2, SettingsPlus2 } from "./SettingsAdminPlus2";
 import { AudioExplainButton } from "./AudioExplain";
 import { InteractiveExamScreen, type IxResult } from "./InteractiveExam";
 import { ReadQuestionButton } from "./ReadQuestion";
@@ -9639,6 +9640,7 @@ export function App() {
                 { id: "settings-personalise", label: lang === "ar" ? "تخصيص" : "Personalise" },
                 { id: "settings-data", label: t(lang, "dataSync") },
                 { id: "settings-plus", label: lang === "ar" ? "متقدمة ✨" : "Advanced ✨" },
+                { id: "settings-plus2", label: lang === "ar" ? "أسطورية 🚀" : "Legendary 🚀" },
               ].map((chip) => (
                 <button key={chip.id} type="button"
                   onClick={() => document.getElementById(chip.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -10144,6 +10146,11 @@ export function App() {
               <SettingsPlus lang={lang} token={token} userId={user?.id ?? 0} />
             </div>
 
+            <div id="settings-plus2" className="scroll-mt-4">
+              <SettingsPlus2 lang={lang} token={token} userId={user?.id ?? 0}
+                userName={user?.name ?? ""} grade={user?.grade ?? null} />
+            </div>
+
             <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-label={t(lang, "aboutTitle")}>
               <h2 className="mb-1.5 flex items-center gap-2 font-display text-base font-bold">
                 <img src={logoImg} alt="" className="h-7 w-7 shrink-0 rounded-[24%] ring-1 ring-black/10" /> {t(lang, "aboutTitle")}
@@ -10169,6 +10176,7 @@ export function App() {
             </section>
             <AdminPanel lang={lang} token={token} meId={user.id} onOpenAttempt={(id) => setReviewAttemptId(id)} />
             <AdminPlus lang={lang} token={token} />
+            <AdminPlus2 lang={lang} token={token} />
           </div>
         )}
       </main>
@@ -10177,6 +10185,7 @@ export function App() {
           signed-in students can ask for an explanation from any tab
           without leaving the screen they are on. */}
       <PlusRuntime lang={lang} userId={user?.id ?? 0} />
+      <PlusRuntime2 lang={lang} userId={user?.id ?? 0} />
       {token && user && (
         <AssistantWidget lang={lang} token={token} user={user} />
       )}

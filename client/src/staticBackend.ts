@@ -522,6 +522,30 @@ interface ScheduledAnnouncement {
   id: number; kind: "announcement" | "contest"; title: string; body: string;
   prize: string | null; targetGrade: string | null; publishAt: number;
 }
+interface AdminGroup { id: number; name: string; school: string; grade: string | null; members: number[] }
+interface AdminTournament {
+  id: number; title: string; grade: string | null; subject: string | null;
+  prize: number; startsAt: number; endsAt: number; active: boolean; awarded: boolean;
+}
+interface AdminAbTest {
+  id: number; titleA: string; titleB: string; bodyA: string; bodyB: string;
+  active: boolean; viewsA: number; viewsB: number; clicksA: number; clicksB: number; createdAt: number;
+}
+interface AdminEconomy { floorGrant: number; updatedAt: number }
+interface AdminBackup { id: number; at: number; label: string; snapshot: string }
+type OpsRow = Record<string, string | number | boolean | null>;
+function parseOpsPayload(raw: unknown): Record<string, unknown> {
+  if (typeof raw !== "string") return {};
+  try {
+    const parsed: unknown = JSON.parse(raw || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>) : {};
+  } catch { return {}; }
+}
+const opsStr = (v: unknown, max = 200): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const opsIds = (v: unknown): number[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is number => typeof x === "number" && x > 0).map(Math.trunc))].slice(0, 500) : [];
+
 interface AdminStore {
   overrides: Record<string, AdminOverride>;
   bans: Record<string, AdminBan>;
@@ -532,6 +556,11 @@ interface AdminStore {
   control: AdminControlState;
   audit: AdminAuditEntry[];
   scheduled: ScheduledAnnouncement[];
+  groups: AdminGroup[];
+  tournament: AdminTournament | null;
+  abTest: AdminAbTest | null;
+  economy: AdminEconomy;
+  backups: AdminBackup[];
 }
 
 const blankAdminStore = (): AdminStore => ({
@@ -544,6 +573,11 @@ const blankAdminStore = (): AdminStore => ({
   control: { maintenanceOn: false, maintenanceText: "", featured: [] },
   audit: [],
   scheduled: [],
+  groups: [],
+  tournament: null,
+  abTest: null,
+  economy: { floorGrant: 0, updatedAt: 0 },
+  backups: [],
 });
 
 /** Admin-plus helpers: audit log + scheduled-announcement materializer. */
@@ -4886,6 +4920,340 @@ Object.assign(handlers, {
     logAdminAudit(store, admin.profile.name, "cancel_scheduled", String(num(args.id)));
     saveAdminStore(store);
     return { ok: true, error: null };
+  },
+
+  // ----- admin command center (10 more admin powers, static edition) -----
+  // Accounts/attempts/points read and write the shared Supabase tables;
+  // groups/tournament/A-B/backups live in the device admin store (the
+  // four Supabase tables have no room for them), like bans/announcements.
+  // Attempt grade/duration are not mirrored to Supabase: grade comes from
+  // the student's profile, and fast-perfect detection is honestly 0 here.
+  adminCommandCenter: async () => {
+    const empty = {
+      isAdmin: false, insights: [] as OpsRow[], atRisk: [] as OpsRow[], cheating: [] as OpsRow[],
+      tournament: null as OpsRow | null, tournamentBoard: [] as OpsRow[], economy: {} as OpsRow,
+      matrix: [] as OpsRow[], abTest: null as OpsRow | null, groups: [] as OpsRow[],
+      students: [] as OpsRow[], backups: [] as OpsRow[], health: {} as OpsRow,
+    };
+    const admin = await requireAdminSession();
+    if (!admin) return empty;
+    const store = loadAdminStore();
+    const [profiles, attemptRows, gameRows] = await Promise.all([
+      fetchAllProfiles(admin.session),
+      fetchAllRows(admin.session, "attempts", "user_id,subject,score,total,created_at"),
+      fetchAllRows(admin.session, "game_results", "user_id,game,points,created_at"),
+    ]);
+    const now = Date.now(); const day = 86400000;
+    const atOf = (v: unknown) => (typeof v === "string" ? Date.parse(v) || 0 : 0);
+    const profileOf = new Map(profiles.map((pr) => [pr.id, pr]));
+    const pointsOf = new Map<string, number>();
+    const issuedBy = new Map<string, number>();
+    for (const g of gameRows) {
+      const uid = String(g.user_id ?? "");
+      if (uid) pointsOf.set(uid, (pointsOf.get(uid) ?? 0) + num(g.points));
+      issuedBy.set(String(g.game ?? ""), (issuedBy.get(String(g.game ?? "")) ?? 0) + num(g.points));
+    }
+    const perUser = new Map<string, { exams: number; correct: number; total: number; lastAt: number }>();
+    const matrixMap = new Map<string, { grade: string; subject: string; attempts: number; correct: number; total: number }>();
+    const subjMap = new Map<string, { attempts: number; correct: number; total: number }>();
+    for (const a of attemptRows) {
+      const uid = String(a.user_id ?? "");
+      if (uid) {
+        const cur = perUser.get(uid) ?? { exams: 0, correct: 0, total: 0, lastAt: 0 };
+        cur.exams += 1; cur.correct += num(a.score); cur.total += num(a.total);
+        cur.lastAt = Math.max(cur.lastAt, atOf(a.created_at));
+        perUser.set(uid, cur);
+      }
+      const grade = profileOf.get(uid)?.grade ?? "";
+      const subject = String(a.subject ?? "");
+      const mk = `${grade}|${subject}`;
+      const m = matrixMap.get(mk) ?? { grade, subject, attempts: 0, correct: 0, total: 0 };
+      m.attempts += 1; m.correct += num(a.score); m.total += num(a.total);
+      matrixMap.set(mk, m);
+      const s = subjMap.get(subject) ?? { attempts: 0, correct: 0, total: 0 };
+      s.attempts += 1; s.correct += num(a.score); s.total += num(a.total);
+      subjMap.set(subject, s);
+    }
+    const studs = profiles.filter((pr) => pr.role === "student" && !store.bans[pr.id]);
+    const atRisk: OpsRow[] = studs.map((pr) => {
+      const p = perUser.get(pr.id);
+      const joined = atOf(pr.created_at);
+      const idleDays = p?.lastAt ? Math.floor((now - p.lastAt) / day) : Math.floor((now - joined) / day);
+      const accuracy = p && p.total > 0 ? Math.round((p.correct / p.total) * 1000) / 10 : 0;
+      const neverStarted = !p && now - joined > 3 * day;
+      const inactive = Boolean(p) && idleDays >= 7;
+      const struggling = Boolean(p) && (p?.exams ?? 0) >= 3 && accuracy < 50;
+      const risk = (neverStarted ? 40 : 0) + (inactive ? Math.min(40, idleDays) : 0) + (struggling ? 30 : 0);
+      return {
+        id: numericIdOf(pr.id), name: pr.full_name, grade: pr.grade, exams: p?.exams ?? 0,
+        accuracy, idleDays, points: pointsOf.get(pr.id) ?? 0, risk,
+        reason: neverStarted ? "never" : inactive && struggling ? "both" : inactive ? "inactive" : struggling ? "struggling" : "",
+      } satisfies OpsRow;
+    }).filter((r) => Number(r.risk) > 0).sort((a, b) => Number(b.risk) - Number(a.risk)).slice(0, 30);
+    const cheating: OpsRow[] = Object.entries(store.cheat)
+      .filter(([, evs]) => evs.length > 0)
+      .map(([uid, evs]) => ({
+        id: numericIdOf(uid), name: profileOf.get(uid)?.full_name ?? "",
+        grade: profileOf.get(uid)?.grade ?? null,
+        cheatEvents: evs.length, fastPerfect: 0, score: evs.length * 2,
+      } satisfies OpsRow))
+      .sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 20);
+    const last7 = attemptRows.filter((a) => now - atOf(a.created_at) < 7 * day).length;
+    const prev7 = attemptRows.filter((a) => { const t = now - atOf(a.created_at); return t >= 7 * day && t < 14 * day; }).length;
+    const weakSubj = [...subjMap.entries()].filter(([, v]) => v.attempts >= 3)
+      .sort((a, b) => a[1].correct / Math.max(1, a[1].total) - b[1].correct / Math.max(1, b[1].total))[0];
+    const topSubj = [...subjMap.entries()].sort((a, b) => b[1].attempts - a[1].attempts)[0];
+    const inactiveCount = studs.filter((pr) => {
+      const p = perUser.get(pr.id);
+      return !p || now - p.lastAt > 7 * day;
+    }).length;
+    const insights: OpsRow[] = [
+      { code: "growth", value: last7, value2: prev7, subject: null },
+      ...(weakSubj ? [{ code: "weak_subject", value: Math.round((weakSubj[1].correct / Math.max(1, weakSubj[1].total)) * 1000) / 10, value2: weakSubj[1].attempts, subject: weakSubj[0] } satisfies OpsRow] : []),
+      ...(topSubj ? [{ code: "top_subject", value: topSubj[1].attempts, value2: 0, subject: topSubj[0] } satisfies OpsRow] : []),
+      { code: "inactive", value: inactiveCount, value2: studs.length, subject: null },
+      { code: "at_risk", value: atRisk.length, value2: 0, subject: null },
+      { code: "cheating", value: cheating.length, value2: Object.values(store.cheat).reduce((s, e) => s + e.length, 0), subject: null },
+    ];
+    const pts = studs.map((pr) => pointsOf.get(pr.id) ?? 0).sort((a, b) => a - b);
+    const pct = (q: number) => (pts.length ? pts[Math.min(pts.length - 1, Math.floor(q * pts.length))] ?? 0 : 0);
+    const topSource = [...issuedBy.entries()].sort((a, b) => b[1] - a[1])[0];
+    const economy: OpsRow = {
+      students: studs.length, totalIssued: gameRows.reduce((s, g) => s + num(g.points), 0),
+      median: pct(0.5), p90: pct(0.9), max: pts.length ? pts[pts.length - 1] ?? 0 : 0,
+      belowMedian: pts.filter((p) => p < pct(0.5)).length,
+      topSource: topSource?.[0] ?? "", topSourcePoints: topSource?.[1] ?? 0,
+      floorGrant: store.economy?.floorGrant ?? 0, updatedAt: store.economy?.updatedAt ?? 0,
+    };
+    const tournament = store.tournament ?? null;
+    const boardMap = new Map<string, { correct: number; exams: number }>();
+    if (tournament) {
+      for (const a of attemptRows) {
+        const uid = String(a.user_id ?? "");
+        const t = atOf(a.created_at);
+        if (!uid || t < tournament.startsAt || t > tournament.endsAt) continue;
+        if (tournament.grade && profileOf.get(uid)?.grade !== tournament.grade) continue;
+        if (tournament.subject && String(a.subject ?? "") !== tournament.subject) continue;
+        const cur = boardMap.get(uid) ?? { correct: 0, exams: 0 };
+        cur.correct += num(a.score); cur.exams += 1;
+        boardMap.set(uid, cur);
+      }
+    }
+    const tournamentBoard: OpsRow[] = [...boardMap.entries()]
+      .map(([uid, v]) => ({
+        id: numericIdOf(uid), name: profileOf.get(uid)?.full_name ?? "",
+        grade: profileOf.get(uid)?.grade ?? null, correct: v.correct, exams: v.exams,
+      } satisfies OpsRow))
+      .sort((a, b) => Number(b.correct) - Number(a.correct)).slice(0, 10);
+    const nameByNumeric = new Map(profiles.map((pr) => [numericIdOf(pr.id), pr]));
+    const groups: OpsRow[] = (store.groups ?? []).map((g) => ({
+      id: g.id, name: g.name, school: g.school, grade: g.grade,
+      members: g.members.length, memberIds: g.members.join(","),
+      memberNames: g.members.map((id) => nameByNumeric.get(id)?.full_name ?? "").filter(Boolean).join("، "),
+      points: g.members.reduce((s, id) => s + (pointsOf.get(nameByNumeric.get(id)?.id ?? "") ?? 0), 0),
+    } satisfies OpsRow));
+    let authOk = false; let healthError: string | null = "supabase_unreachable";
+    try {
+      const res = await sbFetch("/auth/v1/health", { method: "GET" }, admin.session.accessToken);
+      authOk = res.status >= 200 && res.status < 300;
+      if (authOk) healthError = null;
+    } catch { /* unreachable stays */ }
+    const lastActivityAt = Math.max(
+      ...attemptRows.map((a) => atOf(a.created_at)),
+      ...gameRows.map((g) => atOf(g.created_at)),
+      ...profiles.map((pr) => atOf(pr.created_at)), 0,
+    );
+    return {
+      isAdmin: true, insights, atRisk, cheating,
+      tournament: tournament ? { ...tournament } satisfies OpsRow : null,
+      tournamentBoard, economy,
+      matrix: [...matrixMap.values()].map((m) => ({
+        grade: m.grade, subject: m.subject, attempts: m.attempts,
+        accuracy: m.total > 0 ? Math.round((m.correct / m.total) * 1000) / 10 : 0,
+      } satisfies OpsRow)),
+      abTest: store.abTest ? { ...store.abTest } satisfies OpsRow : null,
+      groups,
+      students: studs.slice(0, 300).map((pr) => ({ id: numericIdOf(pr.id), name: pr.full_name, grade: pr.grade } satisfies OpsRow)),
+      backups: (store.backups ?? []).map((b) => ({ id: b.id, at: b.at, label: b.label, snapshot: b.snapshot } satisfies OpsRow)),
+      health: {
+        edition: "static", supabaseUrl: SUPABASE_URL, authOk, tablesOk: profiles.length > 0,
+        error: healthError, users: profiles.length, attempts: attemptRows.length,
+        gameResults: gameRows.length,
+        cheatEvents: Object.values(store.cheat).reduce((s, e) => s + e.length, 0),
+        lastActivityAt, checkedAt: now, lastBackupAt: store.backups?.[0]?.at ?? 0,
+      } satisfies OpsRow,
+    };
+  },
+
+  adminOpsAction: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized", affected: 0 };
+    const op = typeof args.op === "string" ? args.op : "";
+    const p = parseOpsPayload(args.payload);
+    const store = loadAdminStore();
+    const profiles = await fetchAllProfiles(admin.session);
+    const byNumeric = new Map(profiles.map((pr) => [numericIdOf(pr.id), pr]));
+    const grant = async (numericId: number, amount: number): Promise<boolean> => {
+      const target = byNumeric.get(numericId);
+      if (!target || store.bans[target.id] || amount === 0) return false;
+      try {
+        const res = await sbFetch("/rest/v1/game_results", {
+          method: "POST", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: target.id, game: "admin", points: amount }),
+        }, admin.session.accessToken);
+        remoteTotalsCache.delete(target.id);
+        return res.status >= 200 && res.status < 300;
+      } catch { return false; }
+    };
+    let affected = 0;
+    if (op === "tournament_start") {
+      const title = opsStr(p.title, 120);
+      if (!title) return { ok: false, error: "invalid_title", affected: 0 };
+      const hours = Math.min(720, Math.max(1, num(p.hours) || 48));
+      store.tournament = {
+        id: Date.now(), title, grade: opsStr(p.grade, 20) || null,
+        subject: opsStr(p.subject, 30) || null,
+        prize: Math.min(100000, Math.max(0, Math.trunc(num(p.prize)))),
+        startsAt: Date.now(), endsAt: Date.now() + hours * 3600000,
+        active: true, awarded: false,
+      };
+      affected = 1;
+    } else if (op === "tournament_end") {
+      if (store.tournament) {
+        store.tournament.active = false;
+        store.tournament.endsAt = Math.min(store.tournament.endsAt, Date.now());
+        affected = 1;
+      }
+    } else if (op === "tournament_award") {
+      const t = store.tournament;
+      if (!t || t.awarded || t.prize <= 0) return { ok: false, error: "nothing_to_award", affected: 0 };
+      const attemptRows = await fetchAllRows(admin.session, "attempts", "user_id,subject,score,total,created_at");
+      const board = new Map<string, number>();
+      for (const a of attemptRows) {
+        const uid = String(a.user_id ?? "");
+        const at = typeof a.created_at === "string" ? Date.parse(a.created_at) || 0 : 0;
+        if (!uid || at < t.startsAt || at > t.endsAt) continue;
+        if (t.grade && byNumeric.get(numericIdOf(uid))?.grade !== t.grade) continue;
+        if (t.subject && String(a.subject ?? "") !== t.subject) continue;
+        board.set(uid, (board.get(uid) ?? 0) + num(a.score));
+      }
+      const top = [...board.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+      const shares = [1, 0.5, 0.25];
+      for (let i = 0; i < top.length; i++) {
+        const entry = top[i];
+        if (entry && await grant(numericIdOf(entry[0]), Math.round(t.prize * (shares[i] ?? 0)))) affected += 1;
+      }
+      t.awarded = true; t.active = false;
+    } else if (op === "economy_rebalance") {
+      const amount = Math.min(10000, Math.max(1, Math.trunc(num(p.amount) || 50)));
+      const totals = await fetchAccountTotals(admin.session);
+      const studs = profiles.filter((pr) => pr.role === "student" && !store.bans[pr.id]);
+      const pts = studs.map((pr) => totals.get(pr.id)?.gamePoints ?? 0).sort((a, b) => a - b);
+      const median = pts.length ? pts[Math.floor(pts.length / 2)] ?? 0 : 0;
+      for (const pr of studs) {
+        if ((totals.get(pr.id)?.gamePoints ?? 0) < median && await grant(numericIdOf(pr.id), amount)) affected += 1;
+      }
+      store.economy = { floorGrant: amount, updatedAt: Date.now() };
+    } else if (op === "atrisk_grant") {
+      const amount = Math.min(10000, Math.max(1, Math.trunc(num(p.amount) || 30)));
+      for (const id of opsIds(p.ids)) if (await grant(id, amount)) affected += 1;
+    } else if (op === "ab_create") {
+      const titleA = opsStr(p.titleA, 160); const titleB = opsStr(p.titleB, 160);
+      if (!titleA || !titleB) return { ok: false, error: "invalid_titles", affected: 0 };
+      store.abTest = {
+        id: Date.now(), titleA, titleB, bodyA: opsStr(p.bodyA, 500), bodyB: opsStr(p.bodyB, 500),
+        active: true, viewsA: 0, viewsB: 0, clicksA: 0, clicksB: 0, createdAt: Date.now(),
+      };
+      affected = 1;
+    } else if (op === "ab_end") {
+      if (store.abTest) { store.abTest.active = false; affected = 1; }
+    } else if (op.startsWith("group_")) {
+      store.groups = store.groups ?? [];
+      if (op === "group_create") {
+        const name = opsStr(p.name, 80);
+        if (!name) return { ok: false, error: "invalid_name", affected: 0 };
+        store.groups.push({
+          id: Date.now(), name, school: opsStr(p.school, 80),
+          grade: opsStr(p.grade, 20) || null, members: opsIds(p.members),
+        });
+        affected = 1;
+      } else {
+        const g = store.groups.find((x) => x.id === Math.trunc(num(p.groupId)));
+        if (!g && op !== "group_delete") return { ok: false, error: "group_not_found", affected: 0 };
+        if (op === "group_add" && g) {
+          g.members = [...new Set([...g.members, ...opsIds(p.members)])].slice(0, 500);
+          affected = g.members.length;
+        } else if (op === "group_remove" && g) {
+          const drop = new Set(opsIds(p.members));
+          g.members = g.members.filter((id) => !drop.has(id));
+          affected = g.members.length;
+        } else if (op === "group_delete") {
+          const before = store.groups.length;
+          store.groups = store.groups.filter((x) => x.id !== Math.trunc(num(p.groupId)));
+          affected = before - store.groups.length;
+        } else if (op === "group_grant" && g) {
+          const amount = Math.min(10000, Math.max(1, Math.trunc(num(p.amount) || 20)));
+          for (const id of g.members) if (await grant(id, amount)) affected += 1;
+        }
+      }
+      store.groups = store.groups.slice(-100);
+    } else if (op === "backup_create") {
+      store.backups = [{
+        id: Date.now(), at: Date.now(), label: opsStr(p.label, 80) || "backup",
+        snapshot: JSON.stringify({
+          control: store.control, scheduled: store.scheduled ?? [], groups: store.groups ?? [],
+          tournament: store.tournament ?? null, abTest: store.abTest ?? null,
+          economy: store.economy ?? { floorGrant: 0, updatedAt: 0 },
+        }),
+      }, ...(store.backups ?? [])].slice(0, 5);
+      affected = 1;
+    } else if (op === "backup_restore") {
+      const snap = (store.backups ?? []).find((b) => b.id === Math.trunc(num(p.backupId)));
+      if (!snap) return { ok: false, error: "backup_not_found", affected: 0 };
+      const data = parseOpsPayload(snap.snapshot);
+      store.control = (data.control as AdminControlState | undefined) ?? store.control;
+      store.scheduled = Array.isArray(data.scheduled) ? (data.scheduled as ScheduledAnnouncement[]) : [];
+      store.groups = Array.isArray(data.groups) ? (data.groups as AdminGroup[]) : [];
+      store.tournament = (data.tournament as AdminTournament | null | undefined) ?? null;
+      store.abTest = (data.abTest as AdminAbTest | null | undefined) ?? null;
+      store.economy = (data.economy as AdminEconomy | undefined) ?? { floorGrant: 0, updatedAt: 0 };
+      affected = 1;
+    } else if (op === "backup_delete") {
+      const before = (store.backups ?? []).length;
+      store.backups = (store.backups ?? []).filter((b) => b.id !== Math.trunc(num(p.backupId)));
+      affected = before - store.backups.length;
+    } else {
+      return { ok: false, error: "unknown_op", affected: 0 };
+    }
+    logAdminAudit(store, admin.profile.name, op, `affected=${affected}`);
+    saveAdminStore(store);
+    return { ok: true, error: null, affected };
+  },
+
+  getAbVariant: async (args: Args) => {
+    const store = loadAdminStore();
+    const ab = store.abTest;
+    if (!ab || !ab.active) return { active: false, variant: "", title: "", body: "" };
+    const userKey = typeof args.userKey === "string" ? args.userKey : "guest";
+    let hash = 0;
+    for (const c of `${ab.id}:${userKey}`) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+    const variant = hash % 2 === 0 ? "A" : "B";
+    if (variant === "A") ab.viewsA += 1; else ab.viewsB += 1;
+    saveAdminStore(store);
+    return {
+      active: true, variant,
+      title: variant === "A" ? ab.titleA : ab.titleB,
+      body: variant === "A" ? ab.bodyA : ab.bodyB,
+    };
+  },
+
+  recordAbClick: async (args: Args) => {
+    const store = loadAdminStore();
+    const ab = store.abTest;
+    if (!ab || !ab.active) return { ok: false };
+    if (args.variant === "A") ab.clicksA += 1; else ab.clicksB += 1;
+    saveAdminStore(store);
+    return { ok: true };
   },
 
   adminPublishReadiness: async () => {

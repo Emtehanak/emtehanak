@@ -495,6 +495,36 @@ async function materializeScheduled(ctx: Ctx): Promise<ScheduledAnnouncement[]> 
   return rest;
 }
 
+
+// ---------- admin command center (مركز قيادة الإدارة، الموجة الثانية) ----------
+// Groups, the live tournament, the A/B announcement test, the reward
+// economy policy and backup snapshots live as JSON under admin.* keys,
+// same discipline as control/audit/scheduled above.
+interface AdminGroup { id: number; name: string; school: string; grade: string | null; members: number[] }
+interface AdminTournament {
+  id: number; title: string; grade: string | null; subject: string | null;
+  prize: number; startsAt: number; endsAt: number; active: boolean; awarded: boolean;
+}
+interface AdminAbTest {
+  id: number; titleA: string; titleB: string; bodyA: string; bodyB: string;
+  active: boolean; viewsA: number; viewsB: number; clicksA: number; clicksB: number; createdAt: number;
+}
+interface AdminEconomy { floorGrant: number; updatedAt: number }
+interface AdminBackup { id: number; at: number; label: string; snapshot: string }
+const opsRowSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
+type OpsRow = Record<string, string | number | boolean | null>;
+function parseOpsPayload(raw: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(raw || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>) : {};
+  } catch { return {}; }
+}
+const opsStr = (v: unknown, max = 200): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const opsNum = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const opsIds = (v: unknown): number[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is number => typeof x === "number" && x > 0).map(Math.trunc))].slice(0, 500) : [];
+
 // ---------- session / ownership helpers ----------
 
 async function userForToken(ctx: Ctx, token: string | undefined | null): Promise<UserRow | null> {
@@ -8532,6 +8562,396 @@ export const Actions = {
       await logAdminAudit(ctx, admin, "cancel_scheduled", String(args.id));
       ctx.invalidateQueries();
       return { ok: true, error: null };
+    },
+  }),
+
+  // ================= admin command center (10 more admin powers) =================
+
+  adminCommandCenter: defineAction({
+    description:
+      "Admin only: the second-wave admin command center in one call, computed from real platform data — smart insights report (growth trend, weakest subject, inactivity, risk and cheating signals as localizable codes), at-risk/churn students (inactive or low-accuracy), cheating-pattern suspects (anti-cheat events + implausibly fast near-perfect attempts), the live tournament with its real leaderboard, reward-economy distribution (median/p90/max, points issued by source), per grade-subject attempt matrix for content-gap finding, the A/B announcement test state and results, school/class groups with member points, backup snapshots, and a live system-health probe (Supabase Auth/tables + last activity). Non-admins get isAdmin=false and empty lists.",
+    request: z.object({ token: z.string().min(10).max(120) }),
+    privileged: [PrivilegedContracts.supabaseStatus],
+    response: z.object({
+      isAdmin: z.boolean(),
+      insights: z.array(opsRowSchema),
+      atRisk: z.array(opsRowSchema),
+      cheating: z.array(opsRowSchema),
+      tournament: opsRowSchema.nullable(),
+      tournamentBoard: z.array(opsRowSchema),
+      economy: opsRowSchema,
+      matrix: z.array(opsRowSchema),
+      abTest: opsRowSchema.nullable(),
+      groups: z.array(opsRowSchema),
+      students: z.array(opsRowSchema),
+      backups: z.array(opsRowSchema),
+      health: opsRowSchema,
+    }),
+    async handler(ctx, args) {
+      const empty = {
+        isAdmin: false, insights: [] as OpsRow[], atRisk: [] as OpsRow[], cheating: [] as OpsRow[],
+        tournament: null, tournamentBoard: [] as OpsRow[], economy: {} as OpsRow,
+        matrix: [] as OpsRow[], abTest: null, groups: [] as OpsRow[], students: [] as OpsRow[],
+        backups: [] as OpsRow[], health: {} as OpsRow,
+      };
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return empty;
+      const db = ctx.db<typeof schema>();
+      const [userRows, attemptRows, gameRows, cheatRows] = await Promise.all([
+        db.select().from(schema.users).orderBy(desc(schema.users.id)),
+        db.select().from(schema.attempts).orderBy(desc(schema.attempts.id)).limit(20000),
+        db.select().from(schema.gameResults).orderBy(desc(schema.gameResults.id)).limit(20000),
+        db.select().from(schema.cheatEvents).orderBy(desc(schema.cheatEvents.id)).limit(5000),
+      ]);
+      const now = Date.now();
+      const day = 86400000;
+      const nameOf = new Map(userRows.map((u) => [u.id, u.name]));
+      const gradeOf = new Map(userRows.map((u) => [u.id, u.grade]));
+      const pointsOf = new Map<number, number>();
+      const issuedBy = new Map<string, number>();
+      for (const g of gameRows) {
+        if (g.userId !== null) pointsOf.set(g.userId, (pointsOf.get(g.userId) ?? 0) + g.points);
+        issuedBy.set(g.gameType, (issuedBy.get(g.gameType) ?? 0) + g.points);
+      }
+      const perUser = new Map<number, { exams: number; correct: number; total: number; lastAt: number }>();
+      const matrixMap = new Map<string, { grade: string; subject: string; attempts: number; correct: number; total: number }>();
+      const subjMap = new Map<string, { attempts: number; correct: number; total: number }>();
+      for (const a of attemptRows) {
+        if (a.userId !== null) {
+          const cur = perUser.get(a.userId) ?? { exams: 0, correct: 0, total: 0, lastAt: 0 };
+          cur.exams += 1; cur.correct += a.correct; cur.total += a.total;
+          cur.lastAt = Math.max(cur.lastAt, a.createdAt.getTime());
+          perUser.set(a.userId, cur);
+        }
+        const mk = `${a.grade}|${a.subject}`;
+        const m = matrixMap.get(mk) ?? { grade: a.grade, subject: a.subject, attempts: 0, correct: 0, total: 0 };
+        m.attempts += 1; m.correct += a.correct; m.total += a.total;
+        matrixMap.set(mk, m);
+        const s = subjMap.get(a.subject) ?? { attempts: 0, correct: 0, total: 0 };
+        s.attempts += 1; s.correct += a.correct; s.total += a.total;
+        subjMap.set(a.subject, s);
+      }
+      const students = userRows.filter((u) => u.role === "student" && !u.bannedAt);
+      // At-risk / churn: inactive 7+ days (or never started after 3 days),
+      // or accuracy under 50% across 3+ exams. Risk score sorts worst first.
+      const atRisk: OpsRow[] = students.map((u) => {
+        const p = perUser.get(u.id);
+        const lastAt = p?.lastAt ?? 0;
+        const idleDays = lastAt ? Math.floor((now - lastAt) / day) : Math.floor((now - u.createdAt.getTime()) / day);
+        const accuracy = p && p.total > 0 ? Math.round((p.correct / p.total) * 1000) / 10 : 0;
+        const neverStarted = !p && now - u.createdAt.getTime() > 3 * day;
+        const inactive = Boolean(p) && idleDays >= 7;
+        const struggling = Boolean(p) && (p?.exams ?? 0) >= 3 && accuracy < 50;
+        const risk = (neverStarted ? 40 : 0) + (inactive ? Math.min(40, idleDays) : 0) + (struggling ? 30 : 0);
+        return {
+          id: u.id, name: u.name, grade: u.grade, exams: p?.exams ?? 0, accuracy,
+          idleDays, points: pointsOf.get(u.id) ?? 0, risk,
+          reason: neverStarted ? "never" : inactive && struggling ? "both" : inactive ? "inactive" : struggling ? "struggling" : "",
+        } satisfies OpsRow;
+      }).filter((r) => Number(r.risk) > 0).sort((a, b) => Number(b.risk) - Number(a.risk)).slice(0, 30);
+      // Cheating patterns: recorded anti-cheat events + near-perfect
+      // attempts finished implausibly fast (under 2s per question).
+      const cheatOf = new Map<number, number>();
+      for (const c of cheatRows) cheatOf.set(c.userId, (cheatOf.get(c.userId) ?? 0) + 1);
+      const fastOf = new Map<number, number>();
+      for (const a of attemptRows) {
+        if (a.userId !== null && a.total >= 10 && a.scorePct >= 95 && a.durationSec > 0 && a.durationSec <= a.total * 2) {
+          fastOf.set(a.userId, (fastOf.get(a.userId) ?? 0) + 1);
+        }
+      }
+      const cheating: OpsRow[] = [...new Set([...cheatOf.keys(), ...fastOf.keys()])].map((id) => ({
+        id, name: nameOf.get(id) ?? "", grade: gradeOf.get(id) ?? null,
+        cheatEvents: cheatOf.get(id) ?? 0, fastPerfect: fastOf.get(id) ?? 0,
+        score: (cheatOf.get(id) ?? 0) * 2 + (fastOf.get(id) ?? 0) * 3,
+      } satisfies OpsRow)).sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 20);
+      // Smart insights (codes + values; the client localizes ar/en).
+      const last7 = attemptRows.filter((a) => now - a.createdAt.getTime() < 7 * day).length;
+      const prev7 = attemptRows.filter((a) => { const t = now - a.createdAt.getTime(); return t >= 7 * day && t < 14 * day; }).length;
+      const weakSubj = [...subjMap.entries()].filter(([, v]) => v.attempts >= 3)
+        .sort((a, b) => a[1].correct / Math.max(1, a[1].total) - b[1].correct / Math.max(1, b[1].total))[0];
+      const topSubj = [...subjMap.entries()].sort((a, b) => b[1].attempts - a[1].attempts)[0];
+      const inactiveCount = students.filter((u) => {
+        const p = perUser.get(u.id);
+        return !p || now - p.lastAt > 7 * day;
+      }).length;
+      const insights: OpsRow[] = [
+        { code: "growth", value: last7, value2: prev7, subject: null },
+        ...(weakSubj ? [{ code: "weak_subject", value: Math.round((weakSubj[1].correct / Math.max(1, weakSubj[1].total)) * 1000) / 10, value2: weakSubj[1].attempts, subject: weakSubj[0] } satisfies OpsRow] : []),
+        ...(topSubj ? [{ code: "top_subject", value: topSubj[1].attempts, value2: 0, subject: topSubj[0] } satisfies OpsRow] : []),
+        { code: "inactive", value: inactiveCount, value2: students.length, subject: null },
+        { code: "at_risk", value: atRisk.length, value2: 0, subject: null },
+        { code: "cheating", value: cheating.length, value2: cheatRows.length, subject: null },
+      ];
+      // Economy distribution over students.
+      const pts = students.map((u) => pointsOf.get(u.id) ?? 0).sort((a, b) => a - b);
+      const pct = (q: number) => (pts.length ? pts[Math.min(pts.length - 1, Math.floor(q * pts.length))] ?? 0 : 0);
+      const economyState = await readAdminJson<AdminEconomy>(ctx, "admin.economy", { floorGrant: 0, updatedAt: 0 });
+      const topSource = [...issuedBy.entries()].sort((a, b) => b[1] - a[1])[0];
+      const economy: OpsRow = {
+        students: students.length, totalIssued: gameRows.reduce((s, g) => s + g.points, 0),
+        median: pct(0.5), p90: pct(0.9), max: pts.length ? pts[pts.length - 1] ?? 0 : 0,
+        belowMedian: pts.filter((p) => p < pct(0.5)).length,
+        topSource: topSource?.[0] ?? "", topSourcePoints: topSource?.[1] ?? 0,
+        floorGrant: economyState.floorGrant, updatedAt: economyState.updatedAt,
+      };
+      // Tournament + real leaderboard from attempts inside its window.
+      const tournament = await readAdminJson<AdminTournament | null>(ctx, "admin.tournament", null);
+      const boardMap = new Map<number, { correct: number; exams: number }>();
+      if (tournament) {
+        for (const a of attemptRows) {
+          const t = a.createdAt.getTime();
+          if (a.userId === null || t < tournament.startsAt || t > tournament.endsAt) continue;
+          if (tournament.grade && a.grade !== tournament.grade) continue;
+          if (tournament.subject && a.subject !== tournament.subject) continue;
+          const cur = boardMap.get(a.userId) ?? { correct: 0, exams: 0 };
+          cur.correct += a.correct; cur.exams += 1;
+          boardMap.set(a.userId, cur);
+        }
+      }
+      const tournamentBoard: OpsRow[] = [...boardMap.entries()]
+        .map(([id, v]) => ({ id, name: nameOf.get(id) ?? "", grade: gradeOf.get(id) ?? null, correct: v.correct, exams: v.exams } satisfies OpsRow))
+        .sort((a, b) => Number(b.correct) - Number(a.correct)).slice(0, 10);
+      const abTest = await readAdminJson<AdminAbTest | null>(ctx, "admin.abtest", null);
+      const groupRows = await readAdminJson<AdminGroup[]>(ctx, "admin.groups", []);
+      const groups: OpsRow[] = groupRows.map((g) => ({
+        id: g.id, name: g.name, school: g.school, grade: g.grade,
+        members: g.members.length,
+        memberIds: g.members.join(","),
+        memberNames: g.members.map((id) => nameOf.get(id) ?? "").filter(Boolean).join("، "),
+        points: g.members.reduce((s, id) => s + (pointsOf.get(id) ?? 0), 0),
+      } satisfies OpsRow));
+      const backups = await readAdminJson<AdminBackup[]>(ctx, "admin.backups", []);
+      let authOk = false; let tablesOk = false; let healthError: string | null = "supabase_unreachable";
+      try {
+        const status = await ctx.executePrivileged(PrivilegedContracts.supabaseStatus, {});
+        authOk = status.authOk; tablesOk = status.tablesOk; healthError = status.error;
+      } catch { /* unreachable defaults stay */ }
+      const lastActivityAt = Math.max(
+        attemptRows[0]?.createdAt.getTime() ?? 0,
+        gameRows[0]?.createdAt.getTime() ?? 0,
+        userRows[0]?.createdAt.getTime() ?? 0,
+      );
+      return {
+        isAdmin: true, insights, atRisk, cheating,
+        tournament: tournament ? { ...tournament } satisfies OpsRow : null,
+        tournamentBoard, economy,
+        matrix: [...matrixMap.values()].map((m) => ({
+          grade: m.grade, subject: m.subject, attempts: m.attempts,
+          accuracy: m.total > 0 ? Math.round((m.correct / m.total) * 1000) / 10 : 0,
+        } satisfies OpsRow)),
+        abTest: abTest ? { ...abTest } satisfies OpsRow : null,
+        groups,
+        students: students.slice(0, 300).map((u) => ({ id: u.id, name: u.name, grade: u.grade } satisfies OpsRow)),
+        backups: backups.map((b) => ({ id: b.id, at: b.at, label: b.label, snapshot: b.snapshot } satisfies OpsRow)),
+        health: {
+          edition: "server", supabaseUrl: SUPABASE_URL, authOk, tablesOk, error: healthError,
+          users: userRows.length, attempts: attemptRows.length, gameResults: gameRows.length,
+          cheatEvents: cheatRows.length, lastActivityAt, checkedAt: now,
+          lastBackupAt: backups[0]?.at ?? 0,
+        } satisfies OpsRow,
+      };
+    },
+  }),
+
+  adminOpsAction: defineAction({
+    description:
+      "Admin only: performs one second-wave command-center operation — tournament_start / tournament_end / tournament_award (top 3 split the prize as real points), economy_rebalance (grant points to every student below the median), atrisk_grant (encouragement points to chosen at-risk students), ab_create / ab_end (A/B announcement test), group_create / group_add / group_remove / group_delete / group_grant (school/class groups), backup_create / backup_restore / backup_delete (snapshot of admin control, scheduled items, groups, tournament, A/B test and economy policy). Every operation is audit-logged.",
+    request: z.object({
+      token: z.string().min(10).max(120),
+      op: z.enum([
+        "tournament_start", "tournament_end", "tournament_award", "economy_rebalance",
+        "atrisk_grant", "ab_create", "ab_end", "group_create", "group_add", "group_remove",
+        "group_delete", "group_grant", "backup_create", "backup_restore", "backup_delete",
+      ]),
+      payload: z.string().max(6000),
+    }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable(), affected: z.number() }),
+    async handler(ctx, args) {
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return { ok: false, error: "unauthorized", affected: 0 };
+      const p = parseOpsPayload(args.payload);
+      const db = ctx.db<typeof schema>();
+      const today = new Date().toISOString().slice(0, 10);
+      const grant = async (userId: number, amount: number, subject: string) => {
+        const rows = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+        const u = rows[0];
+        if (!u || u.bannedAt || amount === 0) return false;
+        await db.insert(schema.gameResults).values({
+          userId, gameType: "admin", bankId: "admin", stage: u.stage ?? "",
+          grade: u.grade ?? "", subject, points: amount, correct: 0, total: 0,
+          durationSec: 0, localDate: today,
+        });
+        return true;
+      };
+      let affected = 0;
+      if (args.op === "tournament_start") {
+        const title = opsStr(p.title, 120);
+        if (!title) return { ok: false, error: "invalid_title", affected: 0 };
+        const hours = Math.min(720, Math.max(1, opsNum(p.hours) || 48));
+        await writeAdminJson(ctx, "admin.tournament", {
+          id: Date.now(), title,
+          grade: opsStr(p.grade, 20) || null, subject: opsStr(p.subject, 30) || null,
+          prize: Math.min(100000, Math.max(0, Math.trunc(opsNum(p.prize)))),
+          startsAt: Date.now(), endsAt: Date.now() + hours * 3600000,
+          active: true, awarded: false,
+        } satisfies AdminTournament);
+        affected = 1;
+      } else if (args.op === "tournament_end") {
+        const t = await readAdminJson<AdminTournament | null>(ctx, "admin.tournament", null);
+        if (t) { t.active = false; t.endsAt = Math.min(t.endsAt, Date.now()); await writeAdminJson(ctx, "admin.tournament", t); affected = 1; }
+      } else if (args.op === "tournament_award") {
+        const t = await readAdminJson<AdminTournament | null>(ctx, "admin.tournament", null);
+        if (!t || t.awarded || t.prize <= 0) return { ok: false, error: "nothing_to_award", affected: 0 };
+        const attemptRows = await db.select().from(schema.attempts).orderBy(desc(schema.attempts.id)).limit(20000);
+        const board = new Map<number, number>();
+        for (const a of attemptRows) {
+          const at = a.createdAt.getTime();
+          if (a.userId === null || at < t.startsAt || at > t.endsAt) continue;
+          if (t.grade && a.grade !== t.grade) continue;
+          if (t.subject && a.subject !== t.subject) continue;
+          board.set(a.userId, (board.get(a.userId) ?? 0) + a.correct);
+        }
+        const top = [...board.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+        const shares = [1, 0.5, 0.25];
+        for (let i = 0; i < top.length; i++) {
+          const entry = top[i];
+          if (entry && await grant(entry[0], Math.round(t.prize * (shares[i] ?? 0)), "tournament")) affected += 1;
+        }
+        t.awarded = true; t.active = false;
+        await writeAdminJson(ctx, "admin.tournament", t);
+      } else if (args.op === "economy_rebalance") {
+        const amount = Math.min(10000, Math.max(1, Math.trunc(opsNum(p.amount) || 50)));
+        const [userRows, gameRows] = await Promise.all([
+          db.select().from(schema.users), db.select().from(schema.gameResults).limit(20000),
+        ]);
+        const pointsOf = new Map<number, number>();
+        for (const g of gameRows) if (g.userId !== null) pointsOf.set(g.userId, (pointsOf.get(g.userId) ?? 0) + g.points);
+        const studs = userRows.filter((u) => u.role === "student" && !u.bannedAt);
+        const pts = studs.map((u) => pointsOf.get(u.id) ?? 0).sort((a, b) => a - b);
+        const median = pts.length ? pts[Math.floor(pts.length / 2)] ?? 0 : 0;
+        for (const u of studs) {
+          if ((pointsOf.get(u.id) ?? 0) < median && await grant(u.id, amount, "economy")) affected += 1;
+        }
+        await writeAdminJson(ctx, "admin.economy", { floorGrant: amount, updatedAt: Date.now() } satisfies AdminEconomy);
+      } else if (args.op === "atrisk_grant") {
+        const amount = Math.min(10000, Math.max(1, Math.trunc(opsNum(p.amount) || 30)));
+        for (const id of opsIds(p.ids)) if (await grant(id, amount, "encouragement")) affected += 1;
+      } else if (args.op === "ab_create") {
+        const titleA = opsStr(p.titleA, 160); const titleB = opsStr(p.titleB, 160);
+        if (!titleA || !titleB) return { ok: false, error: "invalid_titles", affected: 0 };
+        await writeAdminJson(ctx, "admin.abtest", {
+          id: Date.now(), titleA, titleB,
+          bodyA: opsStr(p.bodyA, 500), bodyB: opsStr(p.bodyB, 500),
+          active: true, viewsA: 0, viewsB: 0, clicksA: 0, clicksB: 0, createdAt: Date.now(),
+        } satisfies AdminAbTest);
+        affected = 1;
+      } else if (args.op === "ab_end") {
+        const ab = await readAdminJson<AdminAbTest | null>(ctx, "admin.abtest", null);
+        if (ab) { ab.active = false; await writeAdminJson(ctx, "admin.abtest", ab); affected = 1; }
+      } else if (args.op.startsWith("group_")) {
+        const groups = await readAdminJson<AdminGroup[]>(ctx, "admin.groups", []);
+        if (args.op === "group_create") {
+          const name = opsStr(p.name, 80);
+          if (!name) return { ok: false, error: "invalid_name", affected: 0 };
+          groups.push({
+            id: Date.now(), name, school: opsStr(p.school, 80),
+            grade: opsStr(p.grade, 20) || null, members: opsIds(p.members),
+          });
+          affected = 1;
+        } else {
+          const g = groups.find((x) => x.id === Math.trunc(opsNum(p.groupId)));
+          if (!g && args.op !== "group_delete") return { ok: false, error: "group_not_found", affected: 0 };
+          if (args.op === "group_add" && g) {
+            g.members = [...new Set([...g.members, ...opsIds(p.members)])].slice(0, 500);
+            affected = g.members.length;
+          } else if (args.op === "group_remove" && g) {
+            const drop = new Set(opsIds(p.members));
+            g.members = g.members.filter((id) => !drop.has(id));
+            affected = g.members.length;
+          } else if (args.op === "group_delete") {
+            const before = groups.length;
+            const kept = groups.filter((x) => x.id !== Math.trunc(opsNum(p.groupId)));
+            groups.length = 0; groups.push(...kept);
+            affected = before - kept.length;
+          } else if (args.op === "group_grant" && g) {
+            const amount = Math.min(10000, Math.max(1, Math.trunc(opsNum(p.amount) || 20)));
+            for (const id of g.members) if (await grant(id, amount, "group")) affected += 1;
+          }
+        }
+        await writeAdminJson(ctx, "admin.groups", groups.slice(-100));
+      } else if (args.op === "backup_create") {
+        const [control, scheduled, groups, tournament, abTest, economy] = await Promise.all([
+          readAdminJson<AdminControl>(ctx, "admin.control", blankControl()),
+          readAdminJson<ScheduledAnnouncement[]>(ctx, "admin.scheduled", []),
+          readAdminJson<AdminGroup[]>(ctx, "admin.groups", []),
+          readAdminJson<AdminTournament | null>(ctx, "admin.tournament", null),
+          readAdminJson<AdminAbTest | null>(ctx, "admin.abtest", null),
+          readAdminJson<AdminEconomy>(ctx, "admin.economy", { floorGrant: 0, updatedAt: 0 }),
+        ]);
+        const backups = await readAdminJson<AdminBackup[]>(ctx, "admin.backups", []);
+        backups.unshift({
+          id: Date.now(), at: Date.now(), label: opsStr(p.label, 80) || "backup",
+          snapshot: JSON.stringify({ control, scheduled, groups, tournament, abTest, economy }),
+        });
+        await writeAdminJson(ctx, "admin.backups", backups.slice(0, 5));
+        affected = 1;
+      } else if (args.op === "backup_restore") {
+        const backups = await readAdminJson<AdminBackup[]>(ctx, "admin.backups", []);
+        const snap = backups.find((b) => b.id === Math.trunc(opsNum(p.backupId)));
+        if (!snap) return { ok: false, error: "backup_not_found", affected: 0 };
+        const data = parseOpsPayload(snap.snapshot);
+        await writeAdminJson(ctx, "admin.control", data.control ?? blankControl());
+        await writeAdminJson(ctx, "admin.scheduled", Array.isArray(data.scheduled) ? data.scheduled : []);
+        await writeAdminJson(ctx, "admin.groups", Array.isArray(data.groups) ? data.groups : []);
+        await writeAdminJson(ctx, "admin.tournament", data.tournament ?? null);
+        await writeAdminJson(ctx, "admin.abtest", data.abTest ?? null);
+        await writeAdminJson(ctx, "admin.economy", data.economy ?? { floorGrant: 0, updatedAt: 0 });
+        affected = 1;
+      } else if (args.op === "backup_delete") {
+        const backups = await readAdminJson<AdminBackup[]>(ctx, "admin.backups", []);
+        const kept = backups.filter((b) => b.id !== Math.trunc(opsNum(p.backupId)));
+        await writeAdminJson(ctx, "admin.backups", kept);
+        affected = backups.length - kept.length;
+      }
+      await logAdminAudit(ctx, admin, args.op, `affected=${affected}`);
+      ctx.invalidateQueries();
+      return { ok: true, error: null, affected };
+    },
+  }),
+
+  getAbVariant: defineAction({
+    description:
+      "Returns the caller's A/B announcement variant (deterministic by user key) while an admin A/B test is active, counting one view per call. Inactive or missing test returns active=false.",
+    request: z.object({ userKey: z.string().min(1).max(80) }),
+    response: z.object({
+      active: z.boolean(), variant: z.string(), title: z.string(), body: z.string(),
+    }),
+    async handler(ctx, args) {
+      const ab = await readAdminJson<AdminAbTest | null>(ctx, "admin.abtest", null);
+      if (!ab || !ab.active) return { active: false, variant: "", title: "", body: "" };
+      let hash = 0;
+      for (const c of `${ab.id}:${args.userKey}`) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+      const variant = hash % 2 === 0 ? "A" : "B";
+      if (variant === "A") ab.viewsA += 1; else ab.viewsB += 1;
+      await writeAdminJson(ctx, "admin.abtest", ab);
+      return {
+        active: true, variant,
+        title: variant === "A" ? ab.titleA : ab.titleB,
+        body: variant === "A" ? ab.bodyA : ab.bodyB,
+      };
+    },
+  }),
+
+  recordAbClick: defineAction({
+    description: "Records one click on the caller's A/B announcement variant for the admin A/B test results.",
+    request: z.object({ variant: z.enum(["A", "B"]) }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const ab = await readAdminJson<AdminAbTest | null>(ctx, "admin.abtest", null);
+      if (!ab || !ab.active) return { ok: false };
+      if (args.variant === "A") ab.clicksA += 1; else ab.clicksB += 1;
+      await writeAdminJson(ctx, "admin.abtest", ab);
+      return { ok: true };
     },
   }),
 

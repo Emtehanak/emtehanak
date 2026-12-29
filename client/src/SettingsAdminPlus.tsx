@@ -92,11 +92,11 @@ function beep(freq = 880): void {
   } catch { /* no audio */ }
 }
 
-const GRADES = ["prim1", "prim2", "prim3", "prim4", "prim5", "prim6", "prep1", "prep2", "prep3", "sec1", "sec2", "sec3"];
+export const GRADES = ["prim1", "prim2", "prim3", "prim4", "prim5", "prim6", "prep1", "prep2", "prep3", "sec1", "sec2", "sec3"];
 const DAY_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const DAY_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function PlusCard({ icon, title, desc, children, tone }: {
+export function PlusCard({ icon, title, desc, children, tone }: {
   icon: React.ReactNode; title: string; desc: string; children: React.ReactNode; tone: string;
 }) {
   return (
@@ -112,7 +112,7 @@ function PlusCard({ icon, title, desc, children, tone }: {
     </section>
   );
 }
-function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+export function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onClick}
       className="flex items-center gap-2 rounded-full border border-line px-3 py-2 text-sm font-bold transition active:scale-95"
@@ -122,8 +122,8 @@ function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; labe
     </button>
   );
 }
-const inputCls = "w-full rounded-2xl border border-line bg-surface2 px-3 py-2.5 text-sm font-bold text-ink outline-none focus:border-accent";
-const btnCls = "rounded-full bg-accent px-4 py-2.5 text-sm font-black text-white transition active:scale-95 disabled:opacity-50";
+export const inputCls = "w-full rounded-2xl border border-line bg-surface2 px-3 py-2.5 text-sm font-bold text-ink outline-none focus:border-accent";
+export const btnCls = "rounded-full bg-accent px-4 py-2.5 text-sm font-black text-white transition active:scale-95 disabled:opacity-50";
 
 // ---------------- runtime (app-wide effects) ----------------
 

@@ -18,6 +18,7 @@ Sun, Swords, Trophy, UserPlus, Users,
 import { api, type ApiResponse } from "./api";
 import { localToday } from "./Games";
 import { t, type DictKey, type Lang } from "./i18n";
+import { notifCatsFor } from "./SettingsAdminPlus2";
 
 type Notif = ApiResponse<typeof api, "getNotifications">["items"][number];
 
@@ -121,7 +122,10 @@ export function NotificationsScreen({ lang, theme, onToggleTheme, token, user, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, notifQ.data?.unread]);
 
-  const items = notifQ.data?.items ?? [];
+  const userId = (user && typeof user === "object" && "id" in user && typeof (user as { id: unknown }).id === "number")
+    ? (user as { id: number }).id : 0;
+  const notifCats = notifCatsFor(userId);
+  const items = (notifQ.data?.items ?? []).filter((n) => notifCats[n.kind] !== false);
 
   const openTarget = (n: Notif) => {
     switch (n.kind) {
