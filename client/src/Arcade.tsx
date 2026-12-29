@@ -1107,6 +1107,16 @@ function QuoridorWalls({ lang, state, p1Label, p2Label }: {
 }
 
 // ========================= Snakes & Ladders UI =========================
+//
+// A real physical board, drawn as one SVG: a 10×10 boustrophedon grid of
+// colourful numbered squares in a wooden frame, wooden ladders (two rails
+// + rungs) from each ladder foot to its top, and full snakes — S-curved
+// tapering banded bodies with heads, eyes, forked tongues — from each
+// snake head down to its tail square. The maps come from the shared rules
+// module (SL_LADDERS / SL_SNAKES), so the picture can never disagree with
+// the game logic. Rolls animate: the dice tumbles, the pawn hops square
+// by square along the path (bouncing off 100), then slides down the
+// snake's own curve or climbs the ladder.
 
 const SL_PIPS: Record<number, number[]> = {
   1: [4],
@@ -1117,16 +1127,26 @@ const SL_PIPS: Record<number, number[]> = {
   6: [0, 2, 3, 5, 6, 8],
 };
 
-function DiceFace({ value, size = 54 }: { value: number; size?: number }) {
+function DiceFace({ value, size = 58, rolling = false }: { value: number; size?: number; rolling?: boolean }) {
   const pips = SL_PIPS[value] ?? [];
   return (
-    <span className="grid shrink-0 grid-cols-3 rounded-2xl border-2 bg-surface p-[18%] shadow-md"
-      style={{ width: size, height: size, borderColor: "var(--border)", direction: "ltr" }}
+    <span className={`grid shrink-0 grid-cols-3 rounded-[22%] p-[17%] ${rolling ? "sl-dice-rolling" : ""}`}
+      style={{
+        width: size, height: size, direction: "ltr",
+        background: "linear-gradient(145deg,#ffffff 0%,#f1f5f9 55%,#cbd5e1 100%)",
+        border: "2px solid #94a3b8",
+        boxShadow: "0 6px 14px rgba(15,23,42,.28), inset 0 2px 3px rgba(255,255,255,.9), inset 0 -3px 5px rgba(100,116,139,.35)",
+      }}
       role="img" aria-label={`dice ${value}`}>
       {Array.from({ length: 9 }, (_, i) => (
         <span key={i} className="m-auto rounded-full" style={{
-          width: size * 0.16, height: size * 0.16,
-          background: pips.includes(i) ? "var(--text)" : "transparent",
+          width: size * 0.17, height: size * 0.17,
+          background: pips.includes(i)
+            ? value === 1
+              ? "radial-gradient(circle at 35% 30%,#f87171,#b91c1c 75%)"
+              : "radial-gradient(circle at 35% 30%,#475569,#0f172a 75%)"
+            : "transparent",
+          boxShadow: pips.includes(i) ? "inset 0 1px 2px rgba(0,0,0,.5)" : undefined,
         }} />
       ))}
     </span>
@@ -1140,72 +1160,503 @@ function slSquareRC(sq: number): { row: number; col: number } {
   return { row: 9 - fromBottom, col: fromBottom % 2 === 0 ? within : 9 - within };
 }
 
-const SL_TOKEN: Record<number, string> = { 1: "var(--accent)", 2: "var(--gold)" };
+type SlPt = { x: number; y: number };
 
-function SnakesBoard({ lang, state }: { lang: Lang; state: SnakesState }) {
-  const nf = numFmt(lang);
-  const grid = useMemo(() => {
-    const byKey = new Map<string, number>();
-    for (let sq = 1; sq <= 100; sq++) {
-      const { row, col } = slSquareRC(sq);
-      byKey.set(`${row}-${col}`, sq);
+/** Centre of a square in board units (the board is 1000×1000, cells 100). */
+function slCenter(sq: number): SlPt {
+  if (sq <= 0) return { x: -6, y: 950 };
+  const { row, col } = slSquareRC(sq);
+  return { x: col * 100 + 50, y: row * 100 + 50 };
+}
+
+const SL_TOKEN: Record<number, string> = { 1: "#2563eb", 2: "#dc2626" };
+const SL_TOKEN_DARK: Record<number, string> = { 1: "#1e40af", 2: "#991b1b" };
+
+const SL_CELL_COLORS = ["#fef3c7", "#d1fae5", "#dbeafe", "#fce7f3", "#ede9fe", "#ffedd5"];
+
+/* ------------------------------ snake art ------------------------------ */
+
+interface SlSnakeArt {
+  head: number;
+  tail: number;
+  spine: SlPt[];
+  ribbon: string;
+  bands: { a: SlPt; b: SlPt }[];
+  spots: { p: SlPt; r: number }[];
+  headAngle: number;
+  body: string;
+  dark: string;
+  band: string;
+  belly: string;
+}
+
+const SL_SNAKE_PALETTES: [string, string, string, string][] = [
+  ["#22c55e", "#14532d", "#facc15", "#bbf7d0"],
+  ["#a855f7", "#581c87", "#f0abfc", "#e9d5ff"],
+  ["#f97316", "#7c2d12", "#fde68a", "#fed7aa"],
+  ["#14b8a6", "#134e4a", "#5eead4", "#99f6e4"],
+  ["#ec4899", "#831843", "#fbcfe8", "#f9a8d4"],
+  ["#3b82f6", "#1e3a8a", "#93c5fd", "#bfdbfe"],
+  ["#ef4444", "#7f1d1d", "#fca5a5", "#fecaca"],
+  ["#84cc16", "#365314", "#fde047", "#d9f99d"],
+  ["#6366f1", "#312e81", "#a5b4fc", "#c7d2fe"],
+  ["#d97706", "#78350f", "#fcd34d", "#fde68a"],
+];
+
+function slSnakeArt(head: number, tail: number, idx: number): SlSnakeArt {
+  const A = slCenter(head);
+  const B = slCenter(tail);
+  const dx = B.x - A.x;
+  const dy = B.y - A.y;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const ux = dx / len;
+  const uy = dy / len;
+  const px = -uy;
+  const py = ux;
+  const waves = Math.min(3, Math.max(1.15, len / 270));
+  const amp = Math.min(58, 26 + len * 0.055);
+  const phase = idx * 1.7;
+  const N = 72;
+  const spine: SlPt[] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const sway = Math.sin(t * waves * Math.PI * 2 + phase) * amp * Math.pow(Math.sin(Math.PI * t), 0.65);
+    spine.push({ x: A.x + dx * t + px * sway, y: A.y + dy * t + py * sway });
+  }
+  const widthAt = (t: number) => 17.5 * (1 - t) + 3 * t + Math.sin(t * Math.PI) * 3.5;
+  const left: SlPt[] = [];
+  const right: SlPt[] = [];
+  const bands: { a: SlPt; b: SlPt }[] = [];
+  const spots: { p: SlPt; r: number }[] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const p = spine[i]!;
+    const q = spine[Math.min(N, i + 1)]!;
+    const o = spine[Math.max(0, i - 1)]!;
+    let tx = q.x - o.x;
+    let ty = q.y - o.y;
+    const tl = Math.max(0.001, Math.hypot(tx, ty));
+    tx /= tl; ty /= tl;
+    const w = widthAt(t);
+    left.push({ x: p.x - ty * w, y: p.y + tx * w });
+    right.push({ x: p.x + ty * w, y: p.y - tx * w });
+    if (i % 7 === 3 && t > 0.04 && t < 0.94) {
+      bands.push({ a: left[i]!, b: right[i]! });
     }
-    return byKey;
+    if (i % 5 === 1 && t > 0.05 && t < 0.92) {
+      const side = (i / 5) % 2 === 0 ? 1 : -1;
+      spots.push({ p: { x: p.x - ty * w * 0.48 * side, y: p.y + tx * w * 0.48 * side }, r: Math.max(2.6, w * 0.3) });
+    }
+  }
+  const ribbon =
+    left.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ") +
+    " " + [...right].reverse().map((p) => `L${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ") + " Z";
+  const neck = spine[5]!;
+  // The head faces away from the neck; near a board edge, turn it
+  // sideways so the tongue is not clipped by the frame.
+  let headRad = Math.atan2(A.y - neck.y, A.x - neck.x);
+  if (A.y < 85 && Math.sin(headRad) < -0.22) {
+    headRad = Math.atan2(-0.22, (Math.cos(headRad) >= 0 ? 1 : -1) * 0.976);
+  }
+  if (A.x < 85 && Math.cos(headRad) < -0.22) {
+    headRad = Math.atan2((Math.sin(headRad) >= 0 ? 1 : -1) * 0.976, -0.22);
+  }
+  if (A.x > 915 && Math.cos(headRad) > 0.22) {
+    headRad = Math.atan2((Math.sin(headRad) >= 0 ? 1 : -1) * 0.976, 0.22);
+  }
+  const headAngle = (headRad * 180) / Math.PI;
+  const [body, dark, band, belly] = SL_SNAKE_PALETTES[idx % SL_SNAKE_PALETTES.length]!;
+  return { head, tail, spine, ribbon, bands, spots, headAngle, body, dark, band, belly };
+}
+
+const SL_SNAKE_ART: SlSnakeArt[] = Object.entries(SL_SNAKES)
+  .map(([h, t]) => [Number(h), t] as const)
+  .sort((a, b) => Math.abs(b[0] - b[1]) - Math.abs(a[0] - a[1]))
+  .map(([h, t], i) => slSnakeArt(h, t, i));
+
+function SlSnake({ art, id }: { art: SlSnakeArt; id: number }) {
+  const head = slCenter(art.head);
+  const spineD = art.spine.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  return (
+    <g>
+      <defs>
+        <clipPath id={`sl-snake-clip-${id}`}>
+          <path d={art.ribbon} />
+        </clipPath>
+      </defs>
+      {/* soft shadow, then the tapering body */}
+      <path d={art.ribbon} transform="translate(5,7)" fill="rgba(15,23,42,.20)" />
+      <path d={art.ribbon} fill={art.body} stroke={art.dark} strokeWidth={3} strokeLinejoin="round" />
+      <g clipPath={`url(#sl-snake-clip-${id})`}>
+        {art.bands.map((b, i) => (
+          <line key={i} x1={b.a.x} y1={b.a.y} x2={b.b.x} y2={b.b.y}
+            stroke={art.band} strokeWidth={13} strokeLinecap="round" opacity={0.55} />
+        ))}
+        <path d={spineD} fill="none" stroke={art.belly} strokeWidth={9}
+          strokeLinecap="round" strokeDasharray="2 16" opacity={0.5} />
+        {art.spots.map((s, i) => (
+          <circle key={i} cx={s.p.x} cy={s.p.y} r={s.r} fill={art.dark} opacity={0.35} />
+        ))}
+      </g>
+      {/* head: eyes, brows, nostrils, mouth and a forked tongue */}
+      <g transform={`translate(${head.x},${head.y}) rotate(${art.headAngle.toFixed(1)})`}>
+        <path d="M30,0 L54,0 M54,0 L66,-9 M54,0 L66,9" fill="none" stroke="#e11d48"
+          strokeWidth={5.5} strokeLinecap="round" strokeLinejoin="round" />
+        <ellipse cx={0} cy={0} rx={37} ry={28} fill={art.body} stroke={art.dark} strokeWidth={3.5} />
+        <path d="M-24,-16 Q-6,-26 14,-18 M-26,4 Q-8,-4 12,2" fill="none" stroke={art.band}
+          strokeWidth={6} strokeLinecap="round" opacity={0.65} />
+        <circle cx={-12} cy={17} r={5} fill={art.band} opacity={0.7} />
+        <circle cx={4} cy={20} r={4} fill={art.band} opacity={0.7} />
+        {[-14, 14].map((ey) => (
+          <g key={ey}>
+            <circle cx={11} cy={ey} r={10} fill="#ffffff" stroke={art.dark} strokeWidth={2.4} />
+            <circle cx={14.5} cy={ey} r={4.8} fill="#0f172a" />
+            <circle cx={16} cy={ey - 2} r={1.9} fill="#ffffff" />
+            <path d={`M0,${ey + (ey < 0 ? -11 : 11)} Q11,${ey + (ey < 0 ? -16 : 16)} 22,${ey + (ey < 0 ? -10 : 10)}`}
+              fill="none" stroke={art.dark} strokeWidth={3.4} strokeLinecap="round" />
+          </g>
+        ))}
+        <circle cx={29} cy={-6} r={2.4} fill={art.dark} />
+        <circle cx={29} cy={6} r={2.4} fill={art.dark} />
+        <path d="M16,-13 Q33,0 16,13" fill="none" stroke={art.dark} strokeWidth={3.2} strokeLinecap="round" />
+      </g>
+    </g>
+  );
+}
+
+/* ------------------------------ ladder art ------------------------------ */
+
+interface SlLadderArt {
+  from: number;
+  to: number;
+  railA: [SlPt, SlPt];
+  railB: [SlPt, SlPt];
+  rungs: [SlPt, SlPt][];
+}
+
+function slLadderArt(from: number, to: number): SlLadderArt {
+  const A = slCenter(from);
+  const B = slCenter(to);
+  const dx = B.x - A.x;
+  const dy = B.y - A.y;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const ux = dx / len;
+  const uy = dy / len;
+  const px = -uy;
+  const py = ux;
+  const half = 27;
+  const ext = 14;
+  const a0 = { x: A.x - ux * ext, y: A.y - uy * ext };
+  const b0 = { x: B.x + ux * ext, y: B.y + uy * ext };
+  const railA: [SlPt, SlPt] = [
+    { x: a0.x + px * half, y: a0.y + py * half },
+    { x: b0.x + px * half, y: b0.y + py * half },
+  ];
+  const railB: [SlPt, SlPt] = [
+    { x: a0.x - px * half, y: a0.y - py * half },
+    { x: b0.x - px * half, y: b0.y - py * half },
+  ];
+  const rungs: [SlPt, SlPt][] = [];
+  const count = Math.max(2, Math.round(len / 58));
+  for (let i = 1; i < count; i++) {
+    const t = i / count;
+    const cx = A.x + dx * t;
+    const cy = A.y + dy * t;
+    rungs.push([
+      { x: cx + px * half, y: cy + py * half },
+      { x: cx - px * half, y: cy - py * half },
+    ]);
+  }
+  return { from, to, railA, railB, rungs };
+}
+
+const SL_LADDER_ART: SlLadderArt[] = Object.entries(SL_LADDERS)
+  .map(([f, t]) => slLadderArt(Number(f), t));
+
+function SlLadder({ art }: { art: SlLadderArt }) {
+  const line = (p: [SlPt, SlPt], stroke: string, w: number, opacity = 1) => (
+    <line x1={p[0].x} y1={p[0].y} x2={p[1].x} y2={p[1].y}
+      stroke={stroke} strokeWidth={w} strokeLinecap="round" opacity={opacity} />
+  );
+  return (
+    <g>
+      <g transform="translate(4,6)" opacity={0.18}>
+        {line(art.railA, "#0f172a", 15)}
+        {line(art.railB, "#0f172a", 15)}
+      </g>
+      {art.rungs.map((r, i) => (
+        <g key={i}>
+          {line(r, "#92400e", 12)}
+          {line(r, "#f59e0b", 5.5)}
+        </g>
+      ))}
+      {line(art.railA, "#78350f", 16)}
+      {line(art.railB, "#78350f", 16)}
+      {line(art.railA, "#b45309", 10)}
+      {line(art.railB, "#b45309", 10)}
+      {line(art.railA, "#fbbf24", 3.4, 0.85)}
+      {line(art.railB, "#fbbf24", 3.4, 0.85)}
+    </g>
+  );
+}
+
+/* --------------------------- roll animation --------------------------- */
+
+interface SlAnimView {
+  tokens: [SlPt, SlPt];
+  hop: [number, number];
+  dice: number;
+  rolling: boolean;
+  busy: boolean;
+  mover: 1 | 2 | null;
+  event: "snake" | "ladder" | null;
+  eventSq: number | null;
+}
+
+export function slIdleView(state: SnakesState): SlAnimView {
+  const same = state.pos[0] === state.pos[1] && state.pos[0] > 0;
+  const at = (player: 1 | 2): SlPt => {
+    const c = slCenter(state.pos[player - 1] ?? 0);
+    return same ? { x: c.x + (player === 1 ? -25 : 25), y: c.y + 4 } : c;
+  };
+  return {
+    tokens: [at(1), at(2)],
+    hop: [0, 0],
+    dice: state.lastDice,
+    rolling: false,
+    busy: false,
+    mover: null,
+    event: null,
+    eventSq: null,
+  };
+}
+
+const slEase = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const slLerpPt = (a: SlPt, b: SlPt, t: number): SlPt => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+});
+
+/**
+ * Watches the game state; when exactly one new roll lands, replays it as
+ * an animation — dice tumble, pawn hops square by square, then a slide
+ * down the snake's curve or a climb up the ladder — while `busy` blocks
+ * the next roll. Bigger jumps (reconnect, reset) snap instantly, and
+ * reduced-motion users always snap.
+ */
+function useSnakesAnim(state: SnakesState): SlAnimView {
+  const [view, setView] = useState<SlAnimView>(() => slIdleView(state));
+  const prevRef = useRef<SnakesState>(state);
+  const rafRef = useRef<number>(0);
+
+  useEffect(() => {
+    const prev = prevRef.current;
+    prevRef.current = state;
+    cancelAnimationFrame(rafRef.current);
+    const reduced = typeof window !== "undefined"
+      && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || state.rolls !== prev.rolls + 1 || state.lastDice < 1) {
+      setView(slIdleView(state));
+      return;
+    }
+    const mover = prev.turn;
+    const from = prev.pos[mover - 1] ?? 0;
+    const dice = state.lastDice;
+    const path: number[] = [];
+    for (let i = 1; i <= dice; i++) {
+      let s = from + i;
+      if (s > 100) s = 200 - s;
+      path.push(s);
+    }
+    const landing = path[path.length - 1] ?? from;
+    const final = state.pos[mover - 1] ?? landing;
+    const event: SlAnimView["event"] = final === landing ? null : final > landing ? "ladder" : "snake";
+    const snakeArt = event === "snake" ? SL_SNAKE_ART.find((a) => a.head === landing) : undefined;
+    const other = slIdleView(prev).tokens[mover === 1 ? 1 : 0]!;
+    const startPt = slCenter(from);
+    const diceMs = 680;
+    const stepMs = 250;
+    const pauseMs = event ? 320 : 0;
+    const slideMs = event
+      ? Math.min(1150, Math.max(600, Math.hypot(slCenter(final).x - slCenter(landing).x, slCenter(final).y - slCenter(landing).y) * 1.15))
+      : 0;
+    const total = diceMs + path.length * stepMs + pauseMs + slideMs;
+    const faces = [3, 6, 2, 5, 1, 4, 6, 3, 5, 2];
+    const t0 = performance.now();
+
+    const frame = (now: number) => {
+      const el = now - t0;
+      let moverPt = startPt;
+      let hop = 0;
+      let diceFace = dice;
+      let rolling = false;
+      let ev: SlAnimView["event"] = null;
+      if (el < diceMs) {
+        rolling = true;
+        diceFace = faces[Math.floor(el / 85) % faces.length]!;
+      } else if (el < diceMs + path.length * stepMs) {
+        const stepFloat = (el - diceMs) / stepMs;
+        const idx = Math.min(path.length - 1, Math.floor(stepFloat));
+        const frac = Math.min(1, stepFloat - idx);
+        const a = idx === 0 ? startPt : slCenter(path[idx - 1]!);
+        moverPt = slLerpPt(a, slCenter(path[idx]!), slEase(frac));
+        hop = Math.sin(frac * Math.PI);
+      } else if (el < diceMs + path.length * stepMs + pauseMs) {
+        moverPt = slCenter(landing);
+        ev = event;
+        hop = Math.sin(((el - diceMs - path.length * stepMs) / pauseMs) * Math.PI) * 0.7;
+      } else if (event) {
+        const frac = slEase(Math.min(1, (el - diceMs - path.length * stepMs - pauseMs) / slideMs));
+        ev = event;
+        if (snakeArt) {
+          const spine = snakeArt.spine;
+          const f = frac * (spine.length - 1);
+          const i = Math.min(spine.length - 2, Math.floor(f));
+          moverPt = slLerpPt(spine[i]!, spine[i + 1]!, f - i);
+          hop = Math.sin(frac * Math.PI) * 0.35;
+        } else {
+          moverPt = slLerpPt(slCenter(landing), slCenter(final), frac);
+          hop = Math.sin(frac * Math.PI) * 0.55;
+        }
+      } else {
+        moverPt = slCenter(final);
+      }
+      if (el >= total) {
+        setView(slIdleView(state));
+        return;
+      }
+      setView({
+        tokens: mover === 1 ? [moverPt, other] : [other, moverPt],
+        hop: mover === 1 ? [hop, 0] : [0, hop],
+        dice: diceFace,
+        rolling,
+        busy: true,
+        mover,
+        event: ev,
+        eventSq: ev ? landing : null,
+      });
+      rafRef.current = requestAnimationFrame(frame);
+    };
+    rafRef.current = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [state]);
+
+  return view;
+}
+
+/* ------------------------------- the board ------------------------------- */
+
+function SlPawn({ player, at, hop }: { player: 1 | 2; at: SlPt; hop: number }) {
+  if (at.x < -40) return null;
+  const scale = 1 + hop * 0.22;
+  const lift = hop * 26;
+  return (
+    <g transform={`translate(${at.x.toFixed(1)},${(at.y - lift).toFixed(1)}) scale(${scale.toFixed(3)})`}>
+      <ellipse cx={0} cy={30 + lift * 0.4} rx={25 - hop * 6} ry={8} fill="rgba(15,23,42,.28)" />
+      <ellipse cx={0} cy={24} rx={26} ry={11} fill={SL_TOKEN_DARK[player]} stroke="#ffffff" strokeWidth={3} />
+      <path d="M-19,22 Q-15,-2 0,-4 Q15,-2 19,22 Z" fill={`url(#sl-pawn-${player})`} stroke="#ffffff" strokeWidth={3} strokeLinejoin="round" />
+      <circle cx={0} cy={-17} r={14.5} fill={`url(#sl-pawn-${player})`} stroke="#ffffff" strokeWidth={3} />
+      <circle cx={-5} cy={-22} r={4.2} fill="rgba(255,255,255,.75)" />
+      <text x={0} y={15} textAnchor="middle" fontSize={19} fontWeight={900} fill="#ffffff"
+        style={{ paintOrder: "stroke", stroke: SL_TOKEN_DARK[player], strokeWidth: 3 }}>
+        {player}
+      </text>
+    </g>
+  );
+}
+
+export function SnakesBoard({ lang, state, anim }: { lang: Lang; state: SnakesState; anim: SlAnimView }) {
+  const nf = numFmt(lang);
+  const cells = useMemo(() => {
+    const out: { sq: number; row: number; col: number }[] = [];
+    for (let sq = 1; sq <= 100; sq++) out.push({ sq, ...slSquareRC(sq) });
+    return out;
   }, []);
+  const eventCenter = anim.eventSq ? slCenter(anim.eventSq) : null;
   return (
     <div>
-      <div className="mx-auto grid w-full max-w-[440px] grid-cols-10 overflow-hidden rounded-2xl border-2 shadow-md"
-        style={{ borderColor: "var(--border)", direction: "ltr" }}>
-        {Array.from({ length: 10 }, (_, row) =>
-          Array.from({ length: 10 }, (_, col) => {
-            const sq = grid.get(`${row}-${col}`) ?? 0;
-            const ladderTo = SL_LADDERS[sq];
-            const snakeTo = SL_SNAKES[sq];
-            const here1 = state.pos[0] === sq;
-            const here2 = state.pos[1] === sq;
-            const shaded = (row + col) % 2 === 1;
-            return (
-              <div key={`${row}-${col}`} className="relative flex aspect-square flex-col items-center justify-center"
-                style={{ background: sq === 100 ? "var(--gold-soft)" : shaded ? "var(--surface-2)" : "var(--surface)" }}>
-                <span className="absolute start-[2px] top-[1px] text-[8px] font-bold leading-none text-dim">
-                  {nf.format(sq)}
-                </span>
-                {ladderTo !== undefined && (
-                  <span className="flex items-center leading-none" style={{ color: "var(--good)" }}>
-                    <ArrowUp className="h-3 w-3" strokeWidth={3.2} />
-                    <span className="text-[8px] font-black">{nf.format(ladderTo)}</span>
-                  </span>
-                )}
-                {snakeTo !== undefined && (
-                  <span className="flex items-center leading-none" style={{ color: "var(--bad)" }}>
-                    <ArrowDown className="h-3 w-3" strokeWidth={3.2} />
-                    <span className="text-[8px] font-black">{nf.format(snakeTo)}</span>
-                  </span>
-                )}
-                {(here1 || here2) && (
-                  <span className="absolute bottom-[2px] flex gap-[2px]">
-                    {here1 && <span className="h-[11px] w-[11px] rounded-full shadow" style={{ background: SL_TOKEN[1], border: "1.5px solid #fff" }} />}
-                    {here2 && <span className="h-[11px] w-[11px] rounded-full shadow" style={{ background: SL_TOKEN[2], border: "1.5px solid #fff" }} />}
-                  </span>
-                )}
-              </div>
-            );
-          }),
-        )}
+      <div className="mx-auto w-full max-w-[540px] rounded-[22px] p-2 shadow-xl sm:p-2.5"
+        style={{
+          background: "linear-gradient(145deg,#92400e 0%,#b45309 38%,#78350f 72%,#92400e 100%)",
+          boxShadow: "0 18px 38px rgba(69,26,3,.35), inset 0 2px 3px rgba(255,255,255,.35), inset 0 -3px 6px rgba(0,0,0,.35)",
+        }}>
+        <svg viewBox="0 0 1000 1000" className="block h-auto w-full overflow-hidden rounded-[14px]"
+          style={{ direction: "ltr", background: "#fffbeb" }}
+          role="img"
+          aria-label={lang === "ar" ? "لوحة السلم والثعبان" : "Snakes and ladders board"}>
+          <defs>
+            <radialGradient id="sl-pawn-1" cx="35%" cy="28%" r="85%">
+              <stop offset="0%" stopColor="#93c5fd" />
+              <stop offset="55%" stopColor="#2563eb" />
+              <stop offset="100%" stopColor="#1e3a8a" />
+            </radialGradient>
+            <radialGradient id="sl-pawn-2" cx="35%" cy="28%" r="85%">
+              <stop offset="0%" stopColor="#fca5a5" />
+              <stop offset="55%" stopColor="#dc2626" />
+              <stop offset="100%" stopColor="#7f1d1d" />
+            </radialGradient>
+            <linearGradient id="sl-gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fde68a" />
+              <stop offset="55%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#fbbf24" />
+            </linearGradient>
+          </defs>
+
+          {cells.map(({ sq, row, col }) => (
+            <g key={sq}>
+              <rect x={col * 100} y={row * 100} width={100} height={100}
+                fill={sq === 100 ? "url(#sl-gold)" : sq === 1 ? "#bbf7d0" : SL_CELL_COLORS[(col + row * 2) % SL_CELL_COLORS.length]}
+                stroke="rgba(120,72,20,.28)" strokeWidth={1.6} />
+              {(row + col) % 2 === 1 && sq !== 100 && (
+                <rect x={col * 100} y={row * 100} width={100} height={100} fill="rgba(15,23,42,.045)" />
+              )}
+              {sq === 100 && (
+                <text x={col * 100 + 50} y={row * 100 + 68} textAnchor="middle" fontSize={52} fill="rgba(146,64,14,.55)">★</text>
+              )}
+              {sq === 1 && (
+                <text x={col * 100 + 50} y={row * 100 + 86} textAnchor="middle" fontSize={21} fontWeight={900} fill="#15803d">
+                  {lang === "ar" ? "البداية" : "START"}
+                </text>
+              )}
+              <text x={col * 100 + 8} y={row * 100 + 27} fontSize={sq === 100 ? 24 : 25} fontWeight={800}
+                fill={sq === 100 ? "#78350f" : "rgba(51,65,85,.78)"}>
+                {nf.format(sq)}
+              </text>
+            </g>
+          ))}
+
+          {SL_LADDER_ART.map((art) => <SlLadder key={`l-${art.from}`} art={art} />)}
+          {SL_SNAKE_ART.map((art, i) => <SlSnake key={`s-${art.head}`} art={art} id={i} />)}
+
+          {eventCenter && (
+            <circle cx={eventCenter.x} cy={eventCenter.y} r={42} fill="none"
+              stroke={anim.event === "snake" ? "#e11d48" : "#16a34a"} strokeWidth={7}
+              className="sl-event-ring" />
+          )}
+
+          <SlPawn player={2} at={anim.tokens[1]} hop={anim.hop[1]} />
+          <SlPawn player={1} at={anim.tokens[0]} hop={anim.hop[0]} />
+        </svg>
       </div>
       {(state.pos[0] === 0 || state.pos[1] === 0) && (
-        <div className="mx-auto mt-2 flex max-w-[440px] items-center gap-2 text-xs font-bold text-dim">
+        <div className="mx-auto mt-2.5 flex max-w-[540px] items-center gap-2 text-xs font-bold text-dim">
           <span>{t(lang, "arcadeStartSquare")}:</span>
-          {state.pos[0] === 0 && <span className="h-3.5 w-3.5 rounded-full shadow" style={{ background: SL_TOKEN[1], border: "1.5px solid #fff" }} />}
-          {state.pos[1] === 0 && <span className="h-3.5 w-3.5 rounded-full shadow" style={{ background: SL_TOKEN[2], border: "1.5px solid #fff" }} />}
+          {([1, 2] as const).filter((p) => state.pos[p - 1] === 0).map((p) => (
+            <span key={p} className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black text-white shadow"
+              style={{ background: SL_TOKEN[p], border: "2px solid #fff" }}>
+              {p}
+            </span>
+          ))}
         </div>
       )}
-      <div className="mx-auto mt-2 flex max-w-[440px] flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-dim">
-        <span className="flex items-center gap-1" style={{ color: "var(--good)" }}>
-          <ArrowUp className="h-3.5 w-3.5" strokeWidth={3} /> {t(lang, "arcadeLadderLabel")}
+      <div className="mx-auto mt-2 flex max-w-[540px] flex-wrap gap-x-5 gap-y-1 text-xs font-bold text-dim">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-9 rounded-full" style={{ background: "repeating-linear-gradient(90deg,#b45309 0 6px,#f59e0b 6px 12px)" }} />
+          {t(lang, "arcadeLadderLabel")}
         </span>
-        <span className="flex items-center gap-1" style={{ color: "var(--bad)" }}>
-          <ArrowDown className="h-3.5 w-3.5" strokeWidth={3} /> {t(lang, "arcadeSnakeLabel")}
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-9 rounded-full" style={{ background: "repeating-linear-gradient(90deg,#22c55e 0 8px,#facc15 8px 13px)" }} />
+          {t(lang, "arcadeSnakeLabel")}
         </span>
       </div>
     </div>
@@ -2364,6 +2815,7 @@ function SnakesLocal({ lang, mode, difficulty, token, onExit }: {
   const winner = slWinner(state);
   const over = winner !== null;
   const nf = numFmt(lang);
+  const anim = useSnakesAnim(state);
 
   // The account holder is player 1 (green token) against the computer.
   const outcome: LocalOutcome | null = mode !== "ai" || !over
@@ -2381,13 +2833,13 @@ function SnakesLocal({ lang, mode, difficulty, token, onExit }: {
   // The computer (player 2) rolls on its own turn — a rolled six keeps
   // the turn with it, so this effect simply fires again.
   useEffect(() => {
-    if (mode !== "ai" || over || state.turn !== 2) return;
-    const timer = window.setTimeout(() => roll(state), 750);
+    if (mode !== "ai" || over || state.turn !== 2 || anim.busy) return;
+    const timer = window.setTimeout(() => roll(state), 650);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, mode, over]);
+  }, [state, mode, over, anim.busy]);
 
-  const banner = !over ? null : mode === "ai"
+  const banner = !over || anim.busy ? null : mode === "ai"
     ? { title: winner === 1 ? t(lang, "arcadeYouWon") : t(lang, "arcadeYouLost") }
     : { title: winner === 1 ? t(lang, "arcadeFirstPlayerWins") : t(lang, "arcadeSecondPlayerWins") };
 
@@ -2401,24 +2853,28 @@ function SnakesLocal({ lang, mode, difficulty, token, onExit }: {
   return (
     <div>
       <p className="mb-3 flex items-center justify-center gap-2 text-center font-display text-base font-bold text-ink">
-        <span className="h-4 w-4 rounded-full border border-black/20" style={{ background: over ? "var(--border)" : SL_TOKEN[state.turn] }} />
-        {over ? t(lang, "arcadeDrawGame") : t(lang, "arcadeTurnOf", { name: turnName })}
+        <span className="h-4 w-4 rounded-full border border-black/20" style={{ background: over && !anim.busy ? "var(--border)" : SL_TOKEN[anim.busy && anim.mover ? anim.mover : state.turn] }} />
+        {anim.event === "snake"
+          ? (lang === "ar" ? "الثعبان بلعه ونزّله لتحت!" : "The snake swallowed them down!")
+          : anim.event === "ladder"
+            ? (lang === "ar" ? "طلع السلم لفوق!" : "Up the ladder!")
+            : over && !anim.busy ? t(lang, "arcadeDrawGame") : t(lang, "arcadeTurnOf", { name: turnName })}
       </p>
-      <SnakesBoard lang={lang} state={state} />
-      <div className="mx-auto mt-4 flex max-w-[440px] items-center justify-center gap-3">
-        {state.lastDice > 0 && (
+      <SnakesBoard lang={lang} state={state} anim={anim} />
+      <div className="mx-auto mt-4 flex max-w-[540px] items-center justify-center gap-3">
+        {anim.dice > 0 && (
           <span className="flex items-center gap-2.5">
-            <DiceFace value={state.lastDice} />
+            <DiceFace value={anim.dice} rolling={anim.rolling} />
             {rollerName && <span className="text-sm font-bold text-dim">{rollerName}</span>}
           </span>
         )}
         {!over && !(mode === "ai" && state.turn === 2) && (
-          <button type="button" onClick={() => roll(state)}
-            className="flex min-h-12 items-center gap-2 rounded-2xl bg-accent px-5 font-display font-bold text-white">
+          <button type="button" disabled={anim.busy} onClick={() => roll(state)}
+            className="flex min-h-12 items-center gap-2 rounded-2xl bg-accent px-5 font-display font-bold text-white disabled:opacity-50">
             <Dices className="h-5 w-5" /> {t(lang, "arcadeRollDice")}
           </button>
         )}
-        {!over && mode === "ai" && state.turn === 2 && (
+        {!over && mode === "ai" && state.turn === 2 && !anim.busy && (
           <span className="flex items-center gap-2 text-sm font-bold text-dim">
             <Loader2 className="h-4.5 w-4.5 animate-spin text-accent" /> {t(lang, "arcadeComputerThinking")}
           </span>
@@ -2436,6 +2892,41 @@ function SnakesLocal({ lang, mode, difficulty, token, onExit }: {
       </div>
       {banner && <ResultBanner title={banner.title} pointsLine={pointsLineText(lang, nf, awarded)} pointsBad={awarded !== null && awarded < 0} />}
     </div>
+  );
+}
+
+/** Online snakes: same animated board; a roll arriving by poll replays
+ *  (dice, hops, slide/climb) before the next roll is offered. */
+function SnakesOnline({ lang, state, finished, myTurn, pending, onRoll }: {
+  lang: Lang;
+  state: SnakesState;
+  finished: boolean;
+  myTurn: boolean;
+  pending: boolean;
+  onRoll: () => void;
+}) {
+  const anim = useSnakesAnim(state);
+  return (
+    <>
+      <SnakesBoard lang={lang} state={state} anim={anim} />
+      {anim.event && (
+        <p className="mt-2.5 text-center font-display text-base font-bold text-ink" aria-live="polite">
+          {anim.event === "snake"
+            ? (lang === "ar" ? "الثعبان بلعه ونزّله لتحت!" : "The snake swallowed them down!")
+            : (lang === "ar" ? "طلع السلم لفوق!" : "Up the ladder!")}
+        </p>
+      )}
+      <div className="mx-auto mt-4 flex max-w-[540px] items-center justify-center gap-3">
+        {anim.dice > 0 && <DiceFace value={anim.dice} rolling={anim.rolling} />}
+        {!finished && myTurn && (
+          <button type="button" disabled={pending || anim.busy} onClick={onRoll}
+            className="flex min-h-12 items-center gap-2 rounded-2xl bg-accent px-5 font-display font-bold text-white disabled:opacity-50">
+            {pending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Dices className="h-5 w-5" />}
+            {t(lang, "arcadeRollDice")}
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -2760,19 +3251,8 @@ function OnlineRoom({ lang, token, matchId, onDone }: {
         </>
       )}
       {match.game === "snakes" && slState && (
-        <>
-          <SnakesBoard lang={lang} state={slState} />
-          <div className="mx-auto mt-4 flex max-w-[440px] items-center justify-center gap-3">
-            {slState.lastDice > 0 && <DiceFace value={slState.lastDice} />}
-            {!finished && myTurn && (
-              <button type="button" disabled={moveM.isPending} onClick={() => submit("roll")}
-                className="flex min-h-12 items-center gap-2 rounded-2xl bg-accent px-5 font-display font-bold text-white disabled:opacity-50">
-                {moveM.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Dices className="h-5 w-5" />}
-                {t(lang, "arcadeRollDice")}
-              </button>
-            )}
-          </div>
-        </>
+        <SnakesOnline lang={lang} state={slState} finished={finished} myTurn={myTurn}
+          pending={moveM.isPending} onRoll={() => submit("roll")} />
       )}
       {moveError && (
         <p className="mx-auto mt-3 max-w-[480px] rounded-xl px-3.5 py-2.5 text-center text-sm font-bold" style={{ background: "var(--bad-soft)", color: "var(--bad)" }} role="alert">

@@ -85,15 +85,190 @@ interface UnifiedLesson {
   grade: string; subject: string; term: 0 | 1 | 2; unit: string;
   lesson: string; title: string; channel: string; teacher: string;
   kind: string; id: string; length: string; famous: boolean;
+  seq: number;
+  branch: string | null;
+  groupType: GroupType | null;
+  groupNum: number;
+  lessonNum: number;
+}
+/* ---- curriculum classification: branch / unit / chapter / lesson no. ----
+   Derived from the catalogue's own unit field and the real lesson/title
+   text (الوحدة الثانية، الباب الثالث، الفصل الأول، Unit 2، الدرس
+   الخامس، المحاضرة ٣، فرع الجبر/الهندسة/حساب المثلثات/التفاضل…), so
+   lessons can be ordered unit → chapter → lesson and filtered by each. */
+
+const ORDINALS: Record<string, number> = {
+  "الاول": 1, "الاولي": 1, "الاولى": 1, "اول": 1,
+  "الثاني": 2, "الثانيه": 2, "التاني": 2, "التانيه": 2, "الثانية": 2,
+  "الثالث": 3, "الثالثه": 3, "التالت": 3, "التالته": 3, "الثالثة": 3,
+  "الرابع": 4, "الرابعه": 4, "الرابعة": 4,
+  "الخامس": 5, "الخامسه": 5, "الخامسة": 5,
+  "السادس": 6, "السادسه": 6, "السادسة": 6,
+  "السابع": 7, "السابعه": 7, "السابعة": 7,
+  "الثامن": 8, "الثامنه": 8, "الثامنة": 8,
+  "التاسع": 9, "التاسعه": 9, "التاسعة": 9,
+  "العاشر": 10, "العاشره": 10, "العاشرة": 10,
+  "الحادي": 11, "الاخير": 99, "الاخيرة": 99, "الاخيره": 99,
+};
+const ORDINAL_RE = Object.keys(ORDINALS).sort((a, b) => b.length - a.length).join("|");
+
+function normAr(s: string): string {
+  return s
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[ً-ٰٟـ]/g, "")
+    .replace(/[إأآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .toLowerCase();
+}
+const numOf = (tok: string): number =>
+  /^\d+$/.test(tok) ? Number(tok) : (ORDINALS[tok] ?? 0);
+
+type GroupType = "unit" | "chapter";
+interface LessonClass {
+  branch: string | null;
+  groupType: GroupType | null;
+  groupNum: number;
+  lessonNum: number;
 }
 
-const ALL_LESSONS: UnifiedLesson[] = [
-  ...FAMOUS_LESSONS.map((l) => ({ ...l, famous: true })),
-  ...LESSONS.map((l) => ({
-    grade: l.grade, subject: l.subject, term: l.term, unit: l.unit,
+const BRANCH_ORDER = [
+  "الحساب", "الجبر", "الجبر والهندسة الفراغية", "الهندسة", "حساب المثلثات",
+  "التفاضل والتكامل", "الاستاتيكا", "الديناميكا", "الميكانيكا",
+  "الإحصاء والاحتمالات",
+];
+
+function mathBranch(text: string, grade: string): string | null {
+  const t = normAr(text);
+  // Misclassified non-math rows that slipped into the math catalogue
+  // (الهندسة الوراثية = biology, العلوم المتكاملة…) get no branch.
+  if (/وراثي|بيولوج|احياء|متكامله|فيزياء|كيمياء|غلاف جوي/.test(t)) return null;
+  if (/الجبر والهندسه الفراغيه/.test(t)) return "الجبر والهندسة الفراغية";
+  if (/استاتيكا|اتزان|عزوم|احتكاك/.test(t)) return "الاستاتيكا";
+  if (/ديناميكا|نيوتن|قذيفه|مقذوف/.test(t)) return "الديناميكا";
+  if (/تفاضل|تكامل|اشتقاق|مشتقه|مشتقات|نهايه الداله|نهايات|معدل التغير|قيم عظمي وصغري/.test(t)) {
+    return "التفاضل والتكامل";
+  }
+  if (/حساب مثلثات|المثلثات|مثلثات|دوال مثلثيه|زاويه موجهه|قياس الزاويه/.test(t)) {
+    return "حساب المثلثات";
+  }
+  if (/احصاء|احتمال|انحراف معياري|تباين|وسيط|منوال|جدول تكراري|تكراري/.test(t)) {
+    return "الإحصاء والاحتمالات";
+  }
+  if (/ميكانيكا/.test(t)) return "الميكانيكا";
+  if (grade === "sec3" && /متجهات|هندسه فراغيه|معادله المستوي|ذات الحدين|اعداد مركبه|مصفوفات|محددات/.test(t)) {
+    return "الجبر والهندسة الفراغية";
+  }
+  if (/هندسه|زوايا|زاويه|مثلث|دائره|متوازي|تشابه|تطابق|فيثاغورس|مضلع|رباعي|انعكاس|دوران|مساحه|محيط|حجم|اسطوانه|مخروط|كره|منشور|هرم|احداثي|ميل المستقيم|معادله المستقيم|معادله الدائره|اشكال|قياس الطول|قياس الكتله|القياس/.test(t)) {
+    return "الهندسة";
+  }
+  if (grade.startsWith("prim") &&
+      /جمع|طرح|ضرب|قسمه|كسور|كسر|اعداد|العدد|قيمه مكانيه|تقريب|تقدير|عد|ترتيب|مقارنه|وقت|ساعه|نقود|بيانات|رسم بياني|انماط|نمط/.test(t)) {
+    return "الحساب";
+  }
+  if (/(^|\s)(ال)?جبر(\s|:|$)|تحليل|معادله|معادلات|متباينه|متباينات|داله|دوال|حدود|مصفوفات|محددات|اعداد مركبه|متتابعات|متسلسلات|لوغاريتم|كسور جبريه|تعبيرات نسبيه|كسور جزئيه|مقدار جبري|تناسب|مجموعات|اعداد حقيقيه|جذور|اسس|قوي|نسبه|معدل/.test(t)) {
+    return "الجبر";
+  }
+  return null;
+}
+
+function classifyLesson(l: {
+  grade: string; subject: string; unit: string; lesson: string; title: string;
+}): LessonClass {
+  const branch = l.subject === "الرياضيات"
+    ? mathBranch(`${l.unit} ${l.lesson} ${l.title}`, l.grade) : null;
+  // Unit/chapter: the catalogue unit field first, then the lesson text.
+  let groupType: GroupType | null = null;
+  let groupNum = 0;
+  for (const raw of [l.unit, `${l.lesson} ${l.title}`]) {
+    if (!raw) continue;
+    const t = normAr(raw);
+    const m = t.match(new RegExp(
+      `(الوحده|unit|الباب|الفصل)\\s*[:\\-]?\\s*(\\d+|${ORDINAL_RE})(?=$|[\\s:،,.()\\-])`));
+    if (m && !(m[1] === "الفصل" && /الفصل الدراسي/.test(t.slice(m.index ?? 0, (m.index ?? 0) + 14)))) {
+      groupType = m[1] === "الوحده" || m[1] === "unit" ? "unit" : "chapter";
+      groupNum = numOf(m[2] ?? "");
+      if (groupNum > 0) break;
+      groupType = null;
+    }
+  }
+  // Lesson sequence number: الدرس/المحاضرة/الحصة/الجزء + number or
+  // ordinal, a leading "12-" or an English "Lesson 3".
+  const t = normAr(`${l.lesson} ${l.title}`);
+  let lessonNum = 0;
+  const lm = t.match(new RegExp(
+    `(?:الدرس|درس|المحاضره|محاضره|الحصه|حصه|الجزء|lesson)\\s*[:\\-]?\\s*(\\d+|${ORDINAL_RE})(?=$|[\\s:،,.()\\-])`));
+  if (lm) lessonNum = numOf(lm[1] ?? "");
+  if (lessonNum === 99) lessonNum = 0; // المحاضرة الأخيرة: no sequence number
+  if (!lessonNum) {
+    const lead = normAr(l.lesson).match(/^\s*(\d{1,2})\s*[-–.]/);
+    if (lead) lessonNum = Number(lead[1]);
+  }
+  return { branch, groupType, groupNum, lessonNum };
+}
+
+const SUBJECT_ORDER = [
+  "اللغة العربية", "اللغة الإنجليزية", "الرياضيات", "العلوم",
+  "العلوم المتكاملة", "الدراسات الاجتماعية", "الفيزياء", "الكيمياء",
+  "الأحياء", "التاريخ", "الجغرافيا", "التربية الوطنية",
+];
+const KIND_ORDER: Record<string, number> = { "شرح": 0, "حل وتدريبات": 1, "مراجعة": 2 };
+
+/** Curriculum order: grade → subject → term → math branch → unit/chapter
+ *  number → lesson number → شرح before حل before مراجعة → catalogue
+ *  sequence (the original catalogue is textbook-ordered). Lessons with
+ *  no unit/chapter or lesson number keep their relative place at the
+ *  end of their group instead of jumping ahead. */
+export function compareLessons(a: UnifiedLesson, b: UnifiedLesson): number {
+  const g = GRADE_ORDER.indexOf(a.grade) - GRADE_ORDER.indexOf(b.grade);
+  if (g) return g;
+  const s = (SUBJECT_ORDER.indexOf(a.subject) === -1 ? 99 : SUBJECT_ORDER.indexOf(a.subject))
+    - (SUBJECT_ORDER.indexOf(b.subject) === -1 ? 99 : SUBJECT_ORDER.indexOf(b.subject));
+  if (s) return s;
+  // Classified lessons (branch/unit/chapter known) always come before
+  // unclassified general ones, so «دروس ومراجعات عامة» ends the sequence.
+  const cls = (x: UnifiedLesson) => (x.branch || x.groupType ? 0 : 1);
+  const cl = cls(a) - cls(b);
+  if (cl) return cl;
+  const termRank = (x: number) => (x === 0 ? 3 : x);
+  const tm = termRank(a.term) - termRank(b.term);
+  if (tm) return tm;
+  const br = (x: string | null) => (x === null ? 99 : BRANCH_ORDER.indexOf(x));
+  const brr = br(a.branch) - br(b.branch);
+  if (brr) return brr;
+  const grp = (x: UnifiedLesson) => (x.groupType === null ? 999 : x.groupNum);
+  const gr = grp(a) - grp(b);
+  if (gr) return gr;
+  const ln = (x: UnifiedLesson) => (x.lessonNum === 0 ? 999 : x.lessonNum);
+  const lnn = ln(a) - ln(b);
+  if (lnn) return lnn;
+  const k = (KIND_ORDER[a.kind] ?? 3) - (KIND_ORDER[b.kind] ?? 3);
+  if (k) return k;
+  return a.seq - b.seq;
+}
+
+/** A few catalogue rows sit under الرياضيات while their own title names
+ *  another subject outright (العلوم المتكاملة / الهندسة الوراثية);
+ *  file them where their title says they belong. */
+function correctedSubject(l: { subject: string; lesson: string; title: string }): string {
+  if (l.subject !== "الرياضيات") return l.subject;
+  const t = normAr(`${l.lesson} ${l.title}`);
+  if (/علوم المتكامله|علوم متكامله/.test(t)) return "العلوم المتكاملة";
+  if (/هندسه وراثيه|البيولوجيا|علم الاحياء|منهج الاحياء/.test(t)) return "الأحياء";
+  return l.subject;
+}
+
+export const ALL_LESSONS: UnifiedLesson[] = [
+  ...LESSONS.map((l, i) => ({
+    grade: l.grade, subject: correctedSubject(l), term: l.term, unit: l.unit,
     lesson: l.lesson, title: l.title, channel: l.channel,
     teacher: TEACHER_BY_CHANNEL[l.channel.trim()] ?? l.channel.trim(),
-    kind: "شرح", id: l.id, length: "", famous: false,
+    kind: "شرح", id: l.id, length: "", famous: false, seq: i,
+    ...classifyLesson(l),
+  })),
+  ...FAMOUS_LESSONS.map((l, i) => ({
+    ...l, subject: correctedSubject(l), famous: true, seq: 100000 + i,
+    ...classifyLesson({ ...l, subject: correctedSubject(l) }),
   })),
 ];
 
@@ -357,6 +532,9 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
   const [subject, setSubject] = useState<string>("all");
   const [term, setTerm] = useState<string>("all");
   const [kind, setKind] = useState<string>("all");
+  const [branch, setBranch] = useState<string>("all");
+  const [unitF, setUnitF] = useState<string>("all");
+  const [chapterF, setChapterF] = useState<string>("all");
   const [teacher, setTeacher] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [shown, setShown] = useState(PAGE);
@@ -365,7 +543,8 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
   const [recent, setRecent] = useState<string[]>(() => loadIds(RECENT_KEY));
 
   useEffect(() => { setShown(PAGE); setOpenLesson(null); },
-    [cat, mode, stage, grade, subject, term, kind, teacher, search]);
+    [cat, mode, stage, grade, subject, term, kind, teacher, search,
+     branch, unitF, chapterF]);
 
   const q = search.trim().toLowerCase();
   const activeCat = CATS.find((c) => c.id === cat) ?? CATS[0]!;
@@ -435,17 +614,18 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
       (term === "all" || String(l.term) === term) &&
       (kind === "all" || l.kind === kind) &&
       (teacher === "all" || l.teacher === teacher) &&
+      (branch === "all" || l.branch === branch) &&
+      (unitF === "all" || (l.groupType === "unit" && String(l.groupNum) === unitF)) &&
+      (chapterF === "all" || (l.groupType === "chapter" && String(l.groupNum) === chapterF)) &&
       matchesSearch(l));
-    // الافتراضي (الكل بدون صف أو مدرس أو بحث): الأشهر الأول عشان الطالب
-    // يشوف المدرسين المشهورين على طول؛ ومع اختيار صف/مادة يرجع ترتيب المنهج.
-    if (mode === "all" && grade === "all" && teacher === "all" && !q) {
-      const subs = new Map(TEACHERS.map((t) => [t.name, t.subs]));
-      return [...out].sort((a, b) =>
-        (subs.get(b.teacher) ?? 0) - (subs.get(a.teacher) ?? 0));
-    }
-    return out;
+    // ترتيب المنهج دايمًا (الكل وحسب المدرس والمفضلة): صف ← مادة ← ترم
+    // ← فرع الرياضيات ← وحدة/باب ← رقم الدرس. «أكمل مشاهدة» بس بترتيب
+    // آخر مشاهدة.
+    if (mode === "recent") return out;
+    return [...out].sort(compareLessons);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, favs, recent, stage, grade, subject, term, kind, teacher, q, search]);
+  }, [mode, favs, recent, stage, grade, subject, term, kind, teacher,
+      branch, unitF, chapterF, q, search]);
 
   const subjects = useMemo(() => {
     const seen: string[] = [];
@@ -457,6 +637,44 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
     }
     return seen;
   }, [stage, grade]);
+
+  /* ---- branch / unit / chapter options for the current scope ---- */
+  const optionScope = useMemo(() => ALL_LESSONS.filter((l) =>
+    (stage === "all" || stageOf(l.grade) === stage) &&
+    (grade === "all" || l.grade === grade) &&
+    (subject === "all" || l.subject === subject) &&
+    (term === "all" || String(l.term) === term) &&
+    (teacher === "all" || l.teacher === teacher)),
+  [stage, grade, subject, term, teacher]);
+  const branchOptions = useMemo(() => {
+    if (subject !== "الرياضيات") return [];
+    const counts = new Map<string, number>();
+    for (const l of optionScope) {
+      if (l.branch) counts.set(l.branch, (counts.get(l.branch) ?? 0) + 1);
+    }
+    return BRANCH_ORDER
+      .filter((b) => counts.has(b))
+      .map((b) => ({ id: b, count: counts.get(b) ?? 0 }));
+  }, [optionScope, subject]);
+  const groupOptions = (type: GroupType) => {
+    const counts = new Map<number, number>();
+    for (const l of optionScope) {
+      if (l.groupType === type && l.groupNum > 0 && l.groupNum < 99) {
+        counts.set(l.groupNum, (counts.get(l.groupNum) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort((a, b) => a[0] - b[0])
+      .map(([num, count]) => ({ num, count }));
+  };
+  const unitOptions = useMemo(() => groupOptions("unit"),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [optionScope]);
+  const chapterOptions = useMemo(() => groupOptions("chapter"),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [optionScope]);
+  const clearGroupFilters = () => {
+    setBranch("all"); setUnitF("all"); setChapterF("all");
+  };
 
   const visibleTeachers = useMemo(() => teacherStats.filter((s) =>
     (stage === "all" || s.stages.has(stage)) &&
@@ -470,10 +688,12 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
     setTeacher(name);
     setMode("all");
     setSearch("");
+    clearGroupFilters();
   };
   const resetFilters = () => {
     setStage("all"); setGrade("all"); setSubject("all"); setTerm("all");
     setKind("all"); setTeacher("all"); setSearch("");
+    clearGroupFilters();
   };
 
   /* ---- curated tabs ---- */
@@ -506,39 +726,103 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
   });
   const chipCls = "shrink-0 rounded-full px-3.5 py-2 text-sm font-black";
 
+  const groupLabel = (l: UnifiedLesson) =>
+    l.groupType === "unit"
+      ? L(lang, `الوحدة ${fmtNum(lang, l.groupNum)}`, `Unit ${l.groupNum}`)
+      : l.groupType === "chapter"
+        ? l.groupNum === 99
+          ? L(lang, "الفصل الأخير", "Last chapter")
+          : L(lang, `الباب/الفصل ${fmtNum(lang, l.groupNum)}`, `Chapter ${l.groupNum}`)
+        : null;
   const lessonContext = (l: UnifiedLesson) =>
     `${l.subject} · ${L(lang, `الصف ${GRADE_AR[l.grade] ?? ""}`, GRADE_EN[l.grade] ?? l.grade)} · ${
       l.term === 0 ? L(lang, "السنة كلها", "Full year")
         : L(lang, l.term === 1 ? "الترم الأول" : "الترم الثاني", l.term === 1 ? "Term 1" : "Term 2")}${
-      l.unit ? ` · ${l.unit}` : ""}`;
+      l.branch ? ` · ${L(lang, "فرع", "Branch")} ${l.branch}` : ""}${
+      groupLabel(l) ? ` · ${groupLabel(l)}` : l.unit ? ` · ${l.unit}` : ""}`;
 
-  const renderLessonList = (list: UnifiedLesson[]) => (
-    <>
-      <div className="flex flex-col gap-2">
-        {list.slice(0, shown).map((lesson, i) => {
-          const key = `${lesson.grade}-${lesson.subject}-${lesson.term}-${lesson.id}-${i}`;
-          return (
-            <LessonRow key={key} lang={lang} lesson={lesson} index={i + 1}
-              grad={activeCat.grad} open={openLesson === key}
-              onToggle={() => setOpenLesson(openLesson === key ? null : key)}
-              context={lessonContext(lesson)}
-              fav={favs.includes(lesson.id)}
-              onFav={() => toggleFav(lesson.id)}
-              onPlay={() => markRecent(lesson.id)} />
-          );
-        })}
-      </div>
-      {list.length > shown && (
-        <button type="button" onClick={() => setShown((n) => n + PAGE)}
-          className="mx-auto rounded-full px-6 py-3 font-display text-sm font-black"
-          style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
-          {L(lang,
-            `عرض المزيد (${fmtNum(lang, list.length - shown)} درس باقي)`,
-            `Show more (${list.length - shown} lessons left)`)}
-        </button>
-      )}
-    </>
-  );
+  /* Lessons grouped under curriculum headers (grade · subject · term ·
+     math branch · unit/chapter), numbered inside each group. */
+  const groupHeader = (l: UnifiedLesson): { key: string; label: string } => {
+    const parts: string[] = [];
+    if (grade === "all") {
+      parts.push(L(lang, `الصف ${GRADE_AR[l.grade] ?? ""}`, GRADE_EN[l.grade] ?? l.grade));
+    }
+    if (subject === "all") parts.push(l.subject);
+    if (term === "all" && l.term !== 0) {
+      parts.push(L(lang, l.term === 1 ? "الترم الأول" : "الترم الثاني",
+        l.term === 1 ? "Term 1" : "Term 2"));
+    }
+    if (l.branch && branch === "all") {
+      parts.push(`${L(lang, "فرع", "Branch")} ${l.branch}`);
+    }
+    parts.push(groupLabel(l)
+      ?? L(lang, "دروس ومراجعات عامة", "General lessons & revisions"));
+    return {
+      key: [l.grade, l.subject, l.term, l.branch ?? "", l.groupType ?? "", l.groupNum].join("|"),
+      label: parts.join(" · "),
+    };
+  };
+
+  const renderLessonList = (list: UnifiedLesson[], grouped = true) => {
+    const page = list.slice(0, shown);
+    const groupCounts = new Map<string, number>();
+    if (grouped) {
+      for (const l of list) {
+        const k = groupHeader(l).key;
+        groupCounts.set(k, (groupCounts.get(k) ?? 0) + 1);
+      }
+    }
+    const seenInGroup = new Map<string, number>();
+    let lastKey = "";
+    return (
+      <>
+        <div className="flex flex-col gap-2">
+          {page.map((lesson, i) => {
+            const key = `${lesson.grade}-${lesson.subject}-${lesson.term}-${lesson.id}-${i}`;
+            const header = grouped ? groupHeader(lesson) : null;
+            const showHeader = header !== null && header.key !== lastKey;
+            if (header) lastKey = header.key;
+            const numInGroup = header
+              ? (seenInGroup.get(header.key) ?? 0) + 1 : i + 1;
+            if (header) seenInGroup.set(header.key, numInGroup);
+            return (
+              <div key={key} className="contents">
+                {showHeader && header && (
+                  <h2 className="mt-3 flex items-center gap-2 font-display text-base font-black text-ink first:mt-0">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white"
+                      style={{ background: activeCat.grad }}>
+                      <BookOpen className="h-4.5 w-4.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">{header.label}</span>
+                    <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-black text-dim">
+                      {fmtNum(lang, groupCounts.get(header.key) ?? 0)} {L(lang, "درس", "lessons")}
+                    </span>
+                  </h2>
+                )}
+                <LessonRow lang={lang} lesson={lesson} index={numInGroup}
+                  grad={activeCat.grad} open={openLesson === key}
+                  onToggle={() => setOpenLesson(openLesson === key ? null : key)}
+                  context={lessonContext(lesson)}
+                  fav={favs.includes(lesson.id)}
+                  onFav={() => toggleFav(lesson.id)}
+                  onPlay={() => markRecent(lesson.id)} />
+              </div>
+            );
+          })}
+        </div>
+        {list.length > shown && (
+          <button type="button" onClick={() => setShown((n) => n + PAGE)}
+            className="mx-auto rounded-full px-6 py-3 font-display text-sm font-black"
+            style={{ background: "var(--accent)", color: "var(--on-accent, #fff)" }}>
+            {L(lang,
+              `عرض المزيد (${fmtNum(lang, list.length - shown)} درس باقي)`,
+              `Show more (${list.length - shown} lessons left)`)}
+          </button>
+        )}
+      </>
+    );
+  };
 
   const emptyState = (text: string) => (
     <section className="rounded-3xl border border-line bg-surface p-5 text-center shadow-sm">
@@ -654,13 +938,13 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
             <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1"
               aria-label={L(lang, "المرحلة", "Stage")}>
               <button type="button" aria-pressed={stage === "all"}
-                onClick={() => { setStage("all"); setGrade("all"); setSubject("all"); }}
+                onClick={() => { setStage("all"); setGrade("all"); setSubject("all"); clearGroupFilters(); }}
                 className={chipCls} style={chip(stage === "all")}>
                 {L(lang, "كل المراحل", "All stages")}
               </button>
               {STAGES.map((s) => (
                 <button key={s.id} type="button" aria-pressed={stage === s.id}
-                  onClick={() => { setStage(s.id); setGrade("all"); setSubject("all"); }}
+                  onClick={() => { setStage(s.id); setGrade("all"); setSubject("all"); clearGroupFilters(); }}
                   className={chipCls} style={chip(stage === s.id)}>
                   {L(lang, s.ar, s.en)}
                   <span className="text-xs opacity-80"> {fmtNum(lang,
@@ -674,7 +958,7 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
                 <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1"
                   aria-label={L(lang, "الصف", "Grade")}>
                   <button type="button" aria-pressed={grade === "all"}
-                    onClick={() => { setGrade("all"); setSubject("all"); }}
+                    onClick={() => { setGrade("all"); setSubject("all"); clearGroupFilters(); }}
                     className={chipCls} style={chip(grade === "all")}>
                     {L(lang, "كل الصفوف", "All grades")}
                   </button>
@@ -682,7 +966,7 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
                     .filter((g) => stage === "all" || stageOf(g) === stage)
                     .map((g) => (
                       <button key={g} type="button" aria-pressed={grade === g}
-                        onClick={() => { setGrade(g); setSubject("all"); }}
+                        onClick={() => { setGrade(g); setSubject("all"); clearGroupFilters(); }}
                         className={chipCls} style={chip(grade === g)}>
                         {L(lang, GRADE_AR[g] ?? g, GRADE_EN[g] ?? g)}
                         <span className="text-xs opacity-80"> {fmtNum(lang,
@@ -698,7 +982,7 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
                   </button>
                   {subjects.map((s) => (
                     <button key={s} type="button" aria-pressed={subject === s}
-                      onClick={() => setSubject(s)}
+                      onClick={() => { setSubject(s); clearGroupFilters(); }}
                       className={chipCls} style={chip(subject === s)}>
                       {s}
                     </button>
@@ -729,6 +1013,71 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
                     ))}
                   </div>
                 </div>
+                {branchOptions.length > 1 && (
+                  <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1"
+                    aria-label={L(lang, "فرع الرياضيات", "Math branch")}>
+                    <span className="shrink-0 text-xs font-black text-dim">
+                      {L(lang, "الفرع:", "Branch:")}
+                    </span>
+                    <button type="button" aria-pressed={branch === "all"}
+                      onClick={() => setBranch("all")}
+                      className={chipCls} style={chip(branch === "all")}>
+                      {L(lang, "كل الفروع", "All branches")}
+                    </button>
+                    {branchOptions.map((b) => (
+                      <button key={b.id} type="button" aria-pressed={branch === b.id}
+                        onClick={() => setBranch(b.id)}
+                        className={chipCls} style={chip(branch === b.id)}>
+                        {b.id}
+                        <span className="text-xs opacity-80"> {fmtNum(lang, b.count)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {unitOptions.length > 0 && (
+                  <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1"
+                    aria-label={L(lang, "الوحدة", "Unit")}>
+                    <span className="shrink-0 text-xs font-black text-dim">
+                      {L(lang, "الوحدة:", "Unit:")}
+                    </span>
+                    <button type="button" aria-pressed={unitF === "all"}
+                      onClick={() => setUnitF("all")}
+                      className={chipCls} style={chip(unitF === "all")}>
+                      {L(lang, "كل الوحدات", "All units")}
+                    </button>
+                    {unitOptions.map((u) => (
+                      <button key={u.num} type="button"
+                        aria-pressed={unitF === String(u.num)}
+                        onClick={() => { setUnitF(String(u.num)); setChapterF("all"); }}
+                        className={chipCls} style={chip(unitF === String(u.num))}>
+                        {L(lang, `الوحدة ${fmtNum(lang, u.num)}`, `Unit ${u.num}`)}
+                        <span className="text-xs opacity-80"> {fmtNum(lang, u.count)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {chapterOptions.length > 0 && (
+                  <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1"
+                    aria-label={L(lang, "الباب أو الفصل", "Chapter")}>
+                    <span className="shrink-0 text-xs font-black text-dim">
+                      {L(lang, "الباب/الفصل:", "Chapter:")}
+                    </span>
+                    <button type="button" aria-pressed={chapterF === "all"}
+                      onClick={() => setChapterF("all")}
+                      className={chipCls} style={chip(chapterF === "all")}>
+                      {L(lang, "كل الأبواب والفصول", "All chapters")}
+                    </button>
+                    {chapterOptions.map((c) => (
+                      <button key={c.num} type="button"
+                        aria-pressed={chapterF === String(c.num)}
+                        onClick={() => { setChapterF(String(c.num)); setUnitF("all"); }}
+                        className={chipCls} style={chip(chapterF === String(c.num))}>
+                        {L(lang, `الباب/الفصل ${fmtNum(lang, c.num)}`, `Chapter ${c.num}`)}
+                        <span className="text-xs opacity-80"> {fmtNum(lang, c.count)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </>
             )}
 
@@ -742,7 +1091,7 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
                   </button>
                   {subjects.map((s) => (
                     <button key={s} type="button" aria-pressed={subject === s}
-                      onClick={() => setSubject(s)}
+                      onClick={() => { setSubject(s); clearGroupFilters(); }}
                       className={chipCls} style={chip(subject === s)}>
                       {s}
                     </button>
@@ -836,6 +1185,8 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
                 <p className="text-xs font-bold text-dim" role="status">
                   {fmtNum(lang, filtered.length)} {L(lang, "درس وفيديو", "lessons & videos")}
                   {teacher !== "all" && <> · {teacher}</>}
+                  {" · "}{L(lang, "مرتبة بالوحدة والباب/الفصل ورقم الدرس",
+                    "ordered by unit, chapter and lesson number")}
                   {filtered.length > shown &&
                     ` · ${L(lang, `بيعرض ${fmtNum(lang, shown)}`, `showing ${shown}`)}`}
                 </p>
@@ -848,7 +1199,7 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
                             "Nothing watched yet — play any lesson and it will appear here to continue.")
                         : L(lang, "لا توجد دروس مطابقة — جرّب صفًا أو مادة أو مدرسًا آخر أو امسح البحث.",
                             "No matching lessons — try another grade, subject or teacher, or clear the search."))
-                  : renderLessonList(filtered)}
+                  : renderLessonList(filtered, mode !== "recent")}
               </>
             )}
           </>
@@ -877,7 +1228,7 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
                   {L(lang, "كل المواد", "All subjects")}
                 </button>
                 {curatedSubjects.map((s) => (
-                  <button key={s} type="button" onClick={() => setSubject(s)}
+                  <button key={s} type="button" onClick={() => { setSubject(s); clearGroupFilters(); }}
                     aria-pressed={subject === s} className={chipCls} style={chip(subject === s)}>
                     {s}
                   </button>
