@@ -767,7 +767,7 @@ function shiftLocalDate(d: string, delta: number): string {
 
 const gameResultSummarySchema = z.object({
   id: z.number(),
-  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney", "weathersim", "calligraphy", "primes", "genetics", "fossils", "oceandepths", "pendulum", "greenhouse", "mapscoords", "population", "friction", "egypttrain", "tides", "hamza", "airpressure", "traffic", "rockcycle", "immune", "probability", "logicgates", "earthlayers", "forensic", "hieroglyphs", "internet", "naturalselection", "osmosis", "beecolony", "cryptography", "desalination", "soil", "voting", "budget", "homedesign", "stockmarket", "podcast", "restaurant", "perfume", "shortfilm", "football", "musicstudio", "gamemaker", "emergency", "photography", "fashion", "reserve", "mars", "pyramid", "island", "epidemic", "dubbing", "racecar", "fantasyworld", "cairometro", "restoration", "atc", "robotrace", "redsea", "amusement", "antarctic", "animationstudio", "suez", "dam", "weatherballoon", "glassblowing", "fishfarm", "hotairballoon", "voicetutor", "examhall", "digitaltwin", "city3d", "bodyjourney", "magiccamera", "debateai", "examstudio", "audiolibrary", "signcamera", "languages"]),
+  gameType: z.enum([...GAME_TYPES, ...BOARD_GAME_TYPES, "duel", "wordrace", "focus", "community", "admin", "quest", "rewardbox", "tournament", "friend", "sudoku", "g2048", "minesweeper", "season", "contest", "teambattle", "mental", "dictation", "blocks", "studyroom", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney", "weathersim", "calligraphy", "primes", "genetics", "fossils", "oceandepths", "pendulum", "greenhouse", "mapscoords", "population", "friction", "egypttrain", "tides", "hamza", "airpressure", "traffic", "rockcycle", "immune", "probability", "logicgates", "earthlayers", "forensic", "hieroglyphs", "internet", "naturalselection", "osmosis", "beecolony", "cryptography", "desalination", "soil", "voting", "budget", "homedesign", "stockmarket", "podcast", "restaurant", "perfume", "shortfilm", "football", "musicstudio", "gamemaker", "emergency", "photography", "fashion", "reserve", "mars", "pyramid", "island", "epidemic", "dubbing", "racecar", "fantasyworld", "cairometro", "restoration", "atc", "robotrace", "redsea", "amusement", "antarctic", "animationstudio", "suez", "dam", "weatherballoon", "glassblowing", "fishfarm", "hotairballoon", "voicetutor", "examhall", "digitaltwin", "city3d", "bodyjourney", "magiccamera", "debateai", "examstudio", "audiolibrary", "signcamera", "spacevoyage", "inventionlab", "egyptages", "lessonfilm", "voicetranslate", "fitnesscam", "historytrial", "realstock", "deepdive", "universeatlas", "virtualdoctor", "futurecity", "sciencedetective", "orchestracam", "smartfarmer", "fighterpilot", "archaeodig", "theatredirector", "entrepreneur", "natureguardian", "languages"]),
   subject: z.string(),
   grade: z.string(),
   points: z.number(),
@@ -2561,7 +2561,7 @@ async function insertPoolRow(
   // "starmap", "poetry", "volcano", "soundwaves", "energycity",
   // "celljourney", "weathersim" and "calligraphy" — those types stay local-only
   // (the local row above is the source of truth).
-  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace" && opts.gameType !== "cyber" && opts.gameType !== "rhetoric" && opts.gameType !== "projectile" && opts.gameType !== "magnet" && opts.gameType !== "bridge" && opts.gameType !== "photosynthesis" && opts.gameType !== "fractions" && opts.gameType !== "starmap" && opts.gameType !== "poetry" && opts.gameType !== "volcano" && opts.gameType !== "soundwaves" && opts.gameType !== "energycity" && opts.gameType !== "celljourney" && opts.gameType !== "weathersim" && opts.gameType !== "calligraphy" && opts.gameType !== "primes" && opts.gameType !== "genetics" && opts.gameType !== "fossils" && opts.gameType !== "oceandepths" && opts.gameType !== "pendulum" && opts.gameType !== "greenhouse" && opts.gameType !== "mapscoords" && opts.gameType !== "population" && opts.gameType !== "friction" && opts.gameType !== "egypttrain" && opts.gameType !== "tides" && opts.gameType !== "hamza" && opts.gameType !== "airpressure" && opts.gameType !== "traffic" && opts.gameType !== "rockcycle" && opts.gameType !== "immune" && opts.gameType !== "probability" && opts.gameType !== "logicgates" && opts.gameType !== "earthlayers" && opts.gameType !== "forensic" && opts.gameType !== "hieroglyphs" && opts.gameType !== "internet" && opts.gameType !== "naturalselection" && opts.gameType !== "osmosis" && opts.gameType !== "beecolony" && opts.gameType !== "cryptography" && opts.gameType !== "desalination" && opts.gameType !== "soil" && opts.gameType !== "voting" && opts.gameType !== "budget" && opts.gameType !== "homedesign" && opts.gameType !== "stockmarket" && opts.gameType !== "podcast" && opts.gameType !== "restaurant" && opts.gameType !== "perfume" && opts.gameType !== "shortfilm" && opts.gameType !== "football" && opts.gameType !== "musicstudio" && opts.gameType !== "gamemaker" && opts.gameType !== "emergency" && opts.gameType !== "photography" && opts.gameType !== "fashion" && opts.gameType !== "reserve" && opts.gameType !== "mars" && opts.gameType !== "pyramid" && opts.gameType !== "island" && opts.gameType !== "epidemic" && opts.gameType !== "dubbing" && opts.gameType !== "racecar" && opts.gameType !== "fantasyworld" && opts.gameType !== "cairometro" && opts.gameType !== "restoration" && opts.gameType !== "atc" && opts.gameType !== "robotrace" && opts.gameType !== "redsea" && opts.gameType !== "amusement" && opts.gameType !== "antarctic" && opts.gameType !== "animationstudio" && opts.gameType !== "suez" && opts.gameType !== "dam" && opts.gameType !== "weatherballoon" && opts.gameType !== "glassblowing" && opts.gameType !== "fishfarm" && opts.gameType !== "hotairballoon" && opts.gameType !== "voicetutor" && opts.gameType !== "examhall" && opts.gameType !== "digitaltwin" && opts.gameType !== "city3d" && opts.gameType !== "bodyjourney" && opts.gameType !== "magiccamera" && opts.gameType !== "debateai" && opts.gameType !== "examstudio" && opts.gameType !== "audiolibrary" && opts.gameType !== "signcamera" && opts.gameType !== "languages") {
+  if (user.supabaseId && opts.gameType !== "studyroom" && opts.gameType !== "speedread" && opts.gameType !== "wordbuild" && opts.gameType !== "chesspuzzle" && opts.gameType !== "multirace" && opts.gameType !== "cyber" && opts.gameType !== "rhetoric" && opts.gameType !== "projectile" && opts.gameType !== "magnet" && opts.gameType !== "bridge" && opts.gameType !== "photosynthesis" && opts.gameType !== "fractions" && opts.gameType !== "starmap" && opts.gameType !== "poetry" && opts.gameType !== "volcano" && opts.gameType !== "soundwaves" && opts.gameType !== "energycity" && opts.gameType !== "celljourney" && opts.gameType !== "weathersim" && opts.gameType !== "calligraphy" && opts.gameType !== "primes" && opts.gameType !== "genetics" && opts.gameType !== "fossils" && opts.gameType !== "oceandepths" && opts.gameType !== "pendulum" && opts.gameType !== "greenhouse" && opts.gameType !== "mapscoords" && opts.gameType !== "population" && opts.gameType !== "friction" && opts.gameType !== "egypttrain" && opts.gameType !== "tides" && opts.gameType !== "hamza" && opts.gameType !== "airpressure" && opts.gameType !== "traffic" && opts.gameType !== "rockcycle" && opts.gameType !== "immune" && opts.gameType !== "probability" && opts.gameType !== "logicgates" && opts.gameType !== "earthlayers" && opts.gameType !== "forensic" && opts.gameType !== "hieroglyphs" && opts.gameType !== "internet" && opts.gameType !== "naturalselection" && opts.gameType !== "osmosis" && opts.gameType !== "beecolony" && opts.gameType !== "cryptography" && opts.gameType !== "desalination" && opts.gameType !== "soil" && opts.gameType !== "voting" && opts.gameType !== "budget" && opts.gameType !== "homedesign" && opts.gameType !== "stockmarket" && opts.gameType !== "podcast" && opts.gameType !== "restaurant" && opts.gameType !== "perfume" && opts.gameType !== "shortfilm" && opts.gameType !== "football" && opts.gameType !== "musicstudio" && opts.gameType !== "gamemaker" && opts.gameType !== "emergency" && opts.gameType !== "photography" && opts.gameType !== "fashion" && opts.gameType !== "reserve" && opts.gameType !== "mars" && opts.gameType !== "pyramid" && opts.gameType !== "island" && opts.gameType !== "epidemic" && opts.gameType !== "dubbing" && opts.gameType !== "racecar" && opts.gameType !== "fantasyworld" && opts.gameType !== "cairometro" && opts.gameType !== "restoration" && opts.gameType !== "atc" && opts.gameType !== "robotrace" && opts.gameType !== "redsea" && opts.gameType !== "amusement" && opts.gameType !== "antarctic" && opts.gameType !== "animationstudio" && opts.gameType !== "suez" && opts.gameType !== "dam" && opts.gameType !== "weatherballoon" && opts.gameType !== "glassblowing" && opts.gameType !== "fishfarm" && opts.gameType !== "hotairballoon" && opts.gameType !== "voicetutor" && opts.gameType !== "examhall" && opts.gameType !== "digitaltwin" && opts.gameType !== "city3d" && opts.gameType !== "bodyjourney" && opts.gameType !== "magiccamera" && opts.gameType !== "debateai" && opts.gameType !== "examstudio" && opts.gameType !== "audiolibrary" && opts.gameType !== "signcamera" && opts.gameType !== "spacevoyage" && opts.gameType !== "inventionlab" && opts.gameType !== "egyptages" && opts.gameType !== "lessonfilm" && opts.gameType !== "voicetranslate" && opts.gameType !== "fitnesscam" && opts.gameType !== "historytrial" && opts.gameType !== "realstock" && opts.gameType !== "deepdive" && opts.gameType !== "universeatlas" && opts.gameType !== "virtualdoctor" && opts.gameType !== "futurecity" && opts.gameType !== "sciencedetective" && opts.gameType !== "orchestracam" && opts.gameType !== "smartfarmer" && opts.gameType !== "fighterpilot" && opts.gameType !== "archaeodig" && opts.gameType !== "theatredirector" && opts.gameType !== "entrepreneur" && opts.gameType !== "natureguardian" && opts.gameType !== "languages") {
     try {
       await ctx.executePrivileged(PrivilegedContracts.supabaseSyncGameResult, {
         supabaseUserId: user.supabaseId,
@@ -2931,6 +2931,26 @@ const PLAYED_ROUND_TYPES: readonly string[] = [
   "examstudio",
   "audiolibrary",
   "signcamera",
+  "spacevoyage",
+  "inventionlab",
+  "egyptages",
+  "lessonfilm",
+  "voicetranslate",
+  "fitnesscam",
+  "historytrial",
+  "realstock",
+  "deepdive",
+  "universeatlas",
+  "virtualdoctor",
+  "futurecity",
+  "sciencedetective",
+  "orchestracam",
+  "smartfarmer",
+  "fighterpilot",
+  "archaeodig",
+  "theatredirector",
+  "entrepreneur",
+  "natureguardian",
   "languages",
 ];
 // Pool rows that are payouts, not play: they never count as "points
@@ -3819,6 +3839,11 @@ function liveAskedYear(question: string): { year: number | null; seasonStart: nu
     .filter((y) => y <= new Date().getFullYear() + 1);
   return { year: years[0] ?? null, seasonStart: null };
 }
+
+// Virtual stock exchange (بورصة حقيقية افتراضية, 2026-12-29): live
+// Yahoo Finance quotes, cached 5 minutes per symbol so a classroom
+// of students never hammers the source.
+const marketQuoteCache = new Map<string, { at: number; quote: { symbol: string; price: number; prevClose: number; changePct: number; currency: string; closes: number[] } }>();
 
 async function liveFetchJson(url: string, timeoutMs = 3500): Promise<unknown> {
   const controller = new AbortController();
@@ -13544,12 +13569,78 @@ export const Actions = {
     },
   }),
 
+  getMarketQuotes: defineAction({
+    description:
+      "Returns live real market quotes (price, day change, 5-day closes, currency) for the virtual stock exchange feature, fetched from Yahoo Finance's public chart endpoint with a short in-memory cache; symbols are restricted to the feature's whitelist (US tech + Egyptian EGX listings).",
+    request: z.object({
+      symbols: z.array(z.string().regex(/^[A-Z0-9.^=-]{1,12}$/)).min(1).max(16),
+    }),
+    response: z.object({
+      ok: z.boolean(),
+      error: z.string().nullable(),
+      fetchedAt: z.string(),
+      quotes: z.array(z.object({
+        symbol: z.string(), price: z.number(), prevClose: z.number(),
+        changePct: z.number(), currency: z.string(), closes: z.array(z.number()),
+      })),
+    }),
+    async handler(_ctx, args) {
+      const ALLOWED = new Set(["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "TSLA", "META", "NFLX",
+        "COMI.CA", "HRHO.CA", "SWDY.CA", "ETEL.CA", "TMGH.CA", "ABUK.CA"]);
+      const wanted = [...new Set(args.symbols.map((x) => x.toUpperCase()))].filter((x) => ALLOWED.has(x));
+      const quotes: { symbol: string; price: number; prevClose: number; changePct: number; currency: string; closes: number[] }[] = [];
+      for (const symbol of wanted) {
+        const cached = marketQuoteCache.get(symbol);
+        if (cached && Date.now() - cached.at < 5 * 60_000) { quotes.push(cached.quote); continue; }
+        let done = false;
+        for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
+          if (done) break;
+          try {
+            const data = await liveFetchJson(
+              `https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`, 6000,
+            ) as { chart?: { result?: { meta?: { regularMarketPrice?: number; chartPreviousClose?: number; currency?: string }; indicators?: { quote?: { close?: (number | null)[] }[] } }[] } };
+            const result = data.chart?.result?.[0];
+            const price = result?.meta?.regularMarketPrice;
+            if (!result || typeof price !== "number" || !(price > 0)) continue;
+            const closes = (result.indicators?.quote?.[0]?.close ?? [])
+              .filter((c): c is number => typeof c === "number" && c > 0);
+            // Yahoo sometimes reports a split-adjusted
+            // regularMarketPrice that disagrees wildly with its own
+            // close series (seen live on EGX listings, 2026-12-29:
+            // COMI.CA price 81.2 vs closes ~128). Trust the close
+            // series then, so price, day change and sparkline agree;
+            // prevClose is yesterday's close, not the range start.
+            const lastClose = closes[closes.length - 1];
+            const coherentPrice = lastClose && Math.abs(price - lastClose) / lastClose > 0.1 ? lastClose : price;
+            const prevClose = closes.length >= 2
+              ? (closes[closes.length - 2] ?? coherentPrice)
+              : (result.meta?.chartPreviousClose ?? coherentPrice);
+            const quote = {
+              symbol, price: coherentPrice, prevClose,
+              changePct: prevClose > 0 ? ((coherentPrice - prevClose) / prevClose) * 100 : 0,
+              currency: result.meta?.currency ?? "USD", closes,
+            };
+            marketQuoteCache.set(symbol, { at: Date.now(), quote });
+            quotes.push(quote); done = true;
+          } catch { /* try next host */ }
+        }
+        if (!done && cached) quotes.push(cached.quote);
+      }
+      return {
+        ok: quotes.length > 0,
+        error: quotes.length > 0 ? null : "quotes_unavailable",
+        fetchedAt: new Date().toISOString(),
+        quotes,
+      };
+    },
+  }),
+
   recordChallengeResult: defineAction({
     description:
       "Records a finished quick challenge — mental-math round, dictation round, speed-reading comprehension, an Arabic word-builder round, a completed block-programming level, a solved educational chess puzzle, a finished multiplication-tables race, the cyber-safety final quiz, the Arabic rhetoric workshop's final quiz, or the projectile-motion simulation's final quiz, or the magnet & compass lab's final quiz, or the bridge building lab's final quiz, or the photosynthesis simulation's final quiz, or the visual fractions game's final quiz, or the star map & constellations' final quiz, or the poetry & rhyme workshop's final quiz, or the advanced volcano & earthquake simulation's final quiz, or the advanced sound & waves lab's final quiz, or the energy city's final quiz, or the journey inside the living cell's final quiz, or the advanced weather simulation's final quiz, or the Arabic calligraphy workshop's final quiz, or the prime numbers adventure's classification game and final quiz, or the genetics & heredity lab's final quiz, or the fossils & dinosaurs dig's final quiz, or the ocean depths journey's final quiz, or the pendulum lab's final quiz, or the greenhouse effect simulation's final quiz, or the maps & coordinates workshop's final quiz, or the population growth simulation's final quiz, or the friction & inclines lab's final quiz, or the historic Egypt train journey's final quiz, or the tides simulation's final quiz, or the hamza & spelling workshop's final quiz, or the air pressure & balloon lab's final quiz, or the traffic city's final quiz, or the rock cycle simulation's final quiz, or the immune system simulation's final quiz, or the probability lab's final quiz, or the logic gates workshop's final quiz, or the Earth layers journey's final quiz, or the forensic science lab's final quiz, or the hieroglyphs workshop's final quiz, or the internet network simulation's final quiz, or the natural selection simulation's final quiz, or the diffusion & osmosis lab's final quiz, or the bee colony & pollination simulation's final quiz, or the codes & cryptography workshop's final quiz, or the water desalination station's final quiz, or the soil & agriculture lab's final quiz, or the voting & elections simulation's final quiz, or the budget & bank simulation's final quiz, or the home design workshop's final quiz, or the stock market simulation's final quiz, the podcast production workshop's final quiz, the restaurant management simulation's final quiz, the perfume blending lab's final quiz, the short film workshop's final quiz, or the final quiz of the football manager, music studio, game maker, emergency room, photography workshop, fashion workshop, nature reserve, Mars colony, Great Pyramid builder, desert-island survival, epidemic control, cartoon dubbing studio, race-car engineering or fantasy world builder — or a languages-section exam (per-language or mixed, including dictation) — and awards its points server-side into the shared pool: mental math, dictation, speed reading, word building, the multiplication race, the cyber-safety quiz, the rhetoric quiz, the projectile quiz, the magnet quiz, the bridge quiz, the photosynthesis quiz, the fractions quiz, the star map quiz, the poetry quiz, the volcano & quake quiz, the sound & waves quiz, the energy city quiz, the cell journey quiz, the weather simulation quiz, the calligraphy workshop quiz, the prime numbers adventure, the genetics lab quiz, the fossils dig quiz the ocean depths journey quiz, the pendulum lab quiz, the greenhouse effect simulation quiz, the maps & coordinates workshop quiz, the population growth simulation quiz, the friction & inclines lab quiz, the historic Egypt train journey quiz, the tides simulation quiz the hamza & spelling workshop quiz, the air pressure & balloon lab quiz, the traffic city quiz, the rock cycle simulation quiz, the immune system simulation quiz, the probability lab quiz the logic gates workshop quiz, the Earth layers journey quiz, the forensic science lab quiz, the hieroglyphs workshop quiz, the internet network simulation quiz the natural selection simulation quiz the diffusion & osmosis lab quiz the bee colony & pollination quiz, the codes & cryptography workshop quiz, the water desalination station quiz the soil & agriculture lab quiz, the voting & elections simulation quiz, the budget & bank simulation quiz, the home design workshop quiz, the stock market simulation quiz, the podcast production workshop quiz, the restaurant management simulation quiz, the perfume blending lab quiz, the short film workshop quiz, the fourteen wow-feature quizzes (football, music studio, game maker, emergency, photography, fashion, reserve, Mars, pyramid, island, epidemic, dubbing, race car, fantasy world), the fourteen second-wave wow-feature quizzes (Cairo metro, pharaonic restoration, air traffic control, robot race, Red Sea submarine, amusement park, Antarctic expedition, frame animation studio, Suez Canal transit, Nile dam, weather balloon, glassblowing, fish farm, hot-air balloon over Egypt) and the languages-section exams pay 2 points per correct answer / found word (a round needs at least 10 seconds before it pays, against tap farming), and a block-programming level or a chess puzzle pays a flat 5 points once per level / puzzle per day. The points move the student's level, rank and league like every other game.",
     request: z.object({
       token: tokenField,
-      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney", "weathersim", "calligraphy", "primes", "genetics", "fossils", "oceandepths", "pendulum", "greenhouse", "mapscoords", "population", "friction", "egypttrain", "tides", "hamza", "airpressure", "traffic", "rockcycle", "immune", "probability", "logicgates", "earthlayers", "forensic", "hieroglyphs", "internet", "naturalselection", "osmosis", "beecolony", "cryptography", "desalination", "soil", "voting", "budget", "homedesign", "stockmarket", "podcast", "restaurant", "perfume", "shortfilm", "football", "musicstudio", "gamemaker", "emergency", "photography", "fashion", "reserve", "mars", "pyramid", "island", "epidemic", "dubbing", "racecar", "fantasyworld", "cairometro", "restoration", "atc", "robotrace", "redsea", "amusement", "antarctic", "animationstudio", "suez", "dam", "weatherballoon", "glassblowing", "fishfarm", "hotairballoon", "voicetutor", "examhall", "digitaltwin", "city3d", "bodyjourney", "magiccamera", "debateai", "examstudio", "audiolibrary", "signcamera", "languages"]),
+      kind: z.enum(["mental", "dictation", "blocks", "speedread", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney", "weathersim", "calligraphy", "primes", "genetics", "fossils", "oceandepths", "pendulum", "greenhouse", "mapscoords", "population", "friction", "egypttrain", "tides", "hamza", "airpressure", "traffic", "rockcycle", "immune", "probability", "logicgates", "earthlayers", "forensic", "hieroglyphs", "internet", "naturalselection", "osmosis", "beecolony", "cryptography", "desalination", "soil", "voting", "budget", "homedesign", "stockmarket", "podcast", "restaurant", "perfume", "shortfilm", "football", "musicstudio", "gamemaker", "emergency", "photography", "fashion", "reserve", "mars", "pyramid", "island", "epidemic", "dubbing", "racecar", "fantasyworld", "cairometro", "restoration", "atc", "robotrace", "redsea", "amusement", "antarctic", "animationstudio", "suez", "dam", "weatherballoon", "glassblowing", "fishfarm", "hotairballoon", "voicetutor", "examhall", "digitaltwin", "city3d", "bodyjourney", "magiccamera", "debateai", "examstudio", "audiolibrary", "signcamera", "spacevoyage", "inventionlab", "egyptages", "lessonfilm", "voicetranslate", "fitnesscam", "historytrial", "realstock", "deepdive", "universeatlas", "virtualdoctor", "futurecity", "sciencedetective", "orchestracam", "smartfarmer", "fighterpilot", "archaeodig", "theatredirector", "entrepreneur", "natureguardian", "languages"]),
       correct: z.number().int().min(0).max(200),
       total: z.number().int().min(1).max(200),
       durationSec: z.number().int().min(0).max(86400),

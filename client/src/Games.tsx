@@ -329,6 +329,46 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Headphones, title: lang === "ar" ? "اختبار المكتبة الصوتية" : "Audio library quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "signcamera":
       return { Icon: Hand, title: lang === "ar" ? "اختبار مترجم لغة الإشارة بالكاميرا" : "Sign-language camera quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "spacevoyage":
+      return { Icon: Mic, title: lang === "ar" ? "اختبار الرحلة الفضائية للمريخ" : "Mars space voyage quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "inventionlab":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار مختبر الاختراعات" : "Invention lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "egyptages":
+      return { Icon: Landmark, title: lang === "ar" ? "اختبار مصر عبر العصور" : "Egypt through the ages quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "lessonfilm":
+      return { Icon: Film, title: lang === "ar" ? "اختبار استوديو فيلم الدرس" : "Lesson film studio quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "voicetranslate":
+      return { Icon: Languages, title: lang === "ar" ? "اختبار المترجم الفوري الصوتي" : "Voice translator quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "fitnesscam":
+      return { Icon: Heart, title: lang === "ar" ? "اختبار المدرب الرياضي بالكاميرا" : "Camera fitness coach quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "historytrial":
+      return { Icon: Landmark, title: lang === "ar" ? "اختبار المحاكمة التاريخية" : "Historical trial quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "realstock":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار البورصة الحقيقية الافتراضية" : "Real-price virtual stock quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "deepdive":
+      return { Icon: Fish, title: lang === "ar" ? "اختبار الغوص تحت البحر" : "Deep-sea dive quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "universeatlas":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار أطلس الكون" : "Universe atlas quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "virtualdoctor":
+      return { Icon: Heart, title: lang === "ar" ? "اختبار الطبيب الافتراضي التعليمي" : "Virtual doctor quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "futurecity":
+      return { Icon: Building2, title: lang === "ar" ? "اختبار مهندس مدن ٢٠٥٠" : "Future cities 2050 quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "sciencedetective":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار محقق الجرائم العلمية" : "Science detective quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "orchestracam":
+      return { Icon: Mic, title: lang === "ar" ? "اختبار قائد الأوركسترا بالكاميرا" : "Camera orchestra conductor quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "smartfarmer":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار المزارع الذكي" : "Smart farmer quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "fighterpilot":
+      return { Icon: Compass, title: lang === "ar" ? "اختبار الطيار المقاتل التعليمي" : "Fighter pilot physics quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "archaeodig":
+      return { Icon: Landmark, title: lang === "ar" ? "اختبار عالم الآثار" : "Archaeologist dig quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "theatredirector":
+      return { Icon: Film, title: lang === "ar" ? "اختبار المخرج المسرحي" : "Theatre director quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "entrepreneur":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار رائد الأعمال" : "Entrepreneur quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "natureguardian":
+      return { Icon: Fish, title: lang === "ar" ? "اختبار حارس الطبيعة" : "Nature guardian quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "languages":
       return { Icon: Languages, title: lang === "ar" ? "امتحان تعليم اللغات" : "Languages exam", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "airpressure":

@@ -3263,6 +3263,75 @@ Object.assign(handlers, {
     }
     return { ok: true, error: null, pointsAwarded: points };
   },
+  // Virtual stock exchange: live Yahoo Finance quotes from the
+  // browser. Direct fetch first (works where Yahoo allows the
+  // origin), then free CORS relays; last good quotes are cached on
+  // device and returned with their timestamp so the UI can label
+  // them honestly when the network fails. No key anywhere.
+  getMarketQuotes: async (args: Args) => {
+    const ALLOWED = new Set(["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "TSLA", "META", "NFLX",
+      "COMI.CA", "HRHO.CA", "SWDY.CA", "ETEL.CA", "TMGH.CA", "ABUK.CA"]);
+    const raw = Array.isArray(args.symbols) ? args.symbols : [];
+    const wanted = [...new Set(raw.map((x) => String(x).toUpperCase()))].filter((x) => ALLOWED.has(x));
+    const cacheKey = `${DATA_PREFIX}marketQuotes.v1`;
+    const cache = readJson<Record<string, { at: number; quote: Record<string, unknown> }>>(cacheKey, {});
+    const quotes: Record<string, unknown>[] = [];
+    const fetchChart = async (symbol: string): Promise<Record<string, unknown> | null> => {
+      const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=1d`;
+      const urls = [
+        target,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}`,
+      ];
+      for (const url of urls) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7000);
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const data = await res.json() as { chart?: { result?: { meta?: { regularMarketPrice?: number; chartPreviousClose?: number; currency?: string }; indicators?: { quote?: { close?: (number | null)[] }[] } }[] } };
+          const result = data.chart?.result?.[0];
+          const price = result?.meta?.regularMarketPrice;
+          if (!result || typeof price !== "number" || !(price > 0)) continue;
+          const closes = (result.indicators?.quote?.[0]?.close ?? [])
+            .filter((c): c is number => typeof c === "number" && c > 0);
+          // Same coherence guard as the hosted edition: Yahoo's
+          // regularMarketPrice can disagree wildly with its own
+          // close series on EGX listings; trust the closes then.
+          const lastClose = closes[closes.length - 1];
+          const coherentPrice = lastClose && Math.abs(price - lastClose) / lastClose > 0.1 ? lastClose : price;
+          const prevClose = closes.length >= 2
+            ? (closes[closes.length - 2] ?? coherentPrice)
+            : (result.meta?.chartPreviousClose ?? coherentPrice);
+          return {
+            symbol, price: coherentPrice, prevClose,
+            changePct: prevClose > 0 ? ((coherentPrice - prevClose) / prevClose) * 100 : 0,
+            currency: result.meta?.currency ?? "USD", closes,
+          };
+        } catch { /* next relay */ }
+      }
+      return null;
+    };
+    for (const symbol of wanted) {
+      const cached = cache[symbol];
+      if (cached && Date.now() - cached.at < 5 * 60_000) { quotes.push(cached.quote); continue; }
+      const fresh = await fetchChart(symbol);
+      if (fresh) {
+        cache[symbol] = { at: Date.now(), quote: fresh };
+        quotes.push(fresh);
+      } else if (cached) {
+        quotes.push(cached.quote);
+      }
+    }
+    writeJson(cacheKey, cache);
+    return {
+      ok: quotes.length > 0,
+      error: quotes.length > 0 ? null : "quotes_unavailable",
+      fetchedAt: new Date().toISOString(),
+      quotes,
+    };
+  },
   recordChallengeResult: async (args: Args) => {
     const session = await currentSession();
     if (!session) return { ok: false, error: "unauthorized", pointsAwarded: 0 };
@@ -5237,7 +5306,7 @@ const PLAYED_ROUND_TYPES_LOCAL: readonly string[] = [
   "speed", "truefalse", "order", "match", "classify", "memory",
   "chess", "connect4", "tictactoe", "checkers", "othello", "gomoku", "mancala", "dots",
   "breakthrough", "ultimate", "quoridor", "snakes",
-  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney", "weathersim", "calligraphy", "primes", "genetics", "fossils", "oceandepths", "pendulum", "greenhouse", "mapscoords", "population", "friction", "egypttrain", "tides", "hamza", "airpressure", "traffic", "rockcycle", "immune", "probability", "logicgates", "earthlayers", "forensic", "hieroglyphs", "internet", "naturalselection", "osmosis", "beecolony", "cryptography", "desalination", "soil", "voting", "budget", "homedesign", "stockmarket", "podcast", "restaurant", "perfume", "shortfilm", "football", "musicstudio", "gamemaker", "emergency", "photography", "fashion", "reserve", "mars", "pyramid", "island", "epidemic", "dubbing", "racecar", "fantasyworld", "cairometro", "restoration", "atc", "robotrace", "redsea", "amusement", "antarctic", "animationstudio", "suez", "dam", "weatherballoon", "glassblowing", "fishfarm", "hotairballoon", "voicetutor", "examhall", "digitaltwin", "city3d", "bodyjourney", "magiccamera", "debateai", "examstudio", "audiolibrary", "signcamera", "languages",
+  "duel", "wordrace", "sudoku", "g2048", "minesweeper", "mental", "dictation", "blocks", "wordbuild", "chesspuzzle", "multirace", "cyber", "rhetoric", "projectile", "magnet", "bridge", "photosynthesis", "fractions", "starmap", "poetry", "volcano", "soundwaves", "energycity", "celljourney", "weathersim", "calligraphy", "primes", "genetics", "fossils", "oceandepths", "pendulum", "greenhouse", "mapscoords", "population", "friction", "egypttrain", "tides", "hamza", "airpressure", "traffic", "rockcycle", "immune", "probability", "logicgates", "earthlayers", "forensic", "hieroglyphs", "internet", "naturalselection", "osmosis", "beecolony", "cryptography", "desalination", "soil", "voting", "budget", "homedesign", "stockmarket", "podcast", "restaurant", "perfume", "shortfilm", "football", "musicstudio", "gamemaker", "emergency", "photography", "fashion", "reserve", "mars", "pyramid", "island", "epidemic", "dubbing", "racecar", "fantasyworld", "cairometro", "restoration", "atc", "robotrace", "redsea", "amusement", "antarctic", "animationstudio", "suez", "dam", "weatherballoon", "glassblowing", "fishfarm", "hotairballoon", "voicetutor", "examhall", "digitaltwin", "city3d", "bodyjourney", "magiccamera", "debateai", "examstudio", "audiolibrary", "signcamera", "spacevoyage", "inventionlab", "egyptages", "lessonfilm", "voicetranslate", "fitnesscam", "historytrial", "realstock", "deepdive", "universeatlas", "virtualdoctor", "futurecity", "sciencedetective", "orchestracam", "smartfarmer", "fighterpilot", "archaeodig", "theatredirector", "entrepreneur", "natureguardian", "languages",
 ];
 const PAYOUT_TYPES_LOCAL: readonly string[] = ["quest", "rewardbox", "friend", "admin", "season"];
 

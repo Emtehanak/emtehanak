@@ -32,7 +32,8 @@ export type WowKind =
   | "photography" | "fashion" | "reserve" | "mars" | "pyramid"
   | "island" | "epidemic" | "dubbing" | "racecar" | "fantasyworld"
   | "cairometro" | "restoration" | "atc" | "robotrace" | "redsea" | "amusement" | "antarctic" | "animationstudio" | "suez" | "dam" | "weatherballoon" | "glassblowing" | "fishfarm" | "hotairballoon"
-  | "voicetutor" | "examhall" | "digitaltwin" | "city3d" | "bodyjourney" | "magiccamera" | "debateai" | "examstudio" | "audiolibrary" | "signcamera";
+  | "voicetutor" | "examhall" | "digitaltwin" | "city3d" | "bodyjourney" | "magiccamera" | "debateai" | "examstudio" | "audiolibrary" | "signcamera"
+  | "spacevoyage" | "inventionlab" | "egyptages" | "lessonfilm" | "voicetranslate" | "fitnesscam" | "historytrial" | "realstock" | "deepdive" | "universeatlas" | "virtualdoctor" | "futurecity" | "sciencedetective" | "orchestracam" | "smartfarmer" | "fighterpilot" | "archaeodig" | "theatredirector" | "entrepreneur" | "natureguardian";
 
 export interface WowStore {
   flags: Record<string, boolean>;

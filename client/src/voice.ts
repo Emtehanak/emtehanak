@@ -122,7 +122,7 @@ export interface ListenHandle { stop: () => void }
  * (microphone permission and the like).
  */
 export function startListening(opts: {
-  lang: "ar-EG" | "en-US";
+  lang: string;
   onText: (text: string) => void;
   onEnd: () => void;
   onError?: (error: string) => void;
