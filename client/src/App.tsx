@@ -176,8 +176,9 @@ import { CommunityScreen } from "./Community";
 import { AnalyticsSection } from "./Analytics";
 import { RankBadge, type RankTier } from "./Rank";
 import { AdminBadge } from "./AdminBadge";
-import { AdminPlus, PlusRuntime, SettingsPlus } from "./SettingsAdminPlus";
-import { AdminPlus2, PlusRuntime2, SettingsPlus2 } from "./SettingsAdminPlus2";
+import { PlusRuntime } from "./SettingsAdminPlus";
+import { PlusRuntime2 } from "./SettingsAdminPlus2";
+import { AdvancedAdminHub, AdvancedSettingsHub } from "./AdvancedHub";
 import { AudioExplainButton } from "./AudioExplain";
 import { InteractiveExamScreen, type IxResult } from "./InteractiveExam";
 import { ReadQuestionButton } from "./ReadQuestion";
@@ -9639,8 +9640,7 @@ export function App() {
                 { id: "settings-appearance", label: t(lang, "appearance") },
                 { id: "settings-personalise", label: lang === "ar" ? "تخصيص" : "Personalise" },
                 { id: "settings-data", label: t(lang, "dataSync") },
-                { id: "settings-plus", label: lang === "ar" ? "متقدمة ✨" : "Advanced ✨" },
-                { id: "settings-plus2", label: lang === "ar" ? "أسطورية 🚀" : "Legendary 🚀" },
+                { id: "settings-plus", label: lang === "ar" ? "إعدادات متقدمة ✨" : "Advanced settings ✨" },
               ].map((chip) => (
                 <button key={chip.id} type="button"
                   onClick={() => document.getElementById(chip.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -10143,11 +10143,7 @@ export function App() {
             </section>
 
             <div id="settings-plus" className="scroll-mt-4">
-              <SettingsPlus lang={lang} token={token} userId={user?.id ?? 0} />
-            </div>
-
-            <div id="settings-plus2" className="scroll-mt-4">
-              <SettingsPlus2 lang={lang} token={token} userId={user?.id ?? 0}
+              <AdvancedSettingsHub lang={lang} token={token} userId={user?.id ?? 0}
                 userName={user?.name ?? ""} grade={user?.grade ?? null} />
             </div>
 
@@ -10175,8 +10171,7 @@ export function App() {
               </div>
             </section>
             <AdminPanel lang={lang} token={token} meId={user.id} onOpenAttempt={(id) => setReviewAttemptId(id)} />
-            <AdminPlus lang={lang} token={token} />
-            <AdminPlus2 lang={lang} token={token} />
+            <AdvancedAdminHub lang={lang} token={token} />
           </div>
         )}
       </main>

@@ -15,7 +15,7 @@ import {
   ShieldAlert, Sparkles, Swords, Trash2, Trophy, UserRoundX, Users, Volume2, X,
 } from "lucide-react";
 import { api } from "./api";
-import { GRADE_SUBJECTS, gradeName, subjectName, t, type DictKey, type Lang } from "./i18n";
+import { GRADE_SUBJECTS, gradeName, subjectName, t, type Lang } from "./i18n";
 import { BADGE_DEFS, levelOf, localToday } from "./Games";
 import { PlusCard, Toggle, GRADES, btnCls, inputCls } from "./SettingsAdminPlus";
 import { isStaticEdition } from "./edition";
@@ -373,8 +373,8 @@ const NOTIF_LABELS: Record<string, { ar: string; en: string }> = {
   announcement: { ar: "الإعلانات", en: "Announcements" },
 };
 
-export function SettingsPlus2({ lang, token, userId, userName, grade }: {
-  lang: Lang; token: string | null; userId: number; userName: string; grade: string | null;
+export function SettingsPlus2({ lang, token, userId, userName, grade, embedded }: {
+  lang: Lang; token: string | null; userId: number; userName: string; grade: string | null; embedded?: boolean;
 }) {
   const ar = lang === "ar";
   const [prefs, setPrefs] = useState<Plus2Prefs>(() => loadPlus2(userId));
@@ -605,25 +605,25 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
 
   return (
     <div className="mt-4">
-      <div className="interior-hero world-hero mb-4 min-h-36 rounded-[2rem] p-5 text-white"
+      {!embedded && (<div className="interior-hero world-hero mb-4 min-h-36 rounded-[2rem] p-5 text-white"
         style={{ background: "linear-gradient(135deg,#020617,#312e81 55%,#0f766e)" }}>
         <div className="relative flex items-center gap-3">
           <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "rgba(255,255,255,.22)", border: "1px solid rgba(255,255,255,.45)" }}>
             <Sparkles className="h-7 w-7" />
           </span>
           <div>
-            <h2 className="font-display text-xl font-black">{ar ? "إعدادات أسطورية — موجة تانية 🚀" : "Legendary settings — wave two 🚀"}</h2>
+            <h2 className="font-display text-xl font-black">{ar ? "إعدادات متقدمة ✨" : "Advanced settings ✨"}</h2>
             <p className="mt-1 text-sm text-white/85">
               {ar ? "10 ميزات أقوى: خطة مذاكرة ذكية، عدّاد امتحانات، درع سلسلة، استوديو بانر، تحكم إشعارات، انغماس لغوي، حزم أوفلاين، مدرب استراحات، واجهة إنجازات وبطاقة تقدم."
                 : "10 stronger powers: smart study plan, exam countdown planner, streak shield, banner studio, notification control, language immersion, offline packs, break coach, achievement showcase and a progress card."}
             </p>
           </div>
         </div>
-      </div>
+      </div>)}
       {msg && <p role="status" className="mb-3 rounded-2xl px-4 py-2.5 text-sm font-bold" style={{ background: "var(--good-soft)", color: "var(--good)" }}>{msg}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {/* 1 smart study plan */}
-        <PlusCard icon={<BrainCircuit className="h-5 w-5" />} tone="linear-gradient(135deg,#312e81,#7c3aed)"
+        <PlusCard group="study" icon={<BrainCircuit className="h-5 w-5" />} tone="linear-gradient(135deg,#312e81,#7c3aed)"
           title={ar ? "١١ · خطة المذاكرة الذكية" : "11 · Smart study plan"}
           desc={ar ? "خطة ٧ أيام بتتبني من دقتك الحقيقية في كل مادة: الأضعف ياخد وقت وأسئلة أكتر." : "A 7-day plan built from your real per-subject accuracy: weaker subjects get more time and questions."}>
           <label htmlFor="plus2-plan-minutes" className="text-sm font-bold">{ar ? "دقائق كل يوم" : "Minutes per day"} · {prefs.planMinutes}</label>
@@ -659,7 +659,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 2 exam countdown planner */}
-        <PlusCard icon={<CalendarRange className="h-5 w-5" />} tone="linear-gradient(135deg,#b45309,#dc2626)"
+        <PlusCard group="study" icon={<CalendarRange className="h-5 w-5" />} tone="linear-gradient(135deg,#b45309,#dc2626)"
           title={ar ? "١٢ · مخطط عدّاد الامتحانات" : "12 · Exam countdown planner"}
           desc={ar ? "سجّل امتحاناتك الجاية، وهنحسبلك فاضل كام يوم وهدف أسئلة يومي على حسب دقتك." : "Register upcoming exams; we compute days left and a daily question target from your accuracy."}>
           <div className="space-y-2">
@@ -718,7 +718,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 3 streak shield */}
-        <PlusCard icon={<Shield className="h-5 w-5" />} tone="linear-gradient(135deg,#0369a1,#0f766e)"
+        <PlusCard group="study" icon={<Shield className="h-5 w-5" />} tone="linear-gradient(135deg,#0369a1,#0f766e)"
           title={ar ? "١٣ · درع حماية السلسلة" : "13 · Streak shield"}
           desc={ar ? "درع بيحمي سلسلة أيامك لو فاتك يوم. بتكسب درع جديد كل ٧ أيام سلسلة." : "A shield protects your day streak if you miss a day. Earn a new one every 7 streak days."}>
           <div className="flex flex-wrap items-center gap-2 text-sm font-black">
@@ -758,7 +758,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 4 banner studio */}
-        <PlusCard icon={<Palette className="h-5 w-5" />} tone="linear-gradient(135deg,#db2777,#7c3aed)"
+        <PlusCard group="look" icon={<Palette className="h-5 w-5" />} tone="linear-gradient(135deg,#db2777,#7c3aed)"
           title={ar ? "١٤ · استوديو بانر الملف" : "14 · Profile banner studio"}
           desc={ar ? "بانر وإطار ولقب لملفك، بيظهروا في بطاقة تقدمك والمعاينة هنا فورًا." : "A banner, frame and title for your profile, shown here and on your progress card instantly."}>
           <div className="overflow-hidden rounded-3xl p-4 text-white" style={{ background: bannerCss }}>
@@ -800,7 +800,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 5 notification control */}
-        <PlusCard icon={<BellRing className="h-5 w-5" />} tone="linear-gradient(135deg,#ea580c,#db2777)"
+        <PlusCard group="sound" icon={<BellRing className="h-5 w-5" />} tone="linear-gradient(135deg,#ea580c,#db2777)"
           title={ar ? "١٥ · التحكم في الإشعارات" : "15 · Notification control"}
           desc={ar ? "اختار أنواع الإشعارات اللي توصلك في مركز الإشعارات، وساعات هدوء، وملخص يومي." : "Choose which notification kinds reach your center, quiet hours, and a daily digest."}>
           <div className="flex flex-wrap gap-1.5">
@@ -844,7 +844,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 6 language immersion */}
-        <PlusCard icon={<Languages className="h-5 w-5" />} tone="linear-gradient(135deg,#2563eb,#0891b2)"
+        <PlusCard group="sound" icon={<Languages className="h-5 w-5" />} tone="linear-gradient(135deg,#2563eb,#0891b2)"
           title={ar ? "١٦ · وضع الانغماس اللغوي" : "16 · Language immersion mode"}
           desc={ar ? "عبارة يومية بلغة من اختيارك بتظهرلك في الموقع، تسمعها وتحفظها وتختبر نفسك فيها." : "A daily phrase in your chosen language appears across the site — hear it, learn it, quiz yourself."}>
           <div className="flex flex-wrap items-center gap-2">
@@ -896,7 +896,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 7 offline packs */}
-        <PlusCard icon={<Download className="h-5 w-5" />} tone="linear-gradient(135deg,#475569,#0f766e)"
+        <PlusCard group="data" icon={<Download className="h-5 w-5" />} tone="linear-gradient(135deg,#475569,#0f766e)"
           title={ar ? "١٧ · حزم المواد أوفلاين" : "17 · Offline subject packs"}
           desc={ar ? "نزّل أسئلة مادة كاملة على جهازك وذاكر من غير نت. الحزم بتتحفظ في ذاكرة المتصفح." : "Download a subject's questions to your device and study with no connection. Packs live in browser cache."}>
           {!grade && <p className="mb-2 text-sm font-bold" style={{ color: "var(--bad)" }}>
@@ -937,7 +937,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 8 break coach */}
-        <PlusCard icon={<Eye className="h-5 w-5" />} tone="linear-gradient(135deg,#0f766e,#65a30d)"
+        <PlusCard group="study" icon={<Eye className="h-5 w-5" />} tone="linear-gradient(135deg,#0f766e,#65a30d)"
           title={ar ? "١٨ · مدرب استراحات الشاشة" : "18 · Screen-time break coach"}
           desc={ar ? "كل فترة استخدام متواصل، هنفكرك باستراحة عين ٢٠ ثانية بقاعدة ٢٠-٢٠-٢٠." : "After continuous use, we remind you of a 20-second eye break (the 20-20-20 rule)."}>
           <div className="flex flex-wrap items-center gap-2">
@@ -963,7 +963,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 9 achievement showcase */}
-        <PlusCard icon={<Award className="h-5 w-5" />} tone="linear-gradient(135deg,#b45309,#f59e0b)"
+        <PlusCard group="look" icon={<Award className="h-5 w-5" />} tone="linear-gradient(135deg,#b45309,#f59e0b)"
           title={ar ? "١٩ · واجهة إنجازاتي" : "19 · Achievement showcase"}
           desc={ar ? "اختار لحد ٣ شارات كسبتها تعرضهم في واجهة ملفك وبطاقة تقدمك." : "Pick up to 3 earned badges to showcase on your profile card."}>
           {earnedBadges.length === 0 ? (
@@ -1003,7 +1003,7 @@ export function SettingsPlus2({ lang, token, userId, userName, grade }: {
         </PlusCard>
 
         {/* 10 share progress card */}
-        <PlusCard icon={<Share2 className="h-5 w-5" />} tone="linear-gradient(135deg,#7c3aed,#2563eb)"
+        <PlusCard group="look" icon={<Share2 className="h-5 w-5" />} tone="linear-gradient(135deg,#7c3aed,#2563eb)"
           title={ar ? "٢٠ · بطاقة تقدمي للمشاركة" : "20 · Share my progress card"}
           desc={ar ? "بطاقة صورة بأرقامك الحقيقية وشاراتك ولقبك — اختار الثيم والإحصائيات وشاركها." : "An image card with your real numbers, badges and title — pick theme and stats, then share."}>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={ar ? "ثيم البطاقة" : "Card theme"}>
@@ -1059,7 +1059,7 @@ type OpsRow = Record<string, string | number | boolean | null>;
 const n = (v: string | number | boolean | null | undefined): number => (typeof v === "number" ? v : 0);
 const s = (v: string | number | boolean | null | undefined): string => (typeof v === "string" ? v : "");
 
-export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
+export function AdminPlus2({ lang, token, embedded }: { lang: Lang; token: string; embedded?: boolean }) {
   const ar = lang === "ar";
   const queryClient = useQueryClient();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -1167,26 +1167,26 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
 
   return (
     <div className="mt-4">
-      <div className="interior-hero world-hero mb-4 min-h-36 rounded-[2rem] p-5 text-white"
+      {!embedded && (<div className="interior-hero world-hero mb-4 min-h-36 rounded-[2rem] p-5 text-white"
         style={{ background: "linear-gradient(135deg,#020617,#450a0a 55%,#312e81)" }}>
         <div className="relative flex items-center gap-3">
           <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "rgba(255,255,255,.22)", border: "1px solid rgba(255,255,255,.45)" }}>
             <LayoutDashboard className="h-7 w-7" />
           </span>
           <div>
-            <h2 className="font-display text-xl font-black">{ar ? "مركز قيادة الإدارة — موجة تانية 👑🚀" : "Admin command center — wave two 👑🚀"}</h2>
+            <h2 className="font-display text-xl font-black">{ar ? "إدارة متقدمة 👑" : "Advanced admin 👑"}</h2>
             <p className="mt-1 text-sm text-white/85">
               {ar ? "10 خواص أقوى: تقرير ذكي، كاشف تسرب، كاشف غش، بطولة حية، موازنة اقتصاد، فجوات محتوى، اختبار A/B، مجموعات مدارس، نسخ احتياطي وصحة نظام."
                 : "10 stronger powers: smart report, churn detector, cheating detector, live tournament, economy balancer, content gaps, A/B test, school groups, backup/restore and system health."}
             </p>
           </div>
         </div>
-      </div>
+      </div>)}
       {msg && <p role="status" className="mb-3 rounded-2xl px-4 py-2.5 text-sm font-bold"
         style={msg.ok ? { background: "var(--good-soft)", color: "var(--good)" } : { background: "var(--bad-soft)", color: "var(--bad)" }}>{msg.text}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {/* 1 smart insights report */}
-        <PlusCard icon={<BrainCircuit className="h-5 w-5" />} tone="linear-gradient(135deg,#312e81,#0891b2)"
+        <PlusCard group="monitor" icon={<BrainCircuit className="h-5 w-5" />} tone="linear-gradient(135deg,#312e81,#0891b2)"
           title={ar ? "١١ · التقرير الذكي" : "11 · Smart insights report"}
           desc={ar ? "تحليل تلقائي من بيانات المنصة الحقيقية: نمو، أضعف مادة، خمول، خطر وغش." : "Automatic analysis of real platform data: growth, weakest subject, inactivity, risk and cheating."}>
           <ul className="space-y-1.5">
@@ -1205,7 +1205,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 2 at-risk */}
-        <PlusCard icon={<UserRoundX className="h-5 w-5" />} tone="linear-gradient(135deg,#be123c,#ea580c)"
+        <PlusCard group="monitor" icon={<UserRoundX className="h-5 w-5" />} tone="linear-gradient(135deg,#be123c,#ea580c)"
           title={ar ? "١٢ · كاشف التسرب والطلاب في خطر" : "12 · Churn & at-risk detector"}
           desc={ar ? "طلاب مبدأوش، أو غايبين ٧ أيام، أو دقتهم تحت ٥٠٪ — مرتبين بالأخطر، مع نقاط تشجيع جماعية." : "Students who never started, vanished 7+ days, or sit under 50% accuracy — worst first, with bulk encouragement points."}>
           {d.atRisk.length === 0 ? <p className="text-sm text-dim">{ar ? "مفيش طلاب في خطر دلوقتي 🎉" : "No students at risk right now 🎉"}</p> : (
@@ -1236,7 +1236,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 3 cheating detector */}
-        <PlusCard icon={<ShieldAlert className="h-5 w-5" />} tone="linear-gradient(135deg,#7f1d1d,#be123c)"
+        <PlusCard group="monitor" icon={<ShieldAlert className="h-5 w-5" />} tone="linear-gradient(135deg,#7f1d1d,#be123c)"
           title={ar ? "١٣ · كاشف أنماط الغش" : "13 · Cheating pattern detector"}
           desc={ar ? "أحداث مضاد الغش + امتحانات شبه كاملة خلصت بسرعة مستحيلة، مرتبة بدرجة الاشتباه." : "Anti-cheat events plus near-perfect attempts finished impossibly fast, ranked by suspicion score."}>
           {d.cheating.length === 0 ? <p className="text-sm text-dim">{ar ? "مفيش علامات غش متسجلة 🎉" : "No cheating signals recorded 🎉"}</p> : (
@@ -1266,7 +1266,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 4 live tournament */}
-        <PlusCard icon={<Swords className="h-5 w-5" />} tone="linear-gradient(135deg,#92400e,#dc2626)"
+        <PlusCard group="control" icon={<Swords className="h-5 w-5" />} tone="linear-gradient(135deg,#92400e,#dc2626)"
           title={ar ? "١٤ · التحكم في البطولة الحية" : "14 · Live tournament control"}
           desc={ar ? "بطولة بصف ومادة وجايزة ومدة، ترتيبها من امتحانات الطلاب الحقيقية في وقتها، والجوائز بتتوزع نقاطًا." : "A tournament by grade/subject/prize/duration, ranked from real attempts in its window, prizes paid as points."}>
           {tournament ? (
@@ -1351,7 +1351,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 5 economy balancer */}
-        <PlusCard icon={<PiggyBank className="h-5 w-5" />} tone="linear-gradient(135deg,#065f46,#059669)"
+        <PlusCard group="control" icon={<PiggyBank className="h-5 w-5" />} tone="linear-gradient(135deg,#065f46,#059669)"
           title={ar ? "١٥ · موازنة اقتصاد المكافآت" : "15 · Reward economy balancer"}
           desc={ar ? "توزيع النقاط الحقيقي بين الطلاب، ومنحة موازنة للي تحت الوسيط عشان محدش يقع ورا." : "The real points distribution across students, plus a balancing grant for everyone below the median."}>
           <div className="grid grid-cols-3 gap-2 text-center">
@@ -1389,7 +1389,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 6 content gaps */}
-        <PlusCard icon={<Radar className="h-5 w-5" />} tone="linear-gradient(135deg,#155e75,#2563eb)"
+        <PlusCard group="monitor" icon={<Radar className="h-5 w-5" />} tone="linear-gradient(135deg,#155e75,#2563eb)"
           title={ar ? "١٦ · كاشف فجوات المحتوى" : "16 · Content gap finder"}
           desc={ar ? "مواد كل صف مرتبة بالأقل امتحانًا — الفجوات اللي محتاجة ترويج أو محتوى." : "Each grade's subjects ranked by fewest attempts — the gaps needing promotion or content."}>
           <label htmlFor="plus2-gap-grade" className="sr-only">{ar ? "الصف" : "Grade"}</label>
@@ -1410,7 +1410,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 7 A/B test */}
-        <PlusCard icon={<FlaskConical className="h-5 w-5" />} tone="linear-gradient(135deg,#6d28d9,#db2777)"
+        <PlusCard group="control" icon={<FlaskConical className="h-5 w-5" />} tone="linear-gradient(135deg,#6d28d9,#db2777)"
           title={ar ? "١٧ · اختبار إعلان A/B" : "17 · A/B announcement test"}
           desc={ar ? "نسختين من إعلان، كل طالب بيشوف واحدة، والمشاهدات والدوسات بتتحسب لحد ما يبان الفائز." : "Two announcement variants, each student sees one, views and clicks counted until a winner emerges."}>
           {ab ? (
@@ -1466,7 +1466,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 8 school/class groups */}
-        <PlusCard icon={<GraduationCap className="h-5 w-5" />} tone="linear-gradient(135deg,#0f766e,#155e75)"
+        <PlusCard group="control" icon={<GraduationCap className="h-5 w-5" />} tone="linear-gradient(135deg,#0f766e,#155e75)"
           title={ar ? "١٨ · مجموعات المدارس والفصول" : "18 · School & class groups"}
           desc={ar ? "أنشئ مجموعة مدرسة أو فصل، ضيف طلابها، شوف نقاطها، وادّيها نقاط جماعية." : "Create a school or class group, add its students, see its points, grant group points."}>
           <div className="space-y-2">
@@ -1545,7 +1545,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 9 backup / restore */}
-        <PlusCard icon={<AlarmClockCheck className="h-5 w-5" />} tone="linear-gradient(135deg,#334155,#0f172a)"
+        <PlusCard group="data" icon={<AlarmClockCheck className="h-5 w-5" />} tone="linear-gradient(135deg,#334155,#0f172a)"
           title={ar ? "١٩ · النسخ الاحتياطي والاستعادة" : "19 · Backup & restore"}
           desc={ar ? "لقطة من إعدادات الإدارة كلها (تحكم، مجدولات، مجموعات، بطولة، A/B، اقتصاد) تنزلها أو ترجعها بضغطة." : "A snapshot of all admin state (control, scheduled, groups, tournament, A/B, economy) to download or restore in one tap."}>
           <div className="flex flex-wrap gap-2">
@@ -1590,7 +1590,7 @@ export function AdminPlus2({ lang, token }: { lang: Lang; token: string }) {
         </PlusCard>
 
         {/* 10 system health */}
-        <PlusCard icon={<HeartPulse className="h-5 w-5" />} tone="linear-gradient(135deg,#0d9488,#2563eb)"
+        <PlusCard group="monitor" icon={<HeartPulse className="h-5 w-5" />} tone="linear-gradient(135deg,#0d9488,#2563eb)"
           title={ar ? "٢٠ · مراقب صحة النظام" : "20 · System health monitor"}
           desc={ar ? "فحص حي لاتصال Supabase (الدخول والجداول) وآخر نشاط وآخر نسخة احتياطية." : "A live probe of the Supabase connection (Auth + tables), last activity and last backup."}>
           <ul className="space-y-1.5 text-sm font-bold">
