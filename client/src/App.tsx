@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
-Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Bird, Blocks, Bone, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronDown, ChevronLeft, ChevronRight,
+ArrowDown, ArrowUp, Atom, AudioLines, CalendarClock, Command, EyeOff, GripVertical, LayoutDashboard, Pin, Target, Wand2, Ban, BarChart3, Bell, Binoculars, Bird, Blocks, Bone, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronDown, ChevronLeft, ChevronRight,
 CircuitBoard, Clapperboard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, Dices, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
 Gauge, Hand, Headphones, Heart, Hexagon, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, Layers, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Podcast, Sigma, Sprout,
@@ -228,6 +228,7 @@ subjectName, t, type Lang, type StageId,
 } from "./i18n";
 import bannerImg from "./assets/banner.jpg";
 import logoImg from "./assets/logo.webp";
+import robotWaveImg from "./assets/robot-wave.webp";
 import primImg from "./assets/prim.jpg";
 import prepImg from "./assets/prep.jpg";
 import secImg from "./assets/sec.jpg";
@@ -256,6 +257,10 @@ type Role = MeUser["role"];
 type RegisterRole = Exclude<Role, "admin">;
 type DetailItem = Question & { chosen: number | null };
 type Theme = "light" | "dark";
+type AccentId = "emerald" | "violet" | "blue" | "rose" | "amber";
+type Density = "cozy" | "compact";
+type HomeWidgetId = "pinned" | "continue" | "mission" | "recommend" | "sections" | "achieve" | "extra";
+const HOME_WIDGET_DEFAULT: HomeWidgetId[] = ["pinned", "continue", "mission", "recommend", "sections", "achieve", "extra"];
 type Mode = "exam" | "practice";
 type Tab = "home" | "exams" | "curricula" | "progress" | "settings" | "admin";
 
@@ -3484,6 +3489,22 @@ export function App() {
   const [featureQuery, setFeatureQuery] = useState("");
   const [favIds, setFavIds] = useState<string[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
+  // LEGENDARY personalisation (2026-12-29): pinned tools, accent
+  // colour, density, home-widget order/visibility, exam countdown
+  // date, command search + floating quick menu. All on-device,
+  // keyed by account where personal.
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [accent, setAccent] = useState<AccentId>(() => {
+    const v = lsGet("emtehanak.accent");
+    return v === "violet" || v === "blue" || v === "rose" || v === "amber" ? v : "emerald";
+  });
+  const [density, setDensity] = useState<Density>(() => (lsGet("emtehanak.density") === "compact" ? "compact" : "cozy"));
+  const [widgetOrder, setWidgetOrder] = useState<HomeWidgetId[]>(HOME_WIDGET_DEFAULT);
+  const [widgetHidden, setWidgetHidden] = useState<HomeWidgetId[]>([]);
+  const [examDate, setExamDate] = useState("");
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+  const [quickOpen, setQuickOpen] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [multRaceOpen, setMultRaceOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
@@ -3719,6 +3740,26 @@ export function App() {
     lsSet("emtehanak.theme", theme);
   }, [theme]);
   useEffect(() => {
+    document.documentElement.dataset.accent = accent;
+    lsSet("emtehanak.accent", accent);
+  }, [accent]);
+  useEffect(() => {
+    document.documentElement.dataset.density = density;
+    lsSet("emtehanak.density", density);
+  }, [density]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdQuery("");
+        setCommandOpen(true);
+      }
+      if (e.key === "Escape") { setCommandOpen(false); setQuickOpen(false); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     lsSet("emtehanak.lang", lang);
@@ -3775,6 +3816,13 @@ export function App() {
     };
     setFavIds(load(`emtehanak.fav.${userId || "guest"}`));
     setRecentIds(load(`emtehanak.recent.${userId || "guest"}`));
+    setPinnedIds(load(`emtehanak.pinned.${userId || "guest"}`));
+    const savedOrder = load(`emtehanak.widgets.${userId || "guest"}`)
+      .filter((x): x is HomeWidgetId => (HOME_WIDGET_DEFAULT as string[]).includes(x));
+    setWidgetOrder([...savedOrder, ...HOME_WIDGET_DEFAULT.filter((w) => !savedOrder.includes(w))]);
+    setWidgetHidden(load(`emtehanak.widgetsHidden.${userId || "guest"}`)
+      .filter((x): x is HomeWidgetId => (HOME_WIDGET_DEFAULT as string[]).includes(x)));
+    setExamDate(lsGet(`emtehanak.examDate.${userId || "guest"}`) ?? "");
   }, [userId]);
 
   /** Opens the AI assistant pre-loaded with one reviewed question. */
@@ -4638,6 +4686,37 @@ export function App() {
   const groupToolCount = (g: FeatureGroup) => g.subfolders.reduce((n, s) => n + s.cards.length, 0);
   const favCards = favIds.flatMap((id) => { const c = featureById.get(id); return c ? [c] : []; });
   const recentCards = recentIds.flatMap((id) => { const c = featureById.get(id); return c ? [c] : []; });
+  const pinnedCards = pinnedIds.flatMap((id) => { const c = featureById.get(id); return c ? [c] : []; });
+  const togglePin = (id: string) => {
+    setPinnedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev].slice(0, 8);
+      lsSet(`emtehanak.pinned.${userId || "guest"}`, JSON.stringify(next));
+      return next;
+    });
+  };
+  const widgetStyle = (id: HomeWidgetId): CSSProperties => ({
+    order: widgetOrder.indexOf(id),
+    display: widgetHidden.includes(id) ? "none" : undefined,
+  });
+  const moveWidget = (id: HomeWidgetId, dir: -1 | 1) => {
+    setWidgetOrder((prev) => {
+      const i = prev.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      const [item] = next.splice(i, 1);
+      if (item) next.splice(j, 0, item);
+      lsSet(`emtehanak.widgets.${userId || "guest"}`, JSON.stringify(next));
+      return next;
+    });
+  };
+  const toggleWidget = (id: HomeWidgetId) => {
+    setWidgetHidden((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      lsSet(`emtehanak.widgetsHidden.${userId || "guest"}`, JSON.stringify(next));
+      return next;
+    });
+  };
 
   const toggleFav = (id: string) => {
     setFavIds((prev) => {
@@ -4650,6 +4729,8 @@ export function App() {
   // true whether the student came from Home, search, favourites or a
   // section page.
   const openFeature = (c: FeatureCard) => {
+    setCommandOpen(false);
+    setQuickOpen(false);
     setRecentIds((prev) => {
       const next = [c.id, ...prev.filter((x) => x !== c.id)].slice(0, 8);
       lsSet(`emtehanak.recent.${userId || "guest"}`, JSON.stringify(next));
@@ -4742,9 +4823,18 @@ export function App() {
         const idx = searchIndex.get(c.id);
         if (!idx) return [];
         let score = idx.title.startsWith(nq) ? 5 : 0;
+        // Fuzzy subsequence: «كمياء» (a typo) still lands on كيمياء.
+        const fuzzy = (tok: string, text: string) => {
+          if (tok.length < 3) return false;
+          let i = 0;
+          for (const ch of text) { if (ch === tok[i]) i += 1; if (i >= tok.length) return true; }
+          return false;
+        };
         for (const group of groups) {
           if (group.some((tok) => idx.title.includes(tok))) score += 3;
           else if (group.some((tok) => idx.hay.includes(tok))) score += 1;
+          else if (group.some((tok) => fuzzy(tok, idx.title))) score += 2;
+          else if (group.some((tok) => fuzzy(tok, idx.hay))) score += 0.5;
           else return [];
         }
         return [{ c, score }];
@@ -4759,6 +4849,52 @@ export function App() {
   // never disagree about which tools are advanced.
   const advancedCards = allFeatureCards.filter((c) => c.kw.includes("ميزات متقدمة"));
 
+  // ---- smart dashboard data (real account state only) ----
+  const weakSubjects = (() => {
+    const by = new Map<string, { sum: number; n: number }>();
+    for (const a of attempts) {
+      const cur = by.get(a.subject) ?? { sum: 0, n: 0 };
+      cur.sum += a.scorePct; cur.n += 1;
+      by.set(a.subject, cur);
+    }
+    return [...by.entries()]
+      .map(([subject, v]) => ({ subject, avg: Math.round(v.sum / v.n), n: v.n }))
+      .sort((a, b) => a.avg - b.avg)
+      .slice(0, 3);
+  })();
+  const examDaysLeft = (() => {
+    if (!examDate) return null;
+    const target = new Date(`${examDate}T00:00:00`);
+    if (Number.isNaN(target.getTime())) return null;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    return Math.round((target.getTime() - today.getTime()) / 86400000);
+  })();
+  const levelInfo = gameStats ? levelOf(gameStats.totalPoints) : null;
+  const levelPct = levelInfo && levelInfo.span ? Math.min(100, Math.round((levelInfo.into / levelInfo.span) * 100)) : 100;
+  // Smart recommendations: weakness first, then a daily-rotating
+  // advanced feature, then study essentials not used recently.
+  const recommendations = (() => {
+    const seen = new Set([...recentIds, ...pinnedIds]);
+    const out: { card: FlatFeatureCard; reason: string }[] = [];
+    const push = (id: string, reason: string) => {
+      const c = featureById.get(id);
+      if (c && !out.some((x) => x.card.id === id)) out.push({ card: c, reason });
+    };
+    if (weakSubjects[0] && weakSubjects[0].avg < 75) {
+      push("videos", lang === "ar" ? `لتقوية ${subjectName(weakSubjects[0].subject, lang)} (${nf.format(weakSubjects[0].avg)}٪)` : `To strengthen ${subjectName(weakSubjects[0].subject, lang)} (${weakSubjects[0].avg}%)`);
+      push("assistant", lang === "ar" ? "اسأله عن أصعب نقطة واقفة معاك" : "Ask it about your hardest point");
+    }
+    const dayIdx = Math.floor(Date.now() / 86400000);
+    const adv = advancedCards[dayIdx % Math.max(1, advancedCards.length)];
+    if (adv) push(adv.id, lang === "ar" ? "ميزة متقدمة مختارة لليوم" : "Today's advanced pick");
+    for (const id of ["digital-twin", "path", "languages-home", "magic-camera", "night", "summary"]) {
+      if (out.length >= 4) break;
+      if (!seen.has(id)) push(id, lang === "ar" ? "من أقوى أدوات المذاكرة" : "A top study tool to try");
+    }
+    return out.slice(0, 4);
+  })();
+  const earnedBadges = gameStats ? BADGE_DEFS.filter((b) => gameStats.badges.includes(b.id)) : [];
+
   const favStar = (c: FeatureCard) => {
     const on = favIds.includes(c.id);
     return (
@@ -4770,6 +4906,17 @@ export function App() {
       </button>
     );
   };
+  const pinBtn = (c: FeatureCard) => {
+    const on = pinnedIds.includes(c.id);
+    return (
+      <button type="button" onClick={() => togglePin(c.id)} aria-pressed={on}
+        aria-label={lang === "ar" ? (on ? `إلغاء تثبيت ${c.title}` : `تثبيت ${c.title} في الرئيسية`) : (on ? `Unpin ${c.title}` : `Pin ${c.title} to Home`)}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-90"
+        style={on ? { background: "var(--accent-soft)", color: "var(--accent)" } : { color: "var(--dim)" }}>
+        <Pin className="h-4.5 w-4.5" fill={on ? "currentColor" : "none"} />
+      </button>
+    );
+  };
   const secStyle = (tint: string) => ({
     background: `var(--sec-${tint}-bg, var(--accent-soft))`,
     color: `var(--sec-${tint}-fg, var(--accent))`,
@@ -4777,22 +4924,24 @@ export function App() {
   const featureCardGrid = (cards: FeatureCard[], tint = "study") => (
     <div className="grid grid-cols-2 gap-2.5">
       {cards.map((c) => (
-        <div key={c.id} className="lift-hover relative flex flex-col rounded-3xl border border-line bg-surface shadow-sm">
+        <div key={c.id} className="card-premium pressable relative flex flex-col overflow-hidden rounded-3xl border border-line"
+          style={{ background: `linear-gradient(150deg, var(--sec-${tint}-bg, var(--accent-soft)) 0%, var(--surface) 58%)` }}>
+          <c.icon aria-hidden="true" className="tile-watermark h-20 w-20" style={{ color: `var(--sec-${tint}-fg, var(--accent))` }} />
           <button type="button" onClick={() => openFeature(c)}
-            className="flex flex-1 flex-col gap-2 p-4 pe-11 text-start transition active:scale-[0.99]">
+            className={`relative flex flex-1 flex-col gap-2 text-start ${density === "compact" ? "p-3 pe-16" : "p-4 pe-16"}`}>
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl" style={secStyle(tint)}>
               <c.icon className="h-5.5 w-5.5" />
             </span>
             <span className="font-display text-base font-bold leading-snug text-ink">{c.title}</span>
             <span className="line-clamp-4 text-xs leading-relaxed text-dim">{c.desc}</span>
           </button>
-          <span className="absolute end-1.5 top-1.5">{favStar(c)}</span>
+          <span className="absolute end-1 top-1.5 flex">{pinBtn(c)}{favStar(c)}</span>
         </div>
       ))}
     </div>
   );
   const featureRow = (c: FlatFeatureCard) => (
-    <div key={c.id} className="lift-hover flex items-center gap-1 rounded-3xl border border-line bg-surface pe-1.5 shadow-sm">
+    <div key={c.id} className="card-premium pressable flex items-center gap-0.5 rounded-3xl border border-line bg-surface pe-1">
       <button type="button" onClick={() => openFeature(c)}
         className="flex min-w-0 flex-1 items-center gap-3 p-3.5 text-start transition active:scale-[0.99]">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={secStyle(c.group.tint)}>
@@ -4803,6 +4952,7 @@ export function App() {
           <span className="mt-0.5 block truncate text-xs text-dim">{c.group.title} · {c.sub.title}</span>
         </span>
       </button>
+      {pinBtn(c)}
       {favStar(c)}
     </div>
   );
@@ -4826,11 +4976,14 @@ export function App() {
     featureResults.length > 0 ? (
       <div className="flex flex-col gap-2.5">{featureResults.map(featureRow)}</div>
     ) : (
-      <p className="rounded-3xl border border-line bg-surface p-5 text-center text-sm leading-relaxed text-dim">
-        {lang === "ar"
-          ? `مفيش ميزة مطابقة لـ«${featureQuery}» — جرّب كلمة أقصر أو اسم المادة، زي: كيمياء، فيزياء، شطرنج، لغات.`
-          : `No feature matches “${featureQuery}” — try a shorter word or a subject name, like chemistry, physics, chess, languages.`}
-      </p>
+      <div className="card-premium rounded-3xl border border-line bg-surface p-5 text-center">
+        <img src={robotWaveImg} alt="" className="anim-mascot mx-auto h-20 w-auto" />
+        <p className="mt-2 text-sm leading-relaxed text-dim">
+          {lang === "ar"
+            ? `مفيش ميزة مطابقة لـ«${featureQuery}» — جرّب كلمة أقصر أو اسم المادة، زي: كيمياء، فيزياء، شطرنج، لغات.`
+            : `No feature matches “${featureQuery}” — try a shorter word or a subject name, like chemistry, physics, chess, languages.`}
+        </p>
+      </div>
     )
   );
 
@@ -7907,7 +8060,8 @@ export function App() {
       onOpen: () => void,
     ) => (
       <button key={entry.id} type="button" onClick={onOpen}
-        className="lift-hover flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.99]">
+        className="card-premium pressable relative flex items-center gap-3 overflow-hidden rounded-3xl border border-line p-4 text-start"
+        style={{ background: `linear-gradient(120deg, var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-bg, var(--accent-soft)), var(--surface) 55%)` }}>
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
           style={secStyle(entry.tint ?? activeGroup?.tint ?? "study")}>
           <entry.icon className="h-6 w-6" />
@@ -8385,62 +8539,147 @@ export function App() {
         )}
         {tab === "home" && (
           <div className="screen-in" key="home">
-            {/* Legendary home (تنظيم المنصة الأسطوري — 2026-12-29):
-                one clear hierarchy instead of a wall of competing
-                cards — greeting + progress ring + continue, search,
-                four quick actions, continue-where-you-left-off,
-                today's plan from real state, then the eight balanced
-                sections. Stages live in Exams, stats/results in
-                Progress, placement in today's plan + Settings. */}
-            <div className="relative mt-2 overflow-hidden rounded-[2rem] shadow-sm">
+            {/* LEGENDARY home (2026-12-29): animated aurora hero with
+                the robot mascot, a smart dashboard from real account
+                state (level progress, streak, weak subjects, exam
+                countdown), one-tap continue, command search, then
+                reorderable widgets. */}
+            <div className="card-premium relative mt-2 overflow-hidden rounded-[2rem]">
               <img src={bannerImg} alt="" className="absolute inset-0 h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/45 to-black/20" />
-              <div className="relative flex items-center gap-4 p-5">
+              <div className="hero-aurora absolute inset-0 opacity-95" aria-hidden="true" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20" aria-hidden="true" />
+              <span className="hero-orb" style={{ width: 130, height: 130, top: -50, insetInlineStart: -30, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
+              <span className="hero-orb" style={{ width: 90, height: 90, bottom: -40, insetInlineEnd: 60, background: "rgba(140,220,255,.35)", animationDelay: "-3s" }} aria-hidden="true" />
+              {[12, 30, 55, 74, 88].map((x, i) => (
+                <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${14 + i * 15}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.45}s` }} aria-hidden="true" />
+              ))}
+              <div className="relative flex items-end gap-3 p-5 pb-4">
                 <div className="min-w-0 flex-1">
-                  <p className="font-display text-2xl font-black leading-tight text-white">
+                  <p className="rise-in font-display text-[1.7rem] font-black leading-tight text-white" style={{ textShadow: "0 2px 14px rgba(0,0,0,.35)" }}>
                     {name ? t(lang, "helloName", { name }) : t(lang, "hello")}
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-white/85">{t(lang, "appTagline")}</p>
-                  <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-bold text-white">
+                  <p className="rise-in mt-1 text-sm leading-relaxed text-white/90" style={{ animationDelay: "60ms" }}>
+                    {user?.grade
+                      ? `${gradeName(user.grade, lang)} · ${t(lang, "appTagline")}`
+                      : t(lang, "appTagline")}
+                  </p>
+                  {gameStats && levelInfo && (
+                    <div className="rise-in mt-3.5" style={{ animationDelay: "120ms" }}>
+                      <div className="mb-1.5 flex items-center justify-between text-xs font-black text-white">
+                        <span className="flex items-center gap-1"><Medal className="h-4 w-4" /> {lang === "ar" ? "المستوى" : "Level"} {nf.format(gameStats.levelOverride ?? levelInfo.level)}</span>
+                        <span>{levelInfo.span ? `${nf.format(levelInfo.into)} / ${nf.format(levelInfo.span)}` : (lang === "ar" ? "أعلى مستوى" : "Max level")}</span>
+                      </div>
+                      <div className="h-2.5 overflow-hidden rounded-full bg-black/35 ring-1 ring-white/30" role="progressbar" aria-valuenow={levelPct} aria-valuemin={0} aria-valuemax={100}
+                        aria-label={lang === "ar" ? "تقدم المستوى" : "Level progress"}>
+                        <div className="progress-shine h-full rounded-full transition-all duration-700" style={{ width: `${levelPct}%`, background: "linear-gradient(90deg,#ffd678,#ffb340)" }} />
+                      </div>
+                    </div>
+                  )}
+                  <div className="rise-in mt-3 flex flex-wrap items-center gap-1.5 text-xs font-bold text-white" style={{ animationDelay: "180ms" }}>
                     {gameStats && (
                       <>
-                        <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 backdrop-blur">
+                        <span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1">
                           <Star className="h-3.5 w-3.5" /> {nf.format(gameStats.totalPoints)} {t(lang, "pointsUnit")}
                         </span>
-                        <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 backdrop-blur">
+                        <span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1">
                           <Flame className="h-3.5 w-3.5" /> {nf.format(gameStats.streakDays)} {t(lang, "dayStreak")}
-                        </span>
-                        <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 backdrop-blur">
-                          <Medal className="h-3.5 w-3.5" /> {lang === "ar" ? "المستوى" : "Level"} {nf.format(gameStats.levelOverride ?? levelOf(gameStats.totalPoints).level)}
                         </span>
                       </>
                     )}
+                    {examDaysLeft !== null && examDaysLeft >= 0 && (
+                      <span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1">
+                        <CalendarClock className="h-3.5 w-3.5" />
+                        {examDaysLeft === 0
+                          ? (lang === "ar" ? "الامتحان النهاردة!" : "Exam day is today!")
+                          : (lang === "ar" ? `باقي ${nf.format(examDaysLeft)} يوم على الامتحان` : `${examDaysLeft} days to your exam`)}
+                      </span>
+                    )}
                   </div>
-                  <button type="button"
-                    onClick={() => (resumable ? resumeSaved() : setTab("exams"))}
-                    className="mt-4 flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 font-display text-sm font-black text-accent shadow transition active:scale-[0.98]">
-                    <Play className="h-4 w-4" />
-                    {resumable
-                      ? (lang === "ar" ? "أكمل امتحانك" : "Continue your exam")
-                      : (lang === "ar" ? "ابدأ امتحانًا" : "Start an exam")}
-                  </button>
+                  <div className="rise-in mt-4 flex flex-wrap gap-2" style={{ animationDelay: "240ms" }}>
+                    <button type="button"
+                      onClick={() => (resumable ? resumeSaved() : recentCards[0] ? openFeature(recentCards[0]) : setTab("exams"))}
+                      className="pressable flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 font-display text-sm font-black shadow"
+                      style={{ color: "var(--accent)" }}>
+                      <Play className="h-4 w-4" />
+                      {resumable
+                        ? (lang === "ar" ? "أكمل امتحانك" : "Continue your exam")
+                        : recentCards[0]
+                          ? (lang === "ar" ? `أكمل: ${recentCards[0].title}` : `Continue: ${recentCards[0].title}`)
+                          : (lang === "ar" ? "ابدأ امتحانًا" : "Start an exam")}
+                    </button>
+                    <button type="button" onClick={() => { setCmdQuery(""); setCommandOpen(true); }}
+                      className="glass-chip pressable flex items-center gap-1.5 rounded-2xl px-4 py-2.5 font-display text-sm font-black text-white">
+                      <Command className="h-4 w-4" /> {lang === "ar" ? "بحث سريع" : "Quick search"}
+                    </button>
+                  </div>
                 </div>
-                {stats && stats.exams > 0 && (
-                  <div className="shrink-0 rounded-full bg-white/95 p-1.5 shadow">
-                    <ScoreRing pct={Math.round(stats.avgPct)} size={82}
-                      label={lang === "ar" ? `متوسط درجاتك ${Math.round(stats.avgPct)}٪` : `Your average score ${Math.round(stats.avgPct)}%`} />
-                  </div>
-                )}
+                <div className="relative shrink-0 self-center">
+                  <img src={robotWaveImg} alt="" className="anim-mascot h-32 w-auto sm:h-36" />
+                  {stats && stats.exams > 0 && (
+                    <div className="absolute -bottom-2 -start-3 rounded-full bg-white/95 p-1 shadow">
+                      <ScoreRing pct={Math.round(stats.avgPct)} size={56}
+                        label={lang === "ar" ? `متوسط درجاتك ${Math.round(stats.avgPct)}٪` : `Your average score ${Math.round(stats.avgPct)}%`} />
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
-            <div className="mt-4">{featureSearchBox}</div>
+            {(attemptsQ.isPending || gameStatsQ.isPending) && (
+              <div className="mt-4 grid grid-cols-4 gap-2.5" aria-hidden="true">
+                {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-20" />)}
+              </div>
+            )}
+            {!attemptsQ.isPending && !gameStatsQ.isPending && (
+              <div className="mt-4 grid grid-cols-4 gap-2.5">
+                {[
+                  { icon: Star, tint: "egypt-society", value: gameStats ? nf.format(gameStats.totalPoints) : "٠", label: t(lang, "pointsUnit") },
+                  { icon: Flame, tint: "games-life", value: gameStats ? nf.format(gameStats.streakDays) : "٠", label: t(lang, "dayStreak") },
+                  { icon: ClipboardList, tint: "sciences", value: stats ? nf.format(stats.exams) : "٠", label: lang === "ar" ? "امتحانات" : "Exams" },
+                  { icon: Trophy, tint: "study", value: stats && stats.exams > 0 ? `${nf.format(Math.round(stats.bestPct))}٪` : "—", label: lang === "ar" ? "أفضل نتيجة" : "Best score" },
+                ].map((tile, i) => (
+                  <div key={tile.label} className="card-premium rise-in rounded-3xl border border-line bg-surface px-2 py-3 text-center" style={{ animationDelay: `${i * 60}ms` }}>
+                    <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl" style={secStyle(tile.tint)}>
+                      <tile.icon className="h-4.5 w-4.5" />
+                    </span>
+                    <p className="mt-1.5 font-display text-lg font-black leading-none text-ink">{tile.value}</p>
+                    <p className="mt-1 truncate text-[11px] font-bold text-dim">{tile.label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {weakSubjects.length > 0 && weakSubjects[0] && weakSubjects[0].avg < 85 && (
+              <div className="card-premium mt-3 flex flex-wrap items-center gap-2 rounded-3xl border border-line bg-surface p-3.5">
+                <span className="flex items-center gap-1.5 font-display text-sm font-black text-ink">
+                  <Target className="h-4.5 w-4.5" style={{ color: "var(--bad)" }} />
+                  {lang === "ar" ? "ركّز على:" : "Focus on:"}
+                </span>
+                {weakSubjects.map((w) => (
+                  <button key={w.subject} type="button" onClick={() => setTab("exams")}
+                    className="pressable rounded-full px-3 py-1.5 text-xs font-black"
+                    style={{ background: "var(--bad-soft)", color: "var(--bad)" }}>
+                    {subjectName(w.subject, lang)} · {nf.format(w.avg)}٪
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button type="button" onClick={() => { setCmdQuery(""); setCommandOpen(true); }}
+              aria-label={lang === "ar" ? "ابحث عن أي ميزة" : "Search for any feature"}
+              className="card-premium pressable mt-4 flex w-full items-center gap-3 rounded-3xl border border-line bg-surface px-4 py-3.5 text-start">
+              <Search className="h-5 w-5 shrink-0 text-accent" />
+              <span className="min-w-0 flex-1 truncate text-base text-dim">
+                {lang === "ar" ? "ابحث عن أي ميزة… كيمياء، شطرنج، لغات" : "Search any feature… chemistry, chess, languages"}
+              </span>
+              <span className="hidden shrink-0 rounded-lg bg-surface2 px-2 py-1 text-[11px] font-black text-dim sm:block" dir="ltr">Ctrl K</span>
+              <Mic className="h-5 w-5 shrink-0 text-dim" />
+            </button>
             {featureQuery ? (
               <div className="mt-3">{featureResultsList}</div>
             ) : (
-              <>
+              <div className="flex flex-col">
                 {/* Four quick actions: the things students open daily. */}
-                <nav className="mt-4 grid grid-cols-4 gap-2.5" aria-label={lang === "ar" ? "إجراءات سريعة" : "Quick actions"}>
+                <nav className="mt-4 grid grid-cols-4 gap-2.5" style={{ order: -1 }} aria-label={lang === "ar" ? "إجراءات سريعة" : "Quick actions"}>
                   {[
                     { id: "qa-exams", icon: ClipboardList, tint: "study", label: lang === "ar" ? "امتحان" : "Exam", go: () => setTab("exams") },
                     { id: "qa-videos", icon: Clapperboard, tint: "egypt-society", label: lang === "ar" ? "فيديوهات" : "Videos", go: () => { const c = featureById.get("videos"); if (c) openFeature(c); } },
@@ -8448,7 +8687,7 @@ export function App() {
                     { id: "qa-assistant", icon: Bot, tint: "tech-creative", label: lang === "ar" ? "المساعد" : "Assistant", go: () => { const c = featureById.get("assistant"); if (c) openFeature(c); } },
                   ].map((a) => (
                     <button key={a.id} type="button" onClick={a.go}
-                      className="lift-hover flex flex-col items-center gap-2 rounded-3xl border border-line bg-surface px-1 py-3.5 shadow-sm transition active:scale-[0.98]">
+                      className="card-premium pressable flex flex-col items-center gap-2 rounded-3xl border border-line px-1 py-3.5" style={{ background: `linear-gradient(160deg, var(--sec-${a.tint}-bg, var(--accent-soft)), var(--surface) 70%)` }}>
                       <span className="flex h-11 w-11 items-center justify-center rounded-2xl" style={secStyle(a.tint)}>
                         <a.icon className="h-5.5 w-5.5" />
                       </span>
@@ -8457,11 +8696,32 @@ export function App() {
                   ))}
                 </nav>
 
+                {pinnedCards.length > 0 && (
+                  <section className="mt-6" style={widgetStyle("pinned")} aria-label={lang === "ar" ? "أدواتك المثبتة" : "Your pinned tools"}>
+                    <h2 className="mb-2.5 flex items-center gap-2 font-display text-lg font-bold">
+                      <Pin className="h-5 w-5 shrink-0 text-accent" fill="currentColor" />
+                      {lang === "ar" ? "أدواتك المثبتة" : "Your pinned tools"}
+                    </h2>
+                    <div className="grid grid-cols-4 gap-2.5">
+                      {pinnedCards.slice(0, 8).map((c) => (
+                        <button key={c.id} type="button" onClick={() => openFeature(c)}
+                          className="card-premium pressable flex flex-col items-center gap-1.5 rounded-3xl border border-line px-1 py-3"
+                          style={{ background: `linear-gradient(160deg, var(--sec-${c.group.tint}-bg, var(--accent-soft)), var(--surface) 72%)` }}>
+                          <span className="flex h-10 w-10 items-center justify-center rounded-2xl" style={secStyle(c.group.tint)}>
+                            <c.icon className="h-5 w-5" />
+                          </span>
+                          <span className="line-clamp-2 text-center font-display text-xs font-bold leading-tight text-ink">{c.title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
                 {/* Continue where you left off: resumable exam first,
                     then recent tools, then favourites — capped so the
                     home never becomes a wall again. */}
                 {(resumable || recentCards.length > 0 || favCards.length > 0) && (
-                  <section className="mt-6" aria-label={lang === "ar" ? "أكمل من حيث وقفت" : "Continue where you left off"}>
+                  <section className="mt-6" style={widgetStyle("continue")} aria-label={lang === "ar" ? "أكمل من حيث وقفت" : "Continue where you left off"}>
                     <h2 className="mb-2.5 flex items-center gap-2 font-display text-lg font-bold">
                       <Clock className="h-5 w-5 shrink-0 text-accent" />
                       {lang === "ar" ? "أكمل من حيث وقفت" : "Continue where you left off"}
@@ -8498,12 +8758,15 @@ export function App() {
                     from done. Nothing here is invented — placement,
                     today's game and today's exam read live account
                     state and tick themselves when finished. */}
-                <section className="mt-6" aria-label={lang === "ar" ? "خطة النهاردة" : "Today's plan"}>
+                <section className="mt-6" style={widgetStyle("mission")} aria-label={lang === "ar" ? "مهمة النهاردة" : "Today's mission"}>
                   <h2 className="mb-2.5 flex items-center gap-2 font-display text-lg font-bold">
-                    <ListChecks className="h-5 w-5 shrink-0 text-accent" />
-                    {lang === "ar" ? "خطة النهاردة" : "Today's plan"}
+                    <Target className="h-5 w-5 shrink-0 text-accent" />
+                    {lang === "ar" ? "مهمة النهاردة" : "Today's mission"}
+                    <span className="rounded-full bg-accentsoft px-2.5 py-1 text-xs font-black text-accent">
+                      {nf.format([attempts.some((a) => new Date(a.createdAt).toDateString() === new Date().toDateString()), Boolean(gameStats?.playedToday), placementAllDone].filter(Boolean).length)} / {nf.format(3)}
+                    </span>
                   </h2>
-                  <div className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+                  <div className="card-premium overflow-hidden rounded-3xl border border-line bg-surface">
                     {[
                       {
                         id: "plan-exam",
@@ -8547,12 +8810,46 @@ export function App() {
                         <FwdIcon className="h-5 w-5 shrink-0 text-dim" />
                       </button>
                     ))}
+                    <div className="flex flex-wrap items-center gap-2 border-t border-line p-4">
+                      <CalendarClock className="h-5 w-5 shrink-0 text-accent" />
+                      <span className="min-w-0 flex-1 text-sm font-bold text-ink">
+                        {examDaysLeft !== null && examDaysLeft >= 0
+                          ? (lang === "ar" ? `العد التنازلي: باقي ${nf.format(examDaysLeft)} يوم على امتحانك` : `Countdown: ${examDaysLeft} days to your exam`)
+                          : (lang === "ar" ? "حدّد تاريخ امتحانك وهنعدّ معاك" : "Set your exam date and we'll count down")}
+                      </span>
+                      <input type="date" value={examDate} aria-label={lang === "ar" ? "تاريخ الامتحان" : "Exam date"}
+                        onChange={(e) => { setExamDate(e.target.value); lsSet(`emtehanak.examDate.${userId || "guest"}`, e.target.value); }}
+                        className="rounded-xl border border-line bg-bg px-2.5 py-2 text-sm font-bold text-ink outline-none focus:border-accent" />
+                    </div>
                   </div>
                 </section>
 
+                {recommendations.length > 0 && (
+                  <section className="mt-6" style={widgetStyle("recommend")} aria-label={lang === "ar" ? "مقترح لك" : "Recommended for you"}>
+                    <h2 className="mb-2.5 flex items-center gap-2 font-display text-lg font-bold">
+                      <Wand2 className="h-5 w-5 shrink-0" style={{ color: "var(--gold)" }} />
+                      {lang === "ar" ? "مقترح لك النهاردة" : "Recommended for you today"}
+                    </h2>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {recommendations.map(({ card: c, reason }) => (
+                        <button key={c.id} type="button" onClick={() => openFeature(c)}
+                          className="card-premium pressable relative flex flex-col gap-1.5 overflow-hidden rounded-3xl border border-line p-4 text-start"
+                          style={{ background: `linear-gradient(150deg, var(--sec-${c.group.tint}-bg, var(--accent-soft)), var(--surface) 62%)` }}>
+                          <c.icon aria-hidden="true" className="tile-watermark h-16 w-16" style={{ color: `var(--sec-${c.group.tint}-fg, var(--accent))` }} />
+                          <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl" style={secStyle(c.group.tint)}>
+                            <c.icon className="h-5 w-5" />
+                          </span>
+                          <span className="relative font-display text-base font-bold leading-snug text-ink">{c.title}</span>
+                          <span className="relative text-xs font-bold leading-relaxed text-dim">{reason}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
                 {/* The eight balanced sections — the whole platform
                     on one screen, each with its colour and real count. */}
-                <section className="mt-6" aria-label={lang === "ar" ? "أقسام المنصة" : "Platform sections"}>
+                <section className="mt-6" style={widgetStyle("sections")} aria-label={lang === "ar" ? "أقسام المنصة" : "Platform sections"}>
                   <div className="mb-3 flex items-center justify-between">
                     <h2 className="flex items-center gap-2 font-display text-lg font-bold">
                       <LayoutGrid className="h-5 w-5 shrink-0 text-accent" />
@@ -8568,7 +8865,9 @@ export function App() {
                   <div className="grid grid-cols-2 gap-2.5">
                     {featureGroups.map((g) => (
                       <button key={g.id} type="button" onClick={() => openSection(g.id)}
-                        className="lift-hover flex flex-col gap-2 rounded-3xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.99]">
+                        className={`card-premium pressable relative flex flex-col gap-2 overflow-hidden rounded-3xl border border-line text-start ${density === "compact" ? "p-3" : "p-4"}`}
+                        style={{ background: `linear-gradient(145deg, var(--sec-${g.tint}-bg, var(--accent-soft)) 0%, var(--surface) 64%)` }}>
+                        <g.icon aria-hidden="true" className="tile-watermark h-24 w-24" style={{ color: `var(--sec-${g.tint}-fg, var(--accent))` }} />
                         <span className="flex items-center justify-between">
                           <span className="flex h-11 w-11 items-center justify-center rounded-2xl" style={secStyle(g.tint)}>
                             <g.icon className="h-5.5 w-5.5" />
@@ -8577,13 +8876,49 @@ export function App() {
                             {groupToolCount(g)} {lang === "ar" ? "أدوات" : "tools"}
                           </span>
                         </span>
-                        <span className="font-display text-base font-bold leading-snug text-ink">{g.title}</span>
-                        <span className="line-clamp-2 text-xs leading-relaxed text-dim">{g.desc}</span>
+                        <span className="relative font-display text-base font-bold leading-snug text-ink">{g.title}</span>
+                        <span className="relative line-clamp-2 text-xs leading-relaxed text-dim">{g.desc}</span>
+                        <span className="relative mt-0.5 flex flex-wrap gap-1">
+                          {g.subfolders.slice(0, 3).map((sf) => (
+                            <span key={sf.id} className="rounded-full bg-surface/80 px-2 py-0.5 text-[11px] font-bold" style={{ color: `var(--sec-${g.tint}-fg, var(--accent))` }}>{sf.title}</span>
+                          ))}
+                        </span>
                       </button>
                     ))}
                   </div>
                 </section>
 
+                <section className="mt-6" style={widgetStyle("achieve")} aria-label={lang === "ar" ? "إنجازاتك" : "Your achievements"}>
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+                      <Trophy className="h-5 w-5 shrink-0" style={{ color: "var(--gold)" }} />
+                      {lang === "ar" ? "إنجازاتك" : "Your achievements"}
+                    </h2>
+                    <button type="button" onClick={() => setTab("progress")} className="flex items-center gap-1 text-sm font-bold text-accent">
+                      {lang === "ar" ? "كل التقدم" : "All progress"} <FwdIcon className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {earnedBadges.length > 0 ? (
+                    <div className="card-premium flex flex-wrap gap-2 rounded-3xl border border-line bg-surface p-4">
+                      {earnedBadges.slice(0, 8).map((b) => (
+                        <span key={b.id} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black"
+                          style={{ background: "var(--gold-soft)", color: "var(--gold)" }}>
+                          <b.icon className="h-4 w-4" /> {t(lang, b.nameKey)}
+                        </span>
+                      ))}
+                      {myRank && <span className="flex items-center"><RankBadge tier={myRank.tier} lang={lang} /></span>}
+                    </div>
+                  ) : (
+                    <div className="card-premium flex items-center gap-3 rounded-3xl border border-line bg-surface p-4">
+                      <img src={robotWaveImg} alt="" className="anim-mascot h-14 w-auto shrink-0" />
+                      <p className="text-sm leading-relaxed text-dim">
+                        {lang === "ar" ? "أول شارة قريبة: العب لعبة أو اخلص امتحان وهتظهر إنجازاتك هنا." : "Your first badge is close: play a game or finish an exam and your achievements will shine here."}
+                      </p>
+                    </div>
+                  )}
+                </section>
+
+                <div style={widgetStyle("extra")}>
                 <button type="button"
                   onClick={() => { setAdvancedQuery(""); setAdvancedOpen(true); }}
                   className="lift-hover mt-4 flex w-full items-center gap-3 rounded-3xl border p-4 text-start shadow-sm transition active:scale-[0.99]"
@@ -8638,7 +8973,8 @@ export function App() {
                       onCustomize={() => setCompanionStudioOpen(true)} />
                   </div>
                 )}
-              </>
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -9154,6 +9490,7 @@ export function App() {
               {[
                 { id: "settings-profile", label: t(lang, "profile") },
                 { id: "settings-appearance", label: t(lang, "appearance") },
+                { id: "settings-personalise", label: lang === "ar" ? "تخصيص" : "Personalise" },
                 { id: "settings-data", label: t(lang, "dataSync") },
               ].map((chip) => (
                 <button key={chip.id} type="button"
@@ -9500,6 +9837,115 @@ export function App() {
               </div>
             </section>
 
+            <section id="settings-personalise" className="card-premium mt-4 scroll-mt-4 rounded-3xl border border-line bg-surface p-4" aria-label={lang === "ar" ? "تخصيص الموقع" : "Personalise the site"}>
+              <h2 className="mb-1 flex items-center gap-2 font-display text-base font-bold">
+                <Palette className="h-5 w-5 text-accent" /> {lang === "ar" ? "تخصيص الموقع" : "Personalise the site"}
+              </h2>
+              <p className="mb-3 text-sm leading-relaxed text-dim">
+                {lang === "ar" ? "لونك المفضل، كثافة البطاقات، ترتيب أقسام الرئيسية، وتاريخ امتحانك — كلها بتتحفظ على جهازك لحسابك." : "Your accent colour, card density, home-section order and exam date — saved on this device for your account."}
+              </p>
+              <h3 className="mb-2 font-display text-sm font-black">{lang === "ar" ? "لون الموقع" : "Accent colour"}</h3>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={lang === "ar" ? "لون الموقع" : "Accent colour"}>
+                {([
+                  { id: "emerald" as AccentId, color: "#0e6b5c", label: lang === "ar" ? "زمردي" : "Emerald" },
+                  { id: "violet" as AccentId, color: "#6d3fc0", label: lang === "ar" ? "بنفسجي" : "Violet" },
+                  { id: "blue" as AccentId, color: "#1d5fb8", label: lang === "ar" ? "أزرق" : "Blue" },
+                  { id: "rose" as AccentId, color: "#b83a5e", label: lang === "ar" ? "وردي" : "Rose" },
+                  { id: "amber" as AccentId, color: "#b97e10", label: lang === "ar" ? "ذهبي" : "Gold" },
+                ]).map((a) => (
+                  <button key={a.id} type="button" role="radio" aria-checked={accent === a.id} onClick={() => setAccent(a.id)}
+                    className="pressable flex items-center gap-2 rounded-full border-2 py-2 pe-3.5 ps-2 font-display text-sm font-bold"
+                    style={accent === a.id ? { borderColor: a.color, background: "var(--surface-2)", color: "var(--text)" } : { borderColor: "var(--border)", color: "var(--dim)" }}>
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full text-white" style={{ background: a.color }}>
+                      {accent === a.id && <Check className="h-4 w-4" />}
+                    </span>
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+              <h3 className="mb-2 mt-5 font-display text-sm font-black">{lang === "ar" ? "كثافة البطاقات" : "Card density"}</h3>
+              <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label={lang === "ar" ? "كثافة البطاقات" : "Card density"}>
+                {([
+                  { id: "cozy" as Density, label: lang === "ar" ? "مريحة وواسعة" : "Cozy & spacious" },
+                  { id: "compact" as Density, label: lang === "ar" ? "مدمجة" : "Compact" },
+                ]).map((d) => (
+                  <button key={d.id} type="button" role="radio" aria-checked={density === d.id} onClick={() => setDensity(d.id)}
+                    className="min-h-12 rounded-2xl border-2 font-bold"
+                    style={density === d.id
+                      ? { borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent)" }
+                      : { borderColor: "var(--border)", color: "var(--text)" }}>
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+              <h3 className="mb-2 mt-5 flex items-center gap-2 font-display text-sm font-black">
+                <LayoutDashboard className="h-4.5 w-4.5 text-accent" /> {lang === "ar" ? "ترتيب أقسام الرئيسية" : "Home sections order"}
+              </h3>
+              <div className="flex flex-col gap-2">
+                {widgetOrder.map((w, i) => {
+                  const labels: Record<HomeWidgetId, string> = {
+                    pinned: lang === "ar" ? "أدواتك المثبتة" : "Pinned tools",
+                    continue: lang === "ar" ? "أكمل من حيث وقفت" : "Continue where you left off",
+                    mission: lang === "ar" ? "مهمة النهاردة" : "Today's mission",
+                    recommend: lang === "ar" ? "مقترح لك" : "Recommended for you",
+                    sections: lang === "ar" ? "أقسام المنصة" : "Platform sections",
+                    achieve: lang === "ar" ? "إنجازاتك" : "Achievements",
+                    extra: lang === "ar" ? "ميزات متقدمة والإعلانات" : "Advanced & announcements",
+                  };
+                  const hidden = widgetHidden.includes(w);
+                  return (
+                    <div key={w} className="flex items-center gap-2 rounded-2xl bg-surface2 px-3 py-2">
+                      <GripVertical className="h-4.5 w-4.5 shrink-0 text-dim" />
+                      <span className={`min-w-0 flex-1 truncate font-display text-sm font-bold ${hidden ? "text-dim line-through" : "text-ink"}`}>{labels[w]}</span>
+                      <button type="button" disabled={i === 0} onClick={() => moveWidget(w, -1)}
+                        aria-label={lang === "ar" ? `نقل ${labels[w]} لأعلى` : `Move ${labels[w]} up`}
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-accent disabled:opacity-30">
+                        <ArrowUp className="h-4.5 w-4.5" />
+                      </button>
+                      <button type="button" disabled={i === widgetOrder.length - 1} onClick={() => moveWidget(w, 1)}
+                        aria-label={lang === "ar" ? `نقل ${labels[w]} لأسفل` : `Move ${labels[w]} down`}
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-surface text-accent disabled:opacity-30">
+                        <ArrowDown className="h-4.5 w-4.5" />
+                      </button>
+                      <button type="button" onClick={() => toggleWidget(w)} aria-pressed={!hidden}
+                        aria-label={lang === "ar" ? (hidden ? `إظهار ${labels[w]}` : `إخفاء ${labels[w]}`) : (hidden ? `Show ${labels[w]}` : `Hide ${labels[w]}`)}
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-surface"
+                        style={{ color: hidden ? "var(--dim)" : "var(--accent)" }}>
+                        {hidden ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <h3 className="mb-2 mt-5 flex items-center gap-2 font-display text-sm font-black">
+                <CalendarClock className="h-4.5 w-4.5 text-accent" /> {lang === "ar" ? "تاريخ امتحانك (العد التنازلي)" : "Your exam date (countdown)"}
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="date" value={examDate} aria-label={lang === "ar" ? "تاريخ الامتحان" : "Exam date"}
+                  onChange={(e) => { setExamDate(e.target.value); lsSet(`emtehanak.examDate.${userId || "guest"}`, e.target.value); }}
+                  className="rounded-xl border border-line bg-bg px-3 py-2.5 text-sm font-bold text-ink outline-none focus:border-accent" />
+                {examDaysLeft !== null && (
+                  <span className="rounded-full bg-accentsoft px-3 py-1.5 text-xs font-black text-accent">
+                    {examDaysLeft >= 0
+                      ? (lang === "ar" ? `باقي ${nf.format(examDaysLeft)} يوم` : `${examDaysLeft} days left`)
+                      : (lang === "ar" ? "التاريخ عدى — حدّد تاريخ جديد" : "That date passed — pick a new one")}
+                  </span>
+                )}
+                {examDate && (
+                  <button type="button" onClick={() => { setExamDate(""); lsDel(`emtehanak.examDate.${userId || "guest"}`); }}
+                    className="rounded-full border border-line px-3 py-1.5 text-xs font-black text-dim">
+                    {lang === "ar" ? "مسح" : "Clear"}
+                  </button>
+                )}
+              </div>
+              <p className="mt-4 flex items-start gap-1.5 text-xs leading-relaxed text-dim">
+                <Pin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+                {lang === "ar"
+                  ? `عندك ${nf.format(pinnedCards.length)} أداة مثبتة في الرئيسية — اضغط علامة التثبيت على أي أداة في الأقسام أو البحث عشان تثبتها أو تلغي تثبيتها.`
+                  : `You have ${pinnedCards.length} pinned tools on Home — tap the pin on any tool in sections or search to pin or unpin it.`}
+              </p>
+            </section>
+
             <section id="settings-data" className="mt-4 scroll-mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-label={t(lang, "dataSync")}>
               <h2 className="mb-1.5 font-display text-base font-bold">{t(lang, "dataSync")}</h2>
               <p className="text-sm leading-relaxed text-dim">{t(lang, "dataSyncDesc")}</p>
@@ -9570,9 +10016,103 @@ export function App() {
         <AssistantWidget lang={lang} token={token} user={user} />
       )}
 
+      {/* Command search (بحث الأوامر): one tap / Ctrl+K from any tab —
+          fuzzy + synonyms, recents, pinned, voice. */}
+      {commandOpen && (
+        <div className="fixed inset-0 z-[60] bg-black/50 p-3 pt-safe backdrop-blur-sm" role="dialog" aria-modal="true"
+          aria-label={lang === "ar" ? "بحث سريع" : "Quick search"}
+          onClick={() => setCommandOpen(false)}>
+          <div className="anim-command card-premium mx-auto mt-6 flex max-h-[82dvh] w-full max-w-xl flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2 border-b border-line p-3">
+              <Search className="h-5 w-5 shrink-0 text-accent" />
+              <input autoFocus type="text" inputMode="search" value={cmdQuery}
+                onChange={(e) => setCmdQuery(e.target.value)}
+                aria-label={lang === "ar" ? "ابحث عن أي ميزة" : "Search for any feature"}
+                placeholder={lang === "ar" ? "ابحث… كيمياء، شطرنج، بورصة، لغات" : "Search… chemistry, chess, stocks, languages"}
+                className="min-w-0 flex-1 bg-transparent text-base font-bold text-ink outline-none placeholder:font-normal placeholder:text-dim" />
+              <button type="button" aria-label={t(lang, "vsTitle")}
+                onClick={() => { setCommandOpen(false); if (user) setVoiceSearchOpen(true); else setAuthOpen(true); }}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white">
+                <Mic className="h-5 w-5" />
+              </button>
+              <button type="button" aria-label={t(lang, "close")} onClick={() => setCommandOpen(false)}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface2 text-dim">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-3">
+              {cmdQuery ? (
+                searchFeatures(cmdQuery).length > 0 ? (
+                  <div className="flex flex-col gap-2">{searchFeatures(cmdQuery).slice(0, 12).map(featureRow)}</div>
+                ) : (
+                  <div className="p-4 text-center">
+                    <img src={robotWaveImg} alt="" className="anim-mascot mx-auto h-20 w-auto" />
+                    <p className="mt-2 text-sm leading-relaxed text-dim">
+                      {lang === "ar" ? `مفيش نتيجة لـ«${cmdQuery}» — جرّب كلمة أقصر أو اسم مادة.` : `No match for “${cmdQuery}” — try a shorter word or a subject.`}
+                    </p>
+                  </div>
+                )
+              ) : (
+                <>
+                  <div className="mb-3 flex flex-wrap gap-1.5">
+                    {(lang === "ar" ? ["كيمياء", "شطرنج", "لغات", "بورصة", "مريخ", "فيديوهات", "كاميرا", "امتحان"] : ["chemistry", "chess", "languages", "stocks", "Mars", "videos", "camera", "exam"]).map((chip) => (
+                      <button key={chip} type="button" onClick={() => setCmdQuery(chip)}
+                        className="pressable rounded-full bg-accentsoft px-3 py-1.5 text-xs font-black text-accent">{chip}</button>
+                    ))}
+                  </div>
+                  {pinnedCards.length > 0 && (
+                    <>
+                      <p className="mb-2 flex items-center gap-1.5 font-display text-sm font-black text-ink"><Pin className="h-4 w-4 text-accent" fill="currentColor" /> {lang === "ar" ? "المثبتة" : "Pinned"}</p>
+                      <div className="mb-3 flex flex-col gap-2">{pinnedCards.slice(0, 4).map(featureRow)}</div>
+                    </>
+                  )}
+                  {recentCards.length > 0 && (
+                    <>
+                      <p className="mb-2 flex items-center gap-1.5 font-display text-sm font-black text-ink"><Clock className="h-4 w-4 text-accent" /> {lang === "ar" ? "آخر ما استخدمته" : "Recently used"}</p>
+                      <div className="mb-3 flex flex-col gap-2">{recentCards.slice(0, 4).map(featureRow)}</div>
+                    </>
+                  )}
+                  <p className="mb-2 flex items-center gap-1.5 font-display text-sm font-black text-ink"><Wand2 className="h-4 w-4" style={{ color: "var(--gold)" }} /> {lang === "ar" ? "مقترح لك" : "For you"}</p>
+                  <div className="flex flex-col gap-2">{recommendations.map(({ card }) => featureRow(card))}</div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating quick menu (قائمة سريعة عائمة) */}
+      <div className="fixed bottom-24 left-3 z-40 flex flex-col items-start gap-2">
+        {quickOpen && (
+          <nav className="anim-quick card-premium flex flex-col gap-1 rounded-3xl border border-line bg-surface p-2" aria-label={lang === "ar" ? "قائمة سريعة" : "Quick menu"}>
+            {[
+              { icon: Search, label: lang === "ar" ? "بحث سريع" : "Quick search", go: () => { setQuickOpen(false); setCmdQuery(""); setCommandOpen(true); } },
+              { icon: ClipboardList, label: lang === "ar" ? "امتحان" : "Exam", go: () => { setQuickOpen(false); setTab("exams"); } },
+              { icon: Bot, label: lang === "ar" ? "المساعد الذكي" : "Smart assistant", go: () => { const c = featureById.get("assistant"); if (c) openFeature(c); } },
+              { icon: LayoutGrid, label: lang === "ar" ? "كل الأقسام" : "All sections", go: () => { setQuickOpen(false); openSection(null); } },
+              { icon: Sparkles, label: lang === "ar" ? "ميزات متقدمة" : "Advanced features", go: () => { setQuickOpen(false); setAdvancedQuery(""); setAdvancedOpen(true); } },
+              { icon: Palette, label: lang === "ar" ? "تخصيص الموقع" : "Personalise", go: () => { setQuickOpen(false); setTab("settings"); } },
+            ].map((item) => (
+              <button key={item.label} type="button" onClick={item.go}
+                className="pressable flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-start font-display text-sm font-bold text-ink">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accentsoft text-accent"><item.icon className="h-4.5 w-4.5" /></span>
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        )}
+        <button type="button" onClick={() => setQuickOpen((v) => !v)} aria-expanded={quickOpen}
+          aria-label={lang === "ar" ? "قائمة سريعة" : "Quick menu"}
+          className="card-premium pressable flex h-13 w-13 items-center justify-center rounded-full text-white shadow-lg"
+          style={{ background: "linear-gradient(135deg, var(--accent), var(--gold))", height: 52, width: 52 }}>
+          {quickOpen ? <X className="h-6 w-6" /> : <Zap className="h-6 w-6" fill="currentColor" />}
+        </button>
+      </div>
+
       {/* Bottom navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-safe backdrop-blur" aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
-        <div className={`mx-auto grid w-full max-w-2xl ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}>
+      <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-safe" aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
+        <div className={`card-premium mx-auto mb-2.5 grid w-full max-w-2xl rounded-[1.75rem] border border-line bg-surface/95 backdrop-blur ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}>
           {navItems.map((item) => {
             const active = tab === item.id;
             return (
@@ -9581,7 +10121,7 @@ export function App() {
                 className="flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-bold transition active:scale-95"
                 style={{ color: active ? "var(--accent)" : "var(--dim)" }}>
                 <span className="flex h-7 items-center justify-center rounded-full px-3.5 transition-all"
-                  style={active ? { background: "var(--accent-soft)" } : undefined}>
+                  style={active ? { background: "linear-gradient(135deg, var(--accent), var(--gold))", color: "#fff" } : undefined}>
                   <item.icon className="h-5 w-5" />
                 </span>
                 {item.label}

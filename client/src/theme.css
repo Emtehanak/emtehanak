@@ -762,3 +762,49 @@ body {
   .lift-hover { transition: transform 160ms ease, box-shadow 160ms ease; }
   .lift-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.10); }
 }
+
+/* ---- LEGENDARY redesign (2026-12-29): premium design system ----
+   Accent themes, animated hero, depth, skeletons, micro-motion.
+   One system everywhere: Home, sections, search, settings. */
+:root[data-accent="violet"] { --accent:#6d3fc0; --accent-soft:#efe7fb; --on-accent:#fff; }
+:root[data-accent="blue"] { --accent:#1d5fb8; --accent-soft:#e1edfb; --on-accent:#fff; }
+:root[data-accent="rose"] { --accent:#b83a5e; --accent-soft:#fbe7ee; --on-accent:#fff; }
+:root[data-accent="amber"] { --accent:#9a6a0a; --accent-soft:#f7ecd2; --on-accent:#fff; }
+:root[data-theme="dark"][data-accent="violet"] { --accent:#c4a8f5; --accent-soft:#2c2145; --on-accent:#241243; }
+:root[data-theme="dark"][data-accent="blue"] { --accent:#8ab8f5; --accent-soft:#1a2c47; --on-accent:#0b2342; }
+:root[data-theme="dark"][data-accent="rose"] { --accent:#f59ab8; --accent-soft:#3d1e29; --on-accent:#3d0f1e; }
+:root[data-theme="dark"][data-accent="amber"] { --accent:#e8c26a; --accent-soft:#3a2f14; --on-accent:#33230a; }
+
+.card-premium { box-shadow: 0 1px 2px rgba(10,40,32,.05), 0 10px 28px -18px rgba(10,40,32,.35); }
+:root[data-theme="dark"] .card-premium { box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 14px 30px -18px rgba(0,0,0,.8); }
+.pressable { transition: transform 140ms ease, box-shadow 160ms ease; }
+.pressable:active { transform: scale(.985); }
+@media (hover:hover) { .pressable:hover { transform: translateY(-2px); } }
+
+@keyframes hero-pan { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+.hero-aurora {
+  background: linear-gradient(120deg, rgba(6,61,52,.96), rgba(16,52,110,.92), rgba(62,32,120,.94), rgba(120,72,6,.90), rgba(6,61,52,.96));
+  background-size: 280% 280%;
+  animation: hero-pan 16s ease-in-out infinite;
+}
+@keyframes orb-drift { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(-14px,-18px) scale(1.12)} }
+.hero-orb { position:absolute; border-radius:9999px; filter: blur(2px); pointer-events:none; animation: orb-drift 7s ease-in-out infinite; }
+@keyframes sparkle-twinkle { 0%,100%{opacity:.15; transform:scale(.7)} 50%{opacity:.95; transform:scale(1.25)} }
+.hero-sparkle { position:absolute; border-radius:9999px; background:#fff; pointer-events:none; animation: sparkle-twinkle 2.6s ease-in-out infinite; }
+@keyframes mascot-bob { 0%,100%{transform:translateY(0) rotate(-1deg)} 50%{transform:translateY(-8px) rotate(1.5deg)} }
+.anim-mascot { animation: mascot-bob 3.4s ease-in-out infinite; filter: drop-shadow(0 14px 18px rgba(0,0,0,.35)); }
+@keyframes rise-in { from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:translateY(0)} }
+.rise-in { animation: rise-in 420ms cubic-bezier(.25,.8,.35,1) both; }
+@keyframes shimmer { from{background-position:200% 0} to{background-position:-200% 0} }
+.skeleton { border-radius:1rem; background:linear-gradient(100deg,var(--surface-2) 40%,var(--surface) 50%,var(--surface-2) 60%); background-size:200% 100%; animation:shimmer 1.4s linear infinite; }
+@keyframes bar-shine { from{background-position:200% 0} to{background-position:-200% 0} }
+.progress-shine { background-image:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%); background-size:200% 100%; animation:bar-shine 2.2s linear infinite; }
+@keyframes command-in { from{opacity:0; transform:translateY(-14px) scale(.98)} to{opacity:1; transform:translateY(0) scale(1)} }
+.anim-command { animation: command-in 220ms cubic-bezier(.25,.8,.35,1) both; }
+@keyframes quick-pop { from{opacity:0; transform:translateY(10px) scale(.92)} to{opacity:1; transform:translateY(0) scale(1)} }
+.anim-quick { animation: quick-pop 200ms cubic-bezier(.25,.8,.35,1) both; transform-origin: bottom left; }
+.tile-watermark { position:absolute; inset-inline-end:-14px; bottom:-18px; opacity:.13; transform:rotate(-12deg); pointer-events:none; }
+.glass-chip { background:rgba(255,255,255,.18); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.28); }
+@media (prefers-reduced-motion: reduce) {
+  .hero-aurora,.hero-orb,.hero-sparkle,.anim-mascot,.rise-in,.skeleton,.progress-shine,.anim-command,.anim-quick { animation:none; }
+}
