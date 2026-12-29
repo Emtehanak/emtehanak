@@ -10,12 +10,12 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
-ArrowDown, ArrowUp, Atom, AudioLines, CalendarClock, Command, EyeOff, GripVertical, LayoutDashboard, Pin, Target, Wand2, Ban, BarChart3, Bell, Binoculars, Bird, Blocks, Bone, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronDown, ChevronLeft, ChevronRight,
-CircuitBoard, Clapperboard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, Dices, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
-Gauge, Hand, Headphones, Heart, Hexagon, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, Layers, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
-Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Podcast, Sigma, Sprout,
-Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, ScanSearch, Search, ScrollText, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, ShieldPlus, Sparkles, Speech, SpellCheck, Star, Sun, Timer,
-ThermometerSun, TrafficCone, TrainFront, Fish, FerrisWheel, Flag, Snowflake, Ship, Dam, Wind, Trash2, TrendingUp, Triangle, Trophy, Type, Upload, UserRound, Users, Volume2, Vote, Wallet, Waves, X, Zap, Volleyball, Ambulance, Shirt, PawPrint, Orbit, Pyramid, TreePalm, Biohazard, Drama, Car, Briefcase, Gavel, Music, Stethoscope, Tractor,
+  ArrowDown, ArrowUp, Atom, AudioLines, CalendarClock, Command, EyeOff, GripVertical, LayoutDashboard, Pin, Target, Wand2, Ban, BarChart3, Bell, Binoculars, Bird, Blocks, Bone, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronDown, ChevronLeft, ChevronRight,
+  CircuitBoard, Clapperboard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, Dices, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
+  Gauge, Hand, Headphones, Heart, Hexagon, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, Layers, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
+  Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Podcast, Sigma, Sprout,
+  Moon, MoonStar, Mountain, Network, NotebookPen, Palette, PenLine, Pencil, Play, Plus, Rocket, RotateCcw, Ruler, ScanSearch, Search, ScrollText, Settings as SettingsIcon, Share2, ShieldAlert, ShieldCheck, ShieldPlus, Sparkles, Speech, SpellCheck, Star, Sun, Timer,
+  ThermometerSun, TrafficCone, TrainFront, Fish, FerrisWheel, Flag, Snowflake, Ship, Dam, Wind, Trash2, TrendingUp, Triangle, Trophy, Type, Upload, UserRound, Users, Volume2, Vote, Wallet, Waves, X, Zap, Volleyball, Ambulance, Shirt, PawPrint, Orbit, Pyramid, TreePalm, Biohazard, Drama, Car, Briefcase, Gavel, Music, Stethoscope, Tractor,
 } from "lucide-react";
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
 import { QuestsScreen, SocialScreen, TournamentScreen } from "./Social";
@@ -159,6 +159,54 @@ import { StoryWorkshopScreen } from "./StoryWorkshop";
 import { ColorMixLabScreen } from "./ColorMixLab";
 import { SpeedReadingScreen } from "./SpeedReading";
 import { SignLanguageScreen } from "./SignLanguage";
+import { CrosswordScreen } from "./Crossword";
+import { VolcanoQuakeScreen } from "./VolcanoQuake";
+import { SentenceBuilderScreen } from "./SentenceBuilder";
+import { CountryGuessScreen } from "./CountryGuess";
+import { WordBuilderScreen } from "./WordBuilder";
+import { ChessPuzzlesScreen } from "./ChessPuzzles";
+import { EgyptAtlasScreen } from "./EgyptAtlas";
+import { VoiceSearchScreen, type VoiceQuestionHit } from "./VoiceSearch";
+import { OralExamScreen } from "./OralExam";
+import { SmartNotesScreen } from "./SmartNotes";
+import { RecitationScreen } from "./Recitation";
+import { LessonDialogueScreen } from "./LessonDialogue";
+import { AnnouncementCard, AnnouncementsScreen } from "./Announcements";
+import { CommunityScreen } from "./Community";
+import { AnalyticsSection } from "./Analytics";
+import { RankBadge, type RankTier } from "./Rank";
+import { AdminBadge } from "./AdminBadge";
+import { AdminPlus, PlusRuntime, SettingsPlus } from "./SettingsAdminPlus";
+import { AudioExplainButton } from "./AudioExplain";
+import { InteractiveExamScreen, type IxResult } from "./InteractiveExam";
+import { ReadQuestionButton } from "./ReadQuestion";
+import { useAntiCheatGuard, type CheatKind } from "./antiCheat";
+import { LabScreen } from "./Lab";
+import { ShareCardModal } from "./ShareCard";
+import { AchievementProfileScreen } from "./AchievementProfile";
+import { ProgressReportScreen } from "./ProgressReport";
+import { CertificateVerifyBox } from "./CertQr";
+import { profileStyleOf } from "./profileStyles";
+import { api, type ApiRequest, type ApiResponse } from "./api";
+import { isStaticEdition } from "./edition";
+import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
+import type { Actions } from "../../server/src/actions";
+import {
+  GRADE_SUBJECTS, STAGES, bankSizeOf, gradeName, stageName, stageQuestionCount,
+  subjectName, t, type Lang, type StageId,
+} from "./i18n";
+import worldMapImg from "./assets/world-map.webp";
+import logoImg from "./assets/logo.webp";
+import robotWaveImg from "./assets/robot-wave.webp";
+import primImg from "./assets/prim.jpg";
+import prepImg from "./assets/prep.jpg";
+import secImg from "./assets/sec.jpg";
+import illusShapes from "./assets/illus/illus-shapes.webp";
+import illusAnimals from "./assets/illus/illus-animals.webp";
+import illusPlant from "./assets/illus/illus-plant.webp";
+import illusSolar from "./assets/illus/illus-solar.webp";
+import illusCounting from "./assets/illus/illus-counting.webp";
+import illusWater from "./assets/illus/illus-water.webp";
 // Advanced-feature screens are lazy-loaded (30 screens): first
 // paint never pays for tools the student has not opened yet.
 const AudioLibraryScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.AudioLibraryScreen })));
@@ -191,58 +239,6 @@ const ScienceDetectiveScreen = lazy(() => import("./Legendary3").then((m) => ({ 
 const SmartFarmerScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.SmartFarmerScreen })));
 const TheatreDirectorScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.TheatreDirectorScreen })));
 const VirtualDoctorScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.VirtualDoctorScreen })));
-import { CrosswordScreen } from "./Crossword";
-import { VolcanoQuakeScreen } from "./VolcanoQuake";
-import { SentenceBuilderScreen } from "./SentenceBuilder";
-import { CountryGuessScreen } from "./CountryGuess";
-import { WordBuilderScreen } from "./WordBuilder";
-import { ChessPuzzlesScreen } from "./ChessPuzzles";
-import { EgyptAtlasScreen } from "./EgyptAtlas";
-import { VoiceSearchScreen, type VoiceQuestionHit } from "./VoiceSearch";
-import { OralExamScreen } from "./OralExam";
-import { SmartNotesScreen } from "./SmartNotes";
-import { RecitationScreen } from "./Recitation";
-import { LessonDialogueScreen } from "./LessonDialogue";
-import { AnnouncementCard, AnnouncementsScreen } from "./Announcements";
-import { CommunityScreen } from "./Community";
-import { AnalyticsSection } from "./Analytics";
-import { RankBadge, type RankTier } from "./Rank";
-import { AdminBadge } from "./AdminBadge";
-import { AudioExplainButton } from "./AudioExplain";
-import { InteractiveExamScreen, type IxResult } from "./InteractiveExam";
-import { ReadQuestionButton } from "./ReadQuestion";
-import { useAntiCheatGuard, type CheatKind } from "./antiCheat";
-import { LabScreen } from "./Lab";
-import { ShareCardModal } from "./ShareCard";
-import { AchievementProfileScreen } from "./AchievementProfile";
-import { ProgressReportScreen } from "./ProgressReport";
-import { CertificateVerifyBox } from "./CertQr";
-import { profileStyleOf } from "./profileStyles";
-import { api, type ApiRequest, type ApiResponse } from "./api";
-import { isStaticEdition } from "./edition";
-import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
-import type { Actions } from "../../server/src/actions";
-import {
-GRADE_SUBJECTS, STAGES, bankSizeOf, gradeName, stageName, stageQuestionCount,
-subjectName, t, type Lang, type StageId,
-} from "./i18n";
-import bannerImg from "./assets/banner.jpg";
-import worldMapImg from "./assets/world-map.webp";
-import egyptAtlasImg from "./assets/egypt-atlas.webp";
-import humanBodyImg from "./assets/human-body.webp";
-import tripSpaceImg from "./assets/trip-space.webp";
-import tripGizaImg from "./assets/trip-giza.webp";
-import logoImg from "./assets/logo.webp";
-import robotWaveImg from "./assets/robot-wave.webp";
-import primImg from "./assets/prim.jpg";
-import prepImg from "./assets/prep.jpg";
-import secImg from "./assets/sec.jpg";
-import illusShapes from "./assets/illus/illus-shapes.webp";
-import illusAnimals from "./assets/illus/illus-animals.webp";
-import illusPlant from "./assets/illus/illus-plant.webp";
-import illusSolar from "./assets/illus/illus-solar.webp";
-import illusCounting from "./assets/illus/illus-counting.webp";
-import illusWater from "./assets/illus/illus-water.webp";
 // Languages section is lazy-loaded: its dictionary data (11 languages,
 // 74098 words each, Hindi 63739) is several MB and must not weigh down first load.
 const LanguagesScreen = lazy(() =>
@@ -747,18 +743,44 @@ function ExamScreen({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {remaining !== null && (
-            <span
-              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-sm font-bold"
-              style={remaining <= 60
-                ? { background: "var(--bad-soft)", color: "var(--bad)" }
-                : { background: "var(--gold-soft)", color: "var(--gold)" }}
-              aria-label={t(lang, "timeLeft")}
-            >
-              <Timer className="h-4 w-4" />
-              {fmtClock(remaining)}
-            </span>
-          )}
+          {remaining !== null && (() => {
+            const timerStyle = (() => { try { return localStorage.getItem("emtehanak.plus.timerStyle") ?? "pill"; } catch { return "pill"; } })();
+            const urgent = remaining <= 60;
+            const totalSec = session.timeLimitSec && session.timeLimitSec > 0 ? session.timeLimitSec : Math.max(remaining, 1);
+            const frac = Math.max(0, Math.min(1, remaining / totalSec));
+            if (timerStyle === "ring") {
+              return (
+                <span className="relative flex h-12 w-12 items-center justify-center rounded-full font-display text-[11px] font-black"
+                  style={{ background: `conic-gradient(${urgent ? "var(--bad)" : "var(--gold)"} ${frac * 360}deg, var(--surface2) 0deg)` }}
+                  aria-label={t(lang, "timeLeft")}>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface">{fmtClock(remaining)}</span>
+                </span>
+              );
+            }
+            if (timerStyle === "digits") {
+              return (
+                <span className="font-display text-2xl font-black tabular-nums"
+                  style={{ color: urgent ? "var(--bad)" : "var(--gold)" }} aria-label={t(lang, "timeLeft")}>
+                  {fmtClock(remaining)}
+                </span>
+              );
+            }
+            return (
+              <span className="flex flex-col gap-1" aria-label={t(lang, "timeLeft")}>
+                <span className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-sm font-bold"
+                  style={urgent ? { background: "var(--bad-soft)", color: "var(--bad)" } : { background: "var(--gold-soft)", color: "var(--gold)" }}>
+                  <Timer className="h-4 w-4" />
+                  {fmtClock(remaining)}
+                </span>
+                {timerStyle === "bar" && (
+                  <span className="block h-1.5 w-full overflow-hidden rounded-full bg-surface2">
+                    <span className="block h-full rounded-full transition-all duration-500"
+                      style={{ width: `${frac * 100}%`, background: urgent ? "var(--bad)" : "var(--gold)" }} />
+                  </span>
+                )}
+              </span>
+            );
+          })()}
           <ThemeToggleButton theme={theme} lang={lang} onToggle={onToggleTheme} />
           <button
             type="button"
@@ -9616,6 +9638,7 @@ export function App() {
                 { id: "settings-appearance", label: t(lang, "appearance") },
                 { id: "settings-personalise", label: lang === "ar" ? "تخصيص" : "Personalise" },
                 { id: "settings-data", label: t(lang, "dataSync") },
+                { id: "settings-plus", label: lang === "ar" ? "متقدمة ✨" : "Advanced ✨" },
               ].map((chip) => (
                 <button key={chip.id} type="button"
                   onClick={() => document.getElementById(chip.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -10117,6 +10140,10 @@ export function App() {
               </div>
             </section>
 
+            <div id="settings-plus" className="scroll-mt-4">
+              <SettingsPlus lang={lang} token={token} userId={user?.id ?? 0} />
+            </div>
+
             <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-label={t(lang, "aboutTitle")}>
               <h2 className="mb-1.5 flex items-center gap-2 font-display text-base font-bold">
                 <img src={logoImg} alt="" className="h-7 w-7 shrink-0 rounded-[24%] ring-1 ring-black/10" /> {t(lang, "aboutTitle")}
@@ -10141,6 +10168,7 @@ export function App() {
               </div>
             </section>
             <AdminPanel lang={lang} token={token} meId={user.id} onOpenAttempt={(id) => setReviewAttemptId(id)} />
+            <AdminPlus lang={lang} token={token} />
           </div>
         )}
       </main>
@@ -10148,6 +10176,7 @@ export function App() {
       {/* Floating smart-assistant robot (Messenger-style chat bubble):
           signed-in students can ask for an explanation from any tab
           without leaving the screen they are on. */}
+      <PlusRuntime lang={lang} userId={user?.id ?? 0} />
       {token && user && (
         <AssistantWidget lang={lang} token={token} user={user} />
       )}

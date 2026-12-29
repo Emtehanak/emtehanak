@@ -1045,3 +1045,14 @@ canvas,svg[role="img"]{border-radius:1.25rem}
 details{border-radius:1.4rem}
 summary{font-family:var(--font-display);font-weight:900}
 .trophy-hall .text-ink{color:#fff!important}.trophy-hall .text-dim{color:#dbeafe!important}
+
+/* Settings-plus (الإعدادات المتقدمة): accessibility / reading / focus /
+   data-saver modes toggled from Settings, applied app-wide. */
+:root.plus-contrast{--dim:color-mix(in srgb,var(--text) 78%,transparent);--border:color-mix(in srgb,var(--text) 42%,transparent)}
+:root.plus-contrast body{font-weight:500}
+:root.plus-reduce-motion *, :root.plus-reduce-motion *::before, :root.plus-reduce-motion *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important;scroll-behavior:auto!important}
+:root.plus-dyslexia body{letter-spacing:.04em;word-spacing:.12em;line-height:1.9}
+:root.plus-dyslexia p,:root.plus-dyslexia li{text-align:start}
+:root.plus-data-saver .world-hero-img,:root.plus-data-saver .hero-aurora{display:none!important}
+:root.plus-data-saver img{filter:saturate(.85)}
+:root.plus-focus .anim-bot-float{display:none!important}

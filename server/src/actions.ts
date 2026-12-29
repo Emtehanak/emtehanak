@@ -442,6 +442,59 @@ async function requireAdmin(ctx: Ctx, token: string | undefined | null): Promise
   return user;
 }
 
+
+// ---------- admin-plus (الإدارة المتقدمة): control / audit / scheduler ----------
+// Platform control, the admin audit log and scheduled announcements live
+// as JSON in the settings table under admin.* keys. getSettings filters
+// those keys out and saveSettings refuses them, so only the admin-guarded
+// actions below can read or write them.
+interface AdminControl { maintenanceOn: boolean; maintenanceText: string; featured: string[] }
+interface AdminAuditEntry { at: number; adminName: string; action: string; detail: string }
+interface ScheduledAnnouncement {
+  id: number; kind: "announcement" | "contest"; title: string; body: string;
+  prize: string | null; targetGrade: string | null; endsAt: number | null;
+  publishAt: number; createdByUserId: number;
+}
+const blankControl = (): AdminControl => ({ maintenanceOn: false, maintenanceText: "", featured: [] });
+
+async function readAdminJson<T>(ctx: Ctx, key: string, fallback: T): Promise<T> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select().from(schema.settings).where(eq(schema.settings.key, key)).limit(1);
+  const raw = rows[0]?.value;
+  if (!raw) return fallback;
+  try { return JSON.parse(raw) as T; } catch { return fallback; }
+}
+async function writeAdminJson(ctx: Ctx, key: string, value: unknown): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  const raw = JSON.stringify(value).slice(0, 20000);
+  await db.insert(schema.settings).values({ key, value: raw })
+    .onConflictDoUpdate({ target: schema.settings.key, set: { value: raw } });
+}
+async function logAdminAudit(ctx: Ctx, admin: UserRow, action: string, detail: string): Promise<void> {
+  const log = await readAdminJson<AdminAuditEntry[]>(ctx, "admin.audit", []);
+  log.unshift({ at: Date.now(), adminName: admin.name, action, detail: detail.slice(0, 200) });
+  await writeAdminJson(ctx, "admin.audit", log.slice(0, 100));
+}
+/** Publishes every scheduled announcement whose time has come. */
+async function materializeScheduled(ctx: Ctx): Promise<ScheduledAnnouncement[]> {
+  const scheduled = await readAdminJson<ScheduledAnnouncement[]>(ctx, "admin.scheduled", []);
+  const now = Date.now();
+  const due = scheduled.filter((a) => a.publishAt <= now);
+  if (due.length === 0) return scheduled;
+  const db = ctx.db<typeof schema>();
+  for (const a of due) {
+    await db.insert(schema.announcements).values({
+      kind: a.kind, title: a.title, body: a.body, prize: a.prize,
+      targetGrade: a.targetGrade,
+      endsAt: a.endsAt ? new Date(a.endsAt) : null,
+      createdByUserId: a.createdByUserId,
+    });
+  }
+  const rest = scheduled.filter((a) => a.publishAt > now);
+  await writeAdminJson(ctx, "admin.scheduled", rest);
+  return rest;
+}
+
 // ---------- session / ownership helpers ----------
 
 async function userForToken(ctx: Ctx, token: string | undefined | null): Promise<UserRow | null> {
@@ -5456,7 +5509,7 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const rows = await db.select().from(schema.settings);
       const values: Record<string, string> = {};
-      for (const row of rows) values[row.key] = row.value;
+      for (const row of rows) if (!row.key.startsWith("admin.")) values[row.key] = row.value;
       return { values };
     },
   }),
@@ -5473,6 +5526,7 @@ export const Actions = {
     async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
       const db = ctx.db<typeof schema>();
       for (const [key, value] of Object.entries(args.values)) {
+        if (key.startsWith("admin.")) continue;
         await db
           .insert(schema.settings)
           .values({ key, value })
@@ -8184,6 +8238,300 @@ export const Actions = {
           userName: r.userId !== null ? (nameOf.get(r.userId) ?? null) : null,
         })),
       };
+    },
+  }),
+
+
+  // ================= admin-plus (10 new admin features) =================
+
+  adminInsights: defineAction({
+    description:
+      "Admin only: the advanced admin dashboard in one call — live activity feed (newest sign-ups, attempts and game results), 14-day growth (new accounts + attempts per day), top students by points, per-subject attempts/accuracy, the weakest questions (most-missed, from real attempt detail), content-health counts, the admin audit log, scheduled announcements and the platform control state (maintenance banner + featured tools). Non-admins get isAdmin=false and empty lists.",
+    request: z.object({ token: z.string().min(10).max(120) }),
+    response: z.object({
+      isAdmin: z.boolean(),
+      feed: z.array(z.object({ kind: z.string(), text: z.string(), at: z.number() })),
+      growth: z.array(z.object({ day: z.string(), users: z.number(), attempts: z.number() })),
+      topStudents: z.array(z.object({ name: z.string(), grade: z.string().nullable(), points: z.number(), exams: z.number(), accuracy: z.number() })),
+      subjects: z.array(z.object({ subject: z.string(), attempts: z.number(), accuracy: z.number() })),
+      weakQuestions: z.array(z.object({ q: z.string(), subject: z.string(), seen: z.number(), wrong: z.number() })),
+      health: z.object({ users: z.number(), attempts: z.number(), gameResults: z.number(), announcements: z.number(), facts: z.number(), contests: z.number(), cheatAttempts: z.number() }),
+      audit: z.array(z.object({ at: z.number(), adminName: z.string(), action: z.string(), detail: z.string() })),
+      scheduled: z.array(z.object({ id: z.number(), kind: z.string(), title: z.string(), publishAt: z.number(), targetGrade: z.string().nullable() })),
+      control: z.object({ maintenanceOn: z.boolean(), maintenanceText: z.string(), featured: z.array(z.string()) }),
+    }),
+    async handler(ctx, args) {
+      const empty = {
+        isAdmin: false, feed: [], growth: [], topStudents: [], subjects: [], weakQuestions: [],
+        health: { users: 0, attempts: 0, gameResults: 0, announcements: 0, facts: 0, contests: 0, cheatAttempts: 0 },
+        audit: [], scheduled: [], control: blankControl(),
+      };
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return empty;
+      const scheduled = await materializeScheduled(ctx);
+      const db = ctx.db<typeof schema>();
+      const [userRows, attemptRows, gameRows, annRows, factRows, cheatRows] = await Promise.all([
+        db.select().from(schema.users).orderBy(desc(schema.users.id)),
+        db.select().from(schema.attempts).orderBy(desc(schema.attempts.id)),
+        db.select().from(schema.gameResults).orderBy(desc(schema.gameResults.id)).limit(5000),
+        db.select({ id: schema.announcements.id, kind: schema.announcements.kind }).from(schema.announcements),
+        db.select({ id: schema.curriculumFacts.id }).from(schema.curriculumFacts),
+        db.select({ id: schema.cheatEvents.id }).from(schema.cheatEvents),
+      ]);
+      const nameOf = new Map(userRows.map((u) => [u.id, u.name]));
+      const feed = [
+        ...userRows.slice(0, 8).map((u) => ({ kind: "user", text: u.name, at: u.createdAt.getTime() })),
+        ...attemptRows.slice(0, 12).map((a) => ({
+          kind: "attempt",
+          text: `${a.userId !== null ? (nameOf.get(a.userId) ?? "") : ""} · ${a.subject} · ${a.correct}/${a.total}`,
+          at: a.createdAt.getTime(),
+        })),
+        ...gameRows.slice(0, 8).map((g) => ({
+          kind: "game",
+          text: `${g.userId !== null ? (nameOf.get(g.userId) ?? "") : ""} · ${g.gameType} · ${g.points}`,
+          at: g.createdAt.getTime(),
+        })),
+      ].sort((a, b) => b.at - a.at).slice(0, 20);
+      const growth: { day: string; users: number; attempts: number }[] = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000);
+        const day = d.toISOString().slice(0, 10);
+        growth.push({
+          day,
+          users: userRows.filter((u) => u.createdAt.toISOString().slice(0, 10) === day).length,
+          attempts: attemptRows.filter((a) => a.createdAt.toISOString().slice(0, 10) === day).length,
+        });
+      }
+      const pointsOf = new Map<number, number>();
+      for (const g of gameRows) if (g.userId !== null) pointsOf.set(g.userId, (pointsOf.get(g.userId) ?? 0) + g.points);
+      const examsOf = new Map<number, { n: number; correct: number; total: number }>();
+      for (const a of attemptRows) {
+        if (a.userId === null) continue;
+        const cur = examsOf.get(a.userId) ?? { n: 0, correct: 0, total: 0 };
+        cur.n += 1; cur.correct += a.correct; cur.total += a.total;
+        examsOf.set(a.userId, cur);
+      }
+      const topStudents = userRows
+        .filter((u) => u.role === "student")
+        .map((u) => {
+          const e = examsOf.get(u.id) ?? { n: 0, correct: 0, total: 0 };
+          return {
+            name: u.name, grade: u.grade, points: pointsOf.get(u.id) ?? 0, exams: e.n,
+            accuracy: e.total > 0 ? Math.round((e.correct / e.total) * 1000) / 10 : 0,
+          };
+        })
+        .sort((a, b) => b.points - a.points).slice(0, 10);
+      const subjMap = new Map<string, { attempts: number; correct: number; total: number }>();
+      for (const a of attemptRows) {
+        const cur = subjMap.get(a.subject) ?? { attempts: 0, correct: 0, total: 0 };
+        cur.attempts += 1; cur.correct += a.correct; cur.total += a.total;
+        subjMap.set(a.subject, cur);
+      }
+      const subjects = [...subjMap.entries()]
+        .map(([subject, v]) => ({ subject, attempts: v.attempts, accuracy: v.total > 0 ? Math.round((v.correct / v.total) * 1000) / 10 : 0 }))
+        .sort((a, b) => b.attempts - a.attempts).slice(0, 12);
+      const weakMap = new Map<string, { q: string; subject: string; seen: number; wrong: number }>();
+      for (const a of attemptRows.slice(0, 400)) {
+        let detail: { q?: unknown; answer?: unknown; chosen?: unknown }[] = [];
+        try { const parsed: unknown = JSON.parse(a.detail); if (Array.isArray(parsed)) detail = parsed as typeof detail; } catch { /* skip */ }
+        for (const item of detail) {
+          if (typeof item.q !== "string" || typeof item.answer !== "number") continue;
+          const key = `${a.subject}|${item.q}`;
+          const cur = weakMap.get(key) ?? { q: item.q.slice(0, 160), subject: a.subject, seen: 0, wrong: 0 };
+          cur.seen += 1;
+          if (item.chosen !== item.answer) cur.wrong += 1;
+          weakMap.set(key, cur);
+        }
+      }
+      const weakQuestions = [...weakMap.values()]
+        .filter((w) => w.wrong > 0)
+        .sort((a, b) => b.wrong / Math.max(1, b.seen) - a.wrong / Math.max(1, a.seen) || b.wrong - a.wrong)
+        .slice(0, 10);
+      const [audit, control] = await Promise.all([
+        readAdminJson<AdminAuditEntry[]>(ctx, "admin.audit", []),
+        readAdminJson<AdminControl>(ctx, "admin.control", blankControl()),
+      ]);
+      return {
+        isAdmin: true, feed, growth, topStudents, subjects, weakQuestions,
+        health: {
+          users: userRows.length, attempts: attemptRows.length, gameResults: gameRows.length,
+          announcements: annRows.length, facts: factRows.length,
+          contests: annRows.filter((a) => a.kind === "contest").length,
+          cheatAttempts: cheatRows.length,
+        },
+        audit: audit.slice(0, 30),
+        scheduled: scheduled.map((a) => ({ id: a.id, kind: a.kind, title: a.title, publishAt: a.publishAt, targetGrade: a.targetGrade })),
+        control: { maintenanceOn: Boolean(control.maintenanceOn), maintenanceText: String(control.maintenanceText ?? ""), featured: Array.isArray(control.featured) ? control.featured.slice(0, 12) : [] },
+      };
+    },
+  }),
+
+  adminBulkPoints: defineAction({
+    description:
+      "Admin only: grants (positive amount) or deducts (negative) points for a whole segment at once — every account matching the role and/or grade filter (null = all) — as one 'admin' row per account in the shared points pool, so levels, ranks and leaderboards move at once. Banned accounts are skipped. Returns how many accounts were affected. Logged in the admin audit log.",
+    request: z.object({
+      token: z.string().min(10).max(120),
+      role: z.enum(["student", "parent", "teacher", "admin"]).nullable(),
+      grade: z.string().max(20).nullable(),
+      amount: z.number().int().min(-10000).max(10000),
+    }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable(), affected: z.number() }),
+    async handler(ctx, args) {
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return { ok: false, error: "unauthorized", affected: 0 };
+      if (args.amount === 0) return { ok: false, error: "invalid_amount", affected: 0 };
+      const db = ctx.db<typeof schema>();
+      const userRows = await db.select().from(schema.users);
+      const targets = userRows.filter((u) =>
+        !u.bannedAt &&
+        (args.role === null || u.role === args.role) &&
+        (args.grade === null || u.grade === args.grade));
+      const today = new Date().toISOString().slice(0, 10);
+      for (const u of targets) {
+        await db.insert(schema.gameResults).values({
+          userId: u.id, gameType: "admin", bankId: "admin", stage: u.stage ?? "",
+          grade: u.grade ?? "", subject: "admin", points: args.amount,
+          correct: 0, total: 0, durationSec: 0, localDate: today,
+        });
+      }
+      await logAdminAudit(ctx, admin, "bulk_points", `${args.amount} × ${targets.length} (${args.role ?? "all"}/${args.grade ?? "all"})`);
+      ctx.invalidateQueries();
+      return { ok: true, error: null, affected: targets.length };
+    },
+  }),
+
+  adminExportUsers: defineAction({
+    description:
+      "Admin only: exports the accounts matching a role/grade segment (null = all) with their activity totals (exams, accuracy, points, usage minutes) so the panel can download them as CSV. Logged in the admin audit log.",
+    request: z.object({
+      token: z.string().min(10).max(120),
+      role: z.enum(["student", "parent", "teacher", "admin"]).nullable(),
+      grade: z.string().max(20).nullable(),
+    }),
+    response: z.object({
+      ok: z.boolean(),
+      users: z.array(z.object({
+        name: z.string(), identifier: z.string(), role: z.string(),
+        stage: z.string().nullable(), grade: z.string().nullable(),
+        exams: z.number(), accuracy: z.number(), points: z.number(),
+        usageMinutes: z.number(), joinedAt: z.string(), banned: z.boolean(),
+      })),
+    }),
+    async handler(ctx, args) {
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return { ok: false, users: [] };
+      const db = ctx.db<typeof schema>();
+      const [userRows, attemptRows, gameRows, usageRows] = await Promise.all([
+        db.select().from(schema.users).orderBy(desc(schema.users.id)),
+        db.select().from(schema.attempts),
+        db.select().from(schema.gameResults).limit(20000),
+        db.select().from(schema.usageMinutes),
+      ]);
+      const agg = new Map<number, { exams: number; correct: number; total: number; points: number; usage: number }>();
+      const bump = (id: number | null) => {
+        if (id === null) return null;
+        const cur = agg.get(id) ?? { exams: 0, correct: 0, total: 0, points: 0, usage: 0 };
+        agg.set(id, cur);
+        return cur;
+      };
+      for (const a of attemptRows) { const c = bump(a.userId); if (c) { c.exams += 1; c.correct += a.correct; c.total += a.total; } }
+      for (const g of gameRows) { const c = bump(g.userId); if (c) c.points += g.points; }
+      for (const u of usageRows) { const c = bump(u.userId); if (c) c.usage += u.minutes; }
+      const users = userRows
+        .filter((u) => (args.role === null || u.role === args.role) && (args.grade === null || u.grade === args.grade))
+        .slice(0, 1000)
+        .map((u) => {
+          const c = agg.get(u.id) ?? { exams: 0, correct: 0, total: 0, points: 0, usage: 0 };
+          return {
+            name: u.name, identifier: u.identifier, role: u.role, stage: u.stage, grade: u.grade,
+            exams: c.exams, accuracy: c.total > 0 ? Math.round((c.correct / c.total) * 1000) / 10 : 0,
+            points: c.points, usageMinutes: c.usage, joinedAt: u.createdAt.toISOString(), banned: Boolean(u.bannedAt),
+          };
+        });
+      await logAdminAudit(ctx, admin, "export_users", `${users.length} (${args.role ?? "all"}/${args.grade ?? "all"})`);
+      return { ok: true, users };
+    },
+  }),
+
+  adminSetPlatformControl: defineAction({
+    description:
+      "Admin only: sets the platform control state — the maintenance banner (on/off + its text, shown to every visitor) and the featured-tools list (shown as a highlighted strip). Logged in the admin audit log.",
+    request: z.object({
+      token: z.string().min(10).max(120),
+      maintenanceOn: z.boolean(),
+      maintenanceText: z.string().max(300),
+      featured: z.array(z.string().min(1).max(60)).max(12),
+    }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
+    async handler(ctx, args) {
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return { ok: false, error: "unauthorized" };
+      await writeAdminJson(ctx, "admin.control", {
+        maintenanceOn: args.maintenanceOn, maintenanceText: args.maintenanceText.trim(), featured: args.featured,
+      } satisfies AdminControl);
+      await logAdminAudit(ctx, admin, "platform_control", `maintenance=${args.maintenanceOn ? "on" : "off"} featured=${args.featured.length}`);
+      ctx.invalidateQueries();
+      return { ok: true, error: null };
+    },
+  }),
+
+  getPlatformBanner: defineAction({
+    description:
+      "Returns the public platform banner state set by the admin: whether the maintenance banner is on (with its text) and the featured-tools list. Safe for signed-out visitors.",
+    request: z.object({}),
+    response: z.object({ maintenanceOn: z.boolean(), maintenanceText: z.string(), featured: z.array(z.string()) }),
+    async handler(ctx) {
+      const control = await readAdminJson<AdminControl>(ctx, "admin.control", blankControl());
+      return {
+        maintenanceOn: Boolean(control.maintenanceOn),
+        maintenanceText: String(control.maintenanceText ?? ""),
+        featured: Array.isArray(control.featured) ? control.featured.slice(0, 12) : [],
+      };
+    },
+  }),
+
+  adminScheduleAnnouncement: defineAction({
+    description:
+      "Admin only: schedules an announcement or contest to publish itself at a future time (publishAt, epoch ms). When the time comes it is materialized into a real announcement the next time announcements are read. Logged in the admin audit log.",
+    request: z.object({
+      token: z.string().min(10).max(120),
+      kind: z.enum(["announcement", "contest"]),
+      title: z.string().trim().min(1).max(160),
+      body: z.string().trim().min(1).max(2000),
+      prize: z.string().max(200).nullable(),
+      targetGrade: z.string().max(20).nullable(),
+      publishAt: z.number().int().positive(),
+    }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable(), id: z.number().nullable() }),
+    async handler(ctx, args) {
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return { ok: false, error: "unauthorized", id: null };
+      const scheduled = await readAdminJson<ScheduledAnnouncement[]>(ctx, "admin.scheduled", []);
+      const id = Date.now();
+      scheduled.push({
+        id, kind: args.kind, title: args.title, body: args.body, prize: args.prize,
+        targetGrade: args.targetGrade, endsAt: null, publishAt: args.publishAt,
+        createdByUserId: admin.id,
+      });
+      await writeAdminJson(ctx, "admin.scheduled", scheduled.slice(-50));
+      await logAdminAudit(ctx, admin, "schedule_announcement", args.title);
+      ctx.invalidateQueries();
+      return { ok: true, error: null, id };
+    },
+  }),
+
+  adminCancelScheduled: defineAction({
+    description: "Admin only: cancels one scheduled announcement before it publishes. Logged in the admin audit log.",
+    request: z.object({ token: z.string().min(10).max(120), id: z.number().int().positive() }),
+    response: z.object({ ok: z.boolean(), error: z.string().nullable() }),
+    async handler(ctx, args) {
+      const admin = await requireAdmin(ctx, args.token);
+      if (!admin) return { ok: false, error: "unauthorized" };
+      const scheduled = await readAdminJson<ScheduledAnnouncement[]>(ctx, "admin.scheduled", []);
+      await writeAdminJson(ctx, "admin.scheduled", scheduled.filter((a) => a.id !== args.id));
+      await logAdminAudit(ctx, admin, "cancel_scheduled", String(args.id));
+      ctx.invalidateQueries();
+      return { ok: true, error: null };
     },
   }),
 
@@ -11010,6 +11358,7 @@ export const Actions = {
     async handler(ctx, args) {
       const user = await userForToken(ctx, args.token);
       if (!user) return { ok: false, items: [] };
+      await materializeScheduled(ctx);
       const db = ctx.db<typeof schema>();
       const rows = await db.select().from(schema.announcements).orderBy(desc(schema.announcements.id)).limit(100);
       const visible = user.role === "student"

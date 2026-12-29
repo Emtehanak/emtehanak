@@ -516,6 +516,12 @@ interface StoredCheatEvent {
   kind: "tab_switch" | "window_blur";
   createdAt: string;
 }
+interface AdminControlState { maintenanceOn: boolean; maintenanceText: string; featured: string[] }
+interface AdminAuditEntry { at: number; adminName: string; action: string; detail: string }
+interface ScheduledAnnouncement {
+  id: number; kind: "announcement" | "contest"; title: string; body: string;
+  prize: string | null; targetGrade: string | null; publishAt: number;
+}
 interface AdminStore {
   overrides: Record<string, AdminOverride>;
   bans: Record<string, AdminBan>;
@@ -523,6 +529,9 @@ interface AdminStore {
   announcementEntries: Record<string, string[]>;
   links: Record<string, string[]>;
   cheat: Record<string, StoredCheatEvent[]>;
+  control: AdminControlState;
+  audit: AdminAuditEntry[];
+  scheduled: ScheduledAnnouncement[];
 }
 
 const blankAdminStore = (): AdminStore => ({
@@ -532,7 +541,27 @@ const blankAdminStore = (): AdminStore => ({
   announcementEntries: {},
   links: {},
   cheat: {},
+  control: { maintenanceOn: false, maintenanceText: "", featured: [] },
+  audit: [],
+  scheduled: [],
 });
+
+/** Admin-plus helpers: audit log + scheduled-announcement materializer. */
+function logAdminAudit(store: AdminStore, adminName: string, action: string, detail: string): void {
+  store.audit = [{ at: Date.now(), adminName, action, detail: detail.slice(0, 200) }, ...(store.audit ?? [])].slice(0, 100);
+}
+function materializeScheduled(store: AdminStore): void {
+  const now = Date.now();
+  const due = (store.scheduled ?? []).filter((a) => a.publishAt <= now);
+  if (due.length === 0) return;
+  for (const a of due) {
+    store.announcements.push({
+      id: a.id, kind: a.kind, title: a.title, body: a.body, prize: a.prize,
+      targetGrade: a.targetGrade, endsAt: null, createdAt: a.publishAt,
+    });
+  }
+  store.scheduled = (store.scheduled ?? []).filter((a) => a.publishAt > now);
+}
 
 function loadAdminStore(): AdminStore {
   return { ...blankAdminStore(), ...readJson<Partial<AdminStore>>(ADMIN_STORE_KEY, {}) };
@@ -1713,7 +1742,10 @@ const handlers: Record<string, Handler> = {
   // ----- settings (device-local in this edition) -----
   getSettings: async () => ({ values: readJson<Record<string, string>>(SETTINGS_KEY, {}) }),
   saveSettings: async (args) => {
-    writeJson(SETTINGS_KEY, (args.values ?? {}) as Record<string, string>);
+    const incoming = (args.values ?? {}) as Record<string, string>;
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(incoming)) if (!k.startsWith("admin.")) clean[k] = v;
+    writeJson(SETTINGS_KEY, { ...readJson<Record<string, string>>(SETTINGS_KEY, {}), ...clean });
     return { ok: true as const };
   },
 
@@ -4542,6 +4574,8 @@ Object.assign(handlers, {
     const profile = await fetchProfile(session);
     if (!profile) return { ok: false, items: [] };
     const store = loadAdminStore();
+    materializeScheduled(store);
+    saveAdminStore(store);
     const visible = profile.role === "student"
       ? store.announcements.filter((a) => a.targetGrade === null || a.targetGrade === profile.grade)
       : store.announcements;
@@ -4671,6 +4705,187 @@ Object.assign(handlers, {
         .map((p) => ({ id: numericIdOf(p.id), name: p.full_name, identifier: p.email, role: p.role, createdAt: p.created_at })),
       recentAttempts,
     };
+  },
+
+
+  // ----- admin-plus (10 new admin features, static edition) -----
+  adminInsights: async () => {
+    const empty = {
+      isAdmin: false, feed: [] as { kind: string; text: string; at: number }[],
+      growth: [] as { day: string; users: number; attempts: number }[],
+      topStudents: [] as { name: string; grade: string | null; points: number; exams: number; accuracy: number }[],
+      subjects: [] as { subject: string; attempts: number; accuracy: number }[],
+      weakQuestions: [] as { q: string; subject: string; seen: number; wrong: number }[],
+      health: { users: 0, attempts: 0, gameResults: 0, announcements: 0, facts: 0, contests: 0, cheatAttempts: 0 },
+      audit: [] as AdminAuditEntry[],
+      scheduled: [] as { id: number; kind: string; title: string; publishAt: number; targetGrade: string | null }[],
+      control: { maintenanceOn: false, maintenanceText: "", featured: [] as string[] },
+    };
+    const admin = await requireAdminSession();
+    if (!admin) return empty;
+    const store = loadAdminStore();
+    materializeScheduled(store);
+    saveAdminStore(store);
+    const [profiles, totals, attemptRows, gameRows] = await Promise.all([
+      fetchAllProfiles(admin.session),
+      fetchAccountTotals(admin.session),
+      fetchAllRows(admin.session, "attempts", "user_id,subject,score,total,created_at"),
+      fetchAllRows(admin.session, "game_results", "user_id,game,points,created_at"),
+    ]);
+    const nameOf = new Map(profiles.map((pr) => [pr.id, pr.full_name]));
+    const atOf = (v: unknown) => (typeof v === "string" ? Date.parse(v) || 0 : 0);
+    const feed = [
+      ...[...profiles].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 8)
+        .map((pr) => ({ kind: "user", text: pr.full_name, at: atOf(pr.created_at) })),
+      ...[...attemptRows].sort((a, b) => atOf(b.created_at) - atOf(a.created_at)).slice(0, 12)
+        .map((r) => ({ kind: "attempt", text: `${nameOf.get(String(r.user_id)) ?? ""} · ${String(r.subject ?? "")} · ${num(r.score)}/${num(r.total)}`, at: atOf(r.created_at) })),
+      ...[...gameRows].sort((a, b) => atOf(b.created_at) - atOf(a.created_at)).slice(0, 8)
+        .map((r) => ({ kind: "game", text: `${nameOf.get(String(r.user_id)) ?? ""} · ${String(r.game ?? "")} · ${num(r.points)}`, at: atOf(r.created_at) })),
+    ].sort((a, b) => b.at - a.at).slice(0, 20);
+    const growth: { day: string; users: number; attempts: number }[] = [];
+    for (let i = 13; i >= 0; i--) {
+      const day = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      growth.push({
+        day,
+        users: profiles.filter((pr) => pr.created_at.slice(0, 10) === day).length,
+        attempts: attemptRows.filter((r) => String(r.created_at ?? "").slice(0, 10) === day).length,
+      });
+    }
+    const topStudents = profiles.filter((pr) => pr.role === "student").map((pr) => {
+      const t = totals.get(pr.id);
+      return {
+        name: pr.full_name, grade: pr.grade, points: t?.gamePoints ?? 0, exams: t?.exams ?? 0,
+        accuracy: t && t.questionsAnswered > 0 ? Math.round((t.correctAnswers / t.questionsAnswered) * 1000) / 10 : 0,
+      };
+    }).sort((a, b) => b.points - a.points).slice(0, 10);
+    const subjMap = new Map<string, { attempts: number; correct: number; total: number }>();
+    for (const r of attemptRows) {
+      const key = String(r.subject ?? "");
+      const cur = subjMap.get(key) ?? { attempts: 0, correct: 0, total: 0 };
+      cur.attempts += 1; cur.correct += num(r.score); cur.total += num(r.total);
+      subjMap.set(key, cur);
+    }
+    const subjects = [...subjMap.entries()]
+      .map(([subject, v]) => ({ subject, attempts: v.attempts, accuracy: v.total > 0 ? Math.round((v.correct / v.total) * 1000) / 10 : 0 }))
+      .sort((a, b) => b.attempts - a.attempts).slice(0, 12);
+    return {
+      isAdmin: true, feed, growth, topStudents, subjects,
+      // Attempt question detail is not mirrored to Supabase, so the
+      // weak-question list is honestly empty here; weak subjects above
+      // carry the same signal at subject level.
+      weakQuestions: [],
+      health: {
+        users: profiles.length, attempts: attemptRows.length, gameResults: gameRows.length,
+        announcements: store.announcements.length, facts: getEffectiveFacts().length,
+        contests: store.announcements.filter((a) => a.kind === "contest").length,
+        cheatAttempts: Object.values(store.cheat).reduce((sum, evs) => sum + evs.length, 0),
+      },
+      audit: (store.audit ?? []).slice(0, 30),
+      scheduled: (store.scheduled ?? []).map((a) => ({ id: a.id, kind: a.kind, title: a.title, publishAt: a.publishAt, targetGrade: a.targetGrade })),
+      control: store.control ?? empty.control,
+    };
+  },
+
+  adminBulkPoints: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized", affected: 0 };
+    const amount = Math.trunc(num(args.amount));
+    if (amount === 0) return { ok: false, error: "invalid_amount", affected: 0 };
+    const role = typeof args.role === "string" ? args.role : null;
+    const grade = typeof args.grade === "string" ? args.grade : null;
+    const profiles = await fetchAllProfiles(admin.session);
+    const store = loadAdminStore();
+    const targets = profiles.filter((pr) =>
+      !store.bans[pr.id] && (role === null || pr.role === role) && (grade === null || pr.grade === grade));
+    let affected = 0;
+    for (const target of targets) {
+      try {
+        const res = await sbFetch("/rest/v1/game_results", {
+          method: "POST", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ user_id: target.id, game: "admin", points: amount }),
+        }, admin.session.accessToken);
+        if (res.status >= 200 && res.status < 300) affected += 1;
+      } catch { /* counted below */ }
+      remoteTotalsCache.delete(target.id);
+    }
+    logAdminAudit(store, admin.profile.name, "bulk_points", `${amount} × ${affected}/${targets.length} (${role ?? "all"}/${grade ?? "all"})`);
+    saveAdminStore(store);
+    return { ok: affected > 0 || targets.length === 0, error: affected > 0 || targets.length === 0 ? null : "points_write_failed", affected };
+  },
+
+  adminExportUsers: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, users: [] };
+    const role = typeof args.role === "string" ? args.role : null;
+    const grade = typeof args.grade === "string" ? args.grade : null;
+    const [profiles, totals] = await Promise.all([
+      fetchAllProfiles(admin.session), fetchAccountTotals(admin.session),
+    ]);
+    const store = loadAdminStore();
+    const users = profiles
+      .filter((pr) => (role === null || pr.role === role) && (grade === null || pr.grade === grade))
+      .slice(0, 1000)
+      .map((pr) => {
+        const t = totals.get(pr.id);
+        return {
+          name: pr.full_name, identifier: pr.email, role: pr.role, stage: pr.stage, grade: pr.grade,
+          exams: t?.exams ?? 0,
+          accuracy: t && t.questionsAnswered > 0 ? Math.round((t.correctAnswers / t.questionsAnswered) * 1000) / 10 : 0,
+          points: t?.gamePoints ?? 0, usageMinutes: t?.usageMinutes ?? 0,
+          joinedAt: pr.created_at, banned: Boolean(store.bans[pr.id]),
+        };
+      });
+    logAdminAudit(store, admin.profile.name, "export_users", `${users.length} (${role ?? "all"}/${grade ?? "all"})`);
+    saveAdminStore(store);
+    return { ok: true, users };
+  },
+
+  adminSetPlatformControl: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized" };
+    const store = loadAdminStore();
+    store.control = {
+      maintenanceOn: args.maintenanceOn === true,
+      maintenanceText: str(args.maintenanceText).trim().slice(0, 300),
+      featured: Array.isArray(args.featured) ? args.featured.filter((x): x is string => typeof x === "string").slice(0, 12) : [],
+    };
+    logAdminAudit(store, admin.profile.name, "platform_control", `maintenance=${store.control.maintenanceOn ? "on" : "off"} featured=${store.control.featured.length}`);
+    saveAdminStore(store);
+    return { ok: true, error: null };
+  },
+
+  getPlatformBanner: async () => {
+    const store = loadAdminStore();
+    return store.control ?? { maintenanceOn: false, maintenanceText: "", featured: [] };
+  },
+
+  adminScheduleAnnouncement: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized", id: null };
+    const title = str(args.title).trim();
+    const body = str(args.body).trim();
+    if (!title || !body) return { ok: false, error: "invalid", id: null };
+    const store = loadAdminStore();
+    const id = Date.now();
+    store.scheduled = [...(store.scheduled ?? []), {
+      id, kind: args.kind === "contest" ? "contest" as const : "announcement" as const,
+      title, body, prize: typeof args.prize === "string" ? args.prize : null,
+      targetGrade: typeof args.targetGrade === "string" ? args.targetGrade : null,
+      publishAt: num(args.publishAt),
+    }].slice(-50);
+    logAdminAudit(store, admin.profile.name, "schedule_announcement", title);
+    saveAdminStore(store);
+    return { ok: true, error: null, id };
+  },
+
+  adminCancelScheduled: async (args: Args) => {
+    const admin = await requireAdminSession();
+    if (!admin) return { ok: false, error: "unauthorized" };
+    const store = loadAdminStore();
+    store.scheduled = (store.scheduled ?? []).filter((a) => a.id !== num(args.id));
+    logAdminAudit(store, admin.profile.name, "cancel_scheduled", String(num(args.id)));
+    saveAdminStore(store);
+    return { ok: true, error: null };
   },
 
   adminPublishReadiness: async () => {

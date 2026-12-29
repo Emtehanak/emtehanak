@@ -1,3 +1,16 @@
+
+/** Settings-plus voice speed/pitch (سرعة ونبرة الصوت): applied to every
+ *  spoken clip. Pitch rides playbackRate with preservesPitch off. */
+export function applyVoicePrefs(el: HTMLAudioElement): void {
+  try {
+    const rate = Number(localStorage.getItem("emtehanak.plus.voiceRate") ?? "1");
+    const pitch = Number(localStorage.getItem("emtehanak.plus.voicePitch") ?? "1");
+    const r = Number.isFinite(rate) && rate > 0 ? Math.min(2, Math.max(0.5, rate)) : 1;
+    const pi = Number.isFinite(pitch) && pitch > 0 ? Math.min(2, Math.max(0.5, pitch)) : 1;
+    el.playbackRate = r * pi;
+    (el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = Math.abs(pi - 1) < 0.01;
+  } catch { /* defaults */ }
+}
 // الصوت — voice conversation helpers for the smart assistant.
 //
 // Speech IN uses the browser's built-in speech recognition (the Web
@@ -241,6 +254,7 @@ export class AnswerSpeaker {
     const session = ++this.session;
     this.onState(true);
     const el = new Audio();
+    applyVoicePrefs(el);
     el.preload = "auto";
     this.audio = el;
     // FAST START: the server splits the answer so the first chunk is
@@ -373,6 +387,7 @@ class NaturalPlayback {
   private playUrl(url: string, session: number): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
       const el = new Audio();
+    applyVoicePrefs(el);
       el.preload = "auto";
       this.audio = el;
       this.mode = "audio";
@@ -586,6 +601,7 @@ export function speechLangOf(text: string): "ar" | "en" {
 /** Plays one short standalone clip (a pronunciation model sentence). */
 export function playClip(url: string): HTMLAudioElement {
   const el = new Audio();
+    applyVoicePrefs(el);
   el.src = url;
   void el.play().catch(() => undefined);
   return el;
