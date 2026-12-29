@@ -109,9 +109,9 @@ export function StationShell({ icon, title, children }: {
   icon: ReactNode; title: string; children: ReactNode;
 }) {
   return (
-    <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
-      <h2 className="flex items-center gap-2 font-display text-base font-bold text-ink">
-        <span className="text-accent">{icon}</span>{title}
+    <section className="card-premium mt-4 rounded-[1.75rem] border border-line bg-surface p-4">
+      <h2 className="flex items-center gap-2.5 font-display text-base font-black text-ink">
+        <span className="icon-medallion h-10 w-10 shrink-0" style={{ background: "linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--gold)))" }}>{icon}</span>{title}
       </h2>
       {children}
     </section>
@@ -139,7 +139,7 @@ export function StatCard({ label, value, color }: {
   label: string; value: string; color?: string;
 }) {
   return (
-    <div className="rounded-2xl bg-accentsoft px-2 py-2.5 text-center">
+    <div className="rounded-2xl border border-line px-2 py-2.5 text-center" style={{ background: "linear-gradient(160deg, var(--accent-soft), var(--surface) 75%)" }}>
       <span className="block text-[11px] font-bold text-dim">{label}</span>
       <span className="block font-display text-sm font-bold"
         style={{ color: color ?? "var(--text)" }}>{value}</span>
@@ -159,7 +159,7 @@ export function ChipRow<T extends string>({ lang, options, value, set, ariaLabel
           onClick={() => set(o.id)}
           className="min-h-10 rounded-full border px-3.5 py-1.5 text-xs font-bold transition active:scale-[0.98]"
           style={value === o.id
-            ? { background: "var(--accent)", color: "var(--on-accent)", borderColor: "var(--accent)" }
+            ? { background: "linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, var(--gold)))", color: "#fff", borderColor: "transparent", boxShadow: "0 8px 18px -10px var(--accent)" }
             : { background: "var(--surface)", color: "var(--text)", borderColor: "var(--border)" }}>
           {L(lang, o.ar, o.en)}
         </button>
@@ -179,8 +179,8 @@ export function Meter({ label, pct, color, right }: {
         <span className="text-dim">{right}</span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full" style={{ background: "var(--surface-2)" }}>
-        <div className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${p}%`, background: color }} />
+        <div className="progress-shine h-full rounded-full transition-all duration-500"
+          style={{ width: `${p}%`, background: `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 55%, var(--gold)))` }} />
       </div>
     </div>
   );
@@ -277,6 +277,7 @@ function FinalQuiz({ lang, token, kind, quiz, introAr, introEn, icon, onScore }:
                     background: picked !== null && isAnswer ? "var(--good-soft)"
                       : isPicked ? "var(--bad-soft)" : "var(--bg)",
                   }}>
+                  <span className="me-2 inline-flex h-7 w-7 items-center justify-center rounded-full align-middle font-display text-xs font-black" style={{ background: picked !== null && isAnswer ? "var(--good)" : isPicked ? "var(--bad)" : "var(--accent-soft)", color: picked !== null && (isAnswer || isPicked) ? "#fff" : "var(--accent)" }}>{lang === "ar" ? ["أ","ب","ج","د","هـ","و"][i] : ["A","B","C","D","E","F"][i]}</span>
                   <span dir="auto" className="inline-block">{opt}</span>
                   {picked !== null && isAnswer && (
                     <Check className="ms-2 inline h-5 w-5" style={{ color: "var(--good)" }} />
@@ -384,22 +385,49 @@ export function WowScreenShell({ lang, theme, onToggleTheme, token, onClose,
       </header>
 
       <div className="flex flex-col">
-        <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
-          <p className="text-sm leading-relaxed text-dim">{L(lang, introAr, introEn)}</p>
-          <div className="mt-3 flex items-center gap-2">
-            <Target className="h-4 w-4 shrink-0 text-accent" />
-            <div className="h-2.5 flex-1 rounded-full" style={{ background: "var(--surface-2)" }}>
-              <div className="h-2.5 rounded-full transition-all duration-500"
-                style={{ width: `${(doneCount / challenges.length) * 100}%`, background: "var(--accent)" }} />
+        <section className="interior-hero">
+          <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+          <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
+          {[18, 46, 78].map((x, i) => (
+            <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${16 + i * 26}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.5}s` }} aria-hidden="true" />
+          ))}
+          <div className="relative p-5">
+          <div className="flex items-start gap-3">
+            <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}>
+              <span className="[&_svg]:h-7 [&_svg]:w-7">{icon}</span>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-xl font-black leading-tight">{L(lang, titleAr, titleEn)}</p>
+              <p className="mt-1 text-sm leading-relaxed text-white/85">{L(lang, introAr, introEn)}</p>
             </div>
-            <span className="text-sm font-bold text-dim">
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+            {[
+              { v: `${fmtNum(lang, doneCount)}/${fmtNum(lang, challenges.length)}`, l: L(lang, "تحديات خلصت", "Challenges done") },
+              { v: fmtNum(lang, learnCards.length), l: L(lang, "بطاقات تعلّم", "Learn cards") },
+              { v: fmtNum(lang, quiz.length), l: L(lang, "أسئلة الاختبار", "Quiz questions") },
+            ].map((x) => (
+              <div key={x.l} className="hero-stat px-2 py-2.5">
+                <p className="font-display text-base font-black leading-none">{x.v}</p>
+                <p className="mt-1 text-[11px] font-bold text-white/80">{x.l}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex items-center gap-2">
+            <Target className="h-4 w-4 shrink-0" />
+            <div className="h-2.5 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,.28)" }}>
+              <div className="progress-shine h-2.5 rounded-full transition-all duration-500"
+                style={{ width: `${(doneCount / challenges.length) * 100}%`, background: "linear-gradient(90deg,#ffd678,var(--gold))" }} />
+            </div>
+            <span className="text-sm font-black">
               {fmtNum(lang, doneCount)}/{fmtNum(lang, challenges.length)}
             </span>
           </div>
+          </div>
           {allDone && (
-            <p className="pop-in mt-3 flex items-center gap-2 rounded-2xl p-3 font-display text-sm font-black text-ink"
-              style={{ background: "var(--gold-soft)" }} role="status">
-              <Award className="h-5 w-5 shrink-0" style={{ color: "var(--gold)" }} />
+            <p className="pop-in relative mx-5 mb-5 flex items-center gap-2 rounded-2xl p-3 font-display text-sm font-black text-white"
+              style={{ background: "linear-gradient(135deg, rgba(243,201,92,.95), var(--gold))", textShadow: "0 1px 6px rgba(0,0,0,.25)" }} role="status">
+              <Award className="h-5 w-5 shrink-0" />
               {L(lang,
                 `شارة «${badgeAr}» — خلّصت التحديات الستة كلها!`,
                 `The “${badgeEn}” badge — you finished all six challenges!`)}
@@ -416,7 +444,7 @@ export function WowScreenShell({ lang, theme, onToggleTheme, token, onClose,
               const read = store.cardsRead.includes(i);
               const open = openCard === i;
               return (
-                <div key={c.en} className="rounded-2xl border border-line bg-bg">
+                <div key={c.en} className="overflow-hidden rounded-2xl border border-line" style={{ background: read ? "linear-gradient(150deg, var(--good-soft), var(--surface) 65%)" : "linear-gradient(150deg, var(--accent-soft), var(--surface) 60%)" }}>
                   <button type="button" aria-expanded={open}
                     onClick={() => {
                       setOpenCard(open ? null : i);
@@ -429,7 +457,7 @@ export function WowScreenShell({ lang, theme, onToggleTheme, token, onClose,
                         background: read ? "var(--good-soft)" : "var(--surface-2)",
                         color: read ? "var(--good)" : "var(--dim)",
                       }}>
-                      {read ? <Check className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
+                      {read ? <Check className="h-4 w-4" /> : <span className="font-display text-xs font-black">{fmtNum(lang, i + 1)}</span>}
                     </span>
                     <span className="flex-1 font-display text-sm font-bold text-ink">
                       {L(lang, c.ar, c.en)}
@@ -450,9 +478,9 @@ export function WowScreenShell({ lang, theme, onToggleTheme, token, onClose,
           introAr={quizIntroAr} introEn={quizIntroEn} icon={icon}
           onScore={(sc) => update((s) => ({ ...s, quizBest: Math.max(s.quizBest, sc) }))} />
 
-        <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
-          <h2 className="flex items-center gap-2 font-display text-base font-bold text-ink">
-            <Trophy className="h-5 w-5 text-accent" />
+        <section className="card-premium mt-4 rounded-[1.75rem] border border-line bg-surface p-4">
+          <h2 className="flex items-center gap-2.5 font-display text-base font-black text-ink">
+            <span className="icon-medallion h-10 w-10 shrink-0" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))" }}><Trophy className="h-5 w-5" /></span>
             {L(lang, "التحديات", "Challenges")}
           </h2>
           <ul className="mt-3 flex flex-col gap-2">
@@ -460,7 +488,8 @@ export function WowScreenShell({ lang, theme, onToggleTheme, token, onClose,
               const done = c.done(store);
               return (
                 <li key={c.id}
-                  className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5">
+                  className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5"
+                  style={{ background: done ? "linear-gradient(140deg, var(--good-soft), var(--surface) 70%)" : "var(--bg)" }}>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
                     style={{
                       background: done ? "var(--good-soft)" : "var(--surface-2)",

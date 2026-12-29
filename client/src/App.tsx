@@ -543,13 +543,13 @@ function StageCard({ stage, lang, onPick }: { stage: StageId; lang: Lang; onPick
       type="button"
       onClick={onPick}
       aria-label={stageName(stage, lang)}
-      className="group block w-full overflow-hidden rounded-2xl border border-line bg-surface text-start shadow-sm transition active:scale-[0.99]"
+      className="card-premium pressable group block w-full overflow-hidden rounded-[1.75rem] border border-line bg-surface text-start"
     >
-      <div className="relative h-32 w-full overflow-hidden sm:h-40">
-        <img src={STAGE_IMAGES[stage]} alt="" className="h-full w-full object-cover" />
+      <div className="relative h-36 w-full overflow-hidden sm:h-44">
+        <img src={STAGE_IMAGES[stage]} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
         <div className="absolute bottom-2 start-4 end-4 flex items-end justify-between">
-          <span className="font-display text-xl font-bold text-white drop-shadow">{stageName(stage, lang)}</span>
+          <span className="font-display text-2xl font-black text-white drop-shadow">{stageName(stage, lang)}</span>
           <span className="flex items-center gap-1 rounded-full bg-black/35 px-2.5 py-1 text-xs font-bold text-white">
             <GraduationCap className="h-3.5 w-3.5" />
             {t(lang, "gradesCount", { n: grades.length })}
@@ -773,8 +773,8 @@ function ExamScreen({
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-surface2" role="progressbar" aria-valuenow={idx + 1} aria-valuemax={questions.length}>
         <div
-          className="h-full rounded-full bg-accent transition-all duration-300"
-          style={{ width: `${((idx + 1) / questions.length) * 100}%` }}
+          className="progress-shine h-full rounded-full transition-all duration-300"
+          style={{ width: `${((idx + 1) / questions.length) * 100}%`, background: "linear-gradient(90deg, var(--accent), var(--gold))" }}
         />
       </div>
 
@@ -820,7 +820,7 @@ function ExamScreen({
       </div>
 
       {/* Question card */}
-      <article key={idx} className="screen-in mt-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+      <article key={idx} className="card-premium screen-in mt-3 rounded-[1.75rem] border border-line bg-surface p-5">
         {current.unit && (
           <p className="mb-2 inline-block rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
             {t(lang, "unit")}: {current.unit}
@@ -1384,10 +1384,23 @@ function AuthScreen({
         <h1 className="min-w-0 flex-1 truncate font-display text-lg font-bold">{t(lang, "authWelcome")}</h1>
         <ThemeToggleButton theme={theme} lang={lang} onToggle={onToggleTheme} />
       </header>
-      <p className="mb-4 flex items-start gap-2 rounded-2xl bg-accentsoft px-3.5 py-2.5 text-sm leading-relaxed text-ink">
-        <ShieldCheck className="mt-0.5 h-4.5 w-4.5 shrink-0 text-accent" />
-        {t(lang, "authWelcomeDesc")}
-      </p>
+      <section className="interior-hero mb-4">
+        <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+        <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
+        {[16, 48, 80].map((x, i) => (
+          <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${18 + i * 28}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.5}s` }} aria-hidden="true" />
+        ))}
+        <div className="relative flex items-center gap-3 p-5">
+          <img src={robotWaveImg} alt="" className="anim-mascot h-24 w-auto shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-2xl font-black leading-tight">{t(lang, "authWelcome")}</p>
+            <p className="mt-1 flex items-start gap-1.5 text-sm leading-relaxed text-white/85">
+              <ShieldCheck className="mt-0.5 h-4.5 w-4.5 shrink-0" />
+              {t(lang, "authWelcomeDesc")}
+            </p>
+          </div>
+        </div>
+      </section>
 
       {!pendingVerify && mode !== "reset" && !recoveryPending && (
         <div className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-line bg-surface p-1.5" role="tablist" aria-label={t(lang, "account")}>
@@ -4929,11 +4942,21 @@ export function App() {
           <c.icon aria-hidden="true" className="tile-watermark h-20 w-20" style={{ color: `var(--sec-${tint}-fg, var(--accent))` }} />
           <button type="button" onClick={() => openFeature(c)}
             className={`relative flex flex-1 flex-col gap-2 text-start ${density === "compact" ? "p-3 pe-16" : "p-4 pe-16"}`}>
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl" style={secStyle(tint)}>
-              <c.icon className="h-5.5 w-5.5" />
+            <span className="icon-medallion h-12 w-12" style={{ background: `linear-gradient(135deg, var(--sec-${tint}-fg, var(--accent)), color-mix(in srgb, var(--sec-${tint}-fg, var(--accent)) 55%, var(--gold)))` }}>
+              <c.icon className="h-6 w-6" />
             </span>
-            <span className="font-display text-base font-bold leading-snug text-ink">{c.title}</span>
-            <span className="line-clamp-4 text-xs leading-relaxed text-dim">{c.desc}</span>
+            <span className="font-display text-base font-black leading-snug text-ink">{c.title}</span>
+            <span className="line-clamp-3 text-xs leading-relaxed text-dim">{c.desc}</span>
+            <span className="mt-auto flex items-center gap-1.5 pt-1">
+              {c.kw.includes("ميزات متقدمة") && (
+                <span className="chip-gold flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black">
+                  <Sparkles className="h-3 w-3" />{lang === "ar" ? "متقدمة" : "Advanced"}
+                </span>
+              )}
+              <span className="flex items-center gap-0.5 text-xs font-black" style={{ color: `var(--sec-${tint}-fg, var(--accent))` }}>
+                {lang === "ar" ? "افتح" : "Open"}<FwdIcon className="h-3.5 w-3.5" />
+              </span>
+            </span>
           </button>
           <span className="absolute end-1 top-1.5 flex">{pinBtn(c)}{favStar(c)}</span>
         </div>
@@ -4944,12 +4967,20 @@ export function App() {
     <div key={c.id} className="card-premium pressable flex items-center gap-0.5 rounded-3xl border border-line bg-surface pe-1">
       <button type="button" onClick={() => openFeature(c)}
         className="flex min-w-0 flex-1 items-center gap-3 p-3.5 text-start transition active:scale-[0.99]">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={secStyle(c.group.tint)}>
-          <c.icon className="h-5.5 w-5.5" />
+        <span className="icon-medallion h-12 w-12 shrink-0" style={{ background: `linear-gradient(135deg, var(--sec-${c.group.tint}-fg, var(--accent)), color-mix(in srgb, var(--sec-${c.group.tint}-fg, var(--accent)) 55%, var(--gold)))` }}>
+          <c.icon className="h-6 w-6" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-display text-base font-bold leading-snug text-ink">{c.title}</span>
-          <span className="mt-0.5 block truncate text-xs text-dim">{c.group.title} · {c.sub.title}</span>
+          <span className="flex items-center gap-1.5">
+            <span className="truncate font-display text-base font-black leading-snug text-ink">{c.title}</span>
+            {c.kw.includes("ميزات متقدمة") && (
+              <span className="chip-gold flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-black">
+                <Sparkles className="h-2.5 w-2.5" />{lang === "ar" ? "متقدمة" : "Advanced"}
+              </span>
+            )}
+          </span>
+          <span className="mt-0.5 block truncate text-xs font-bold" style={{ color: `var(--sec-${c.group.tint}-fg, var(--accent))` }}>{c.group.title} · {c.sub.title}</span>
+          <span className="mt-0.5 line-clamp-1 block text-xs text-dim">{c.desc}</span>
         </span>
       </button>
       {pinBtn(c)}
@@ -7954,11 +7985,31 @@ export function App() {
             </h1>
             <ThemeToggleButton theme={theme} lang={lang} onToggle={toggleTheme} />
           </header>
-          <p className="mb-4 text-sm leading-relaxed text-dim">
-            {lang === "ar"
-              ? "أقوى ميزات المنصة مرتبة في مجموعات — كل واحدة فيها محطة تفاعلية و٦ بطاقات تعلّم و٦ تحديات واختبار بنقاط حقيقية وشارة، وكلها تشتغل عادي من غير مفتاح."
-              : "The platform's strongest features, grouped — each with an interactive station, 6 learn cards, 6 challenges, a real-points quiz and a badge, all working with no key."}
-          </p>
+          <section className="interior-hero mb-5">
+            <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+            <span className="hero-orb" style={{ width: 120, height: 120, top: -50, insetInlineStart: -30, background: "rgba(255,214,120,.4)" }} aria-hidden="true" />
+            {[20, 52, 82].map((x, i) => (
+              <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${16 + i * 30}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.45}s` }} aria-hidden="true" />
+            ))}
+            <div className="relative flex items-center gap-3 p-5">
+              <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))" }}>
+                <Sparkles className="h-7 w-7" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-2xl font-black leading-tight">{lang === "ar" ? "ميزات متقدمة" : "Advanced Features"}</p>
+                <p className="mt-1 text-sm leading-relaxed text-white/85">
+                  {lang === "ar"
+                    ? "أقوى ميزات المنصة مرتبة في مجموعات — كل واحدة فيها محطة تفاعلية و٦ بطاقات تعلّم و٦ تحديات واختبار بنقاط حقيقية وشارة، وكلها تشتغل عادي من غير مفتاح."
+                    : "The platform's strongest features, grouped — each with an interactive station, 6 learn cards, 6 challenges, a real-points quiz and a badge, all working with no key."}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{advancedCards.length} {lang === "ar" ? "ميزة" : "features"}</span>
+                  <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{lang === "ar" ? "من غير مفتاح" : "No key needed"}</span>
+                  <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{lang === "ar" ? "نقاط وشارات حقيقية" : "Real points & badges"}</span>
+                </div>
+              </div>
+            </div>
+          </section>
           <div className="relative mb-5">
             <Search className="pointer-events-none absolute start-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-dim" />
             <input type="text" inputMode="search" value={advancedQuery} onChange={(e) => setAdvancedQuery(e.target.value)}
@@ -8062,12 +8113,12 @@ export function App() {
       <button key={entry.id} type="button" onClick={onOpen}
         className="card-premium pressable relative flex items-center gap-3 overflow-hidden rounded-3xl border border-line p-4 text-start"
         style={{ background: `linear-gradient(120deg, var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-bg, var(--accent-soft)), var(--surface) 55%)` }}>
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
-          style={secStyle(entry.tint ?? activeGroup?.tint ?? "study")}>
-          <entry.icon className="h-6 w-6" />
+        <entry.icon aria-hidden="true" className="tile-watermark h-20 w-20" style={{ color: `var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-fg, var(--accent))` }} />
+        <span className="icon-medallion relative h-13 w-13 shrink-0" style={{ height: 52, width: 52, background: `linear-gradient(135deg, var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-fg, var(--accent)), color-mix(in srgb, var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-fg, var(--accent)) 55%, var(--gold)))` }}>
+          <entry.icon className="h-6.5 w-6.5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-base font-bold leading-snug text-ink">{entry.title}</span>
+          <span className="relative block font-display text-base font-black leading-snug text-ink">{entry.title}</span>
           <span className="mt-0.5 block text-xs leading-relaxed text-dim">{entry.desc}</span>
         </span>
         <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold"
@@ -8133,6 +8184,24 @@ export function App() {
                   )}
                 </p>
               )}
+              {activeGroup && (
+                <section className="relative mb-4 overflow-hidden rounded-[1.75rem] border border-line p-4"
+                  style={{ background: `linear-gradient(140deg, var(--sec-${activeGroup.tint}-bg, var(--accent-soft)), var(--surface) 72%)` }}>
+                  <activeGroup.icon aria-hidden="true" className="tile-watermark h-24 w-24" style={{ color: `var(--sec-${activeGroup.tint}-fg, var(--accent))` }} />
+                  <div className="relative flex items-center gap-3">
+                    <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: `linear-gradient(135deg, var(--sec-${activeGroup.tint}-fg, var(--accent)), color-mix(in srgb, var(--sec-${activeGroup.tint}-fg, var(--accent)) 55%, var(--gold)))` }}>
+                      <activeGroup.icon className="h-7 w-7" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-lg font-black leading-snug text-ink">{(activeSubfolder ?? activeGroup).title}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-dim">{(activeSubfolder ?? activeGroup).desc}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-black" style={secStyle(activeGroup.tint)}>
+                      {activeSubfolder ? activeSubfolder.cards.length : groupToolCount(activeGroup)} {lang === "ar" ? "أدوات" : "tools"}
+                    </span>
+                  </div>
+                </section>
+              )}
               {activeSubfolder ? (
                 featureCardGrid(activeSubfolder.cards, activeGroup?.tint ?? "study")
               ) : activeGroup ? (
@@ -8141,6 +8210,25 @@ export function App() {
                 </div>
               ) : (
                 <>
+                  <section className="interior-hero mb-5">
+                    <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+                    <span className="hero-orb" style={{ width: 120, height: 120, top: -50, insetInlineEnd: -30, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
+                    {[14, 42, 72].map((x, i) => (
+                      <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${18 + i * 28}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.5}s` }} aria-hidden="true" />
+                    ))}
+                    <div className="relative flex items-center gap-3 p-5">
+                      <img src={robotWaveImg} alt="" className="anim-mascot h-24 w-auto shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-2xl font-black leading-tight">{lang === "ar" ? "كل أدواتك في مكان واحد" : "Every tool in one place"}</p>
+                        <p className="mt-1 text-sm leading-relaxed text-white/85">{lang === "ar" ? "اختار قسم أو ابحث فوق وتوصل لأي ميزة على طول." : "Pick a section or search above to land on any feature at once."}</p>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{allFeatureCards.length} {lang === "ar" ? "أداة" : "tools"}</span>
+                          <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{featureGroups.length} {lang === "ar" ? "أقسام" : "sections"}</span>
+                          <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{advancedCards.length} {lang === "ar" ? "ميزة متقدمة" : "advanced"}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
                   {favCards.length > 0 && (
                     <section className="mb-5" aria-label={lang === "ar" ? "المفضلة" : "Favourites"}>
                       <h2 className="mb-2.5 flex items-center gap-2 font-display text-base font-bold">
@@ -8159,15 +8247,10 @@ export function App() {
                       <div className="flex flex-col gap-2.5">{recentCards.slice(0, 4).map(featureRow)}</div>
                     </section>
                   )}
-                  <p className="mb-3 text-sm leading-relaxed text-dim">
-                    {lang === "ar"
-                      ? `${allFeatureCards.length} أداة مرتبة في ${featureGroups.length} أقسام واضحة — أو ابحث فوق وتوصل لأي ميزة على طول. واضغط النجمة على أي أداة عشان تثبتها في المفضلة.`
-                      : `${allFeatureCards.length} tools in ${featureGroups.length} clear sections — or search above and land on any feature at once. Tap the star on any tool to pin it to your favourites.`}
-                  </p>
                   <button type="button" onClick={() => { setAdvancedQuery(""); setAdvancedOpen(true); }}
-                    className="mb-2.5 flex w-full items-center gap-3 rounded-3xl border p-4 text-start shadow-sm transition active:scale-[0.99]"
+                    className="card-premium pressable relative mb-2.5 flex w-full items-center gap-3 overflow-hidden rounded-3xl border p-4 text-start"
                     style={{ borderColor: "var(--gold)", background: "var(--gold-soft)" }}>
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface" style={{ color: "var(--gold)" }}>
+                    <span className="icon-medallion h-12 w-12 shrink-0" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))" }}>
                       <Sparkles className="h-6 w-6" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -8256,8 +8339,8 @@ export function App() {
           <div className="flex w-full items-center justify-end py-3">
             <ThemeToggleButton theme={theme} lang={lang} onToggle={toggleTheme} />
           </div>
-          <div className="mt-2 flex h-16 w-16 items-center justify-center rounded-full" style={{ background: "var(--gold-soft)", color: "var(--gold)" }}>
-            <Trophy className="h-8 w-8" />
+          <div className="icon-medallion anim-mascot mt-2 h-20 w-20" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))", borderRadius: "9999px" }}>
+            <Trophy className="h-10 w-10" />
           </div>
           <h1 className="mt-3 font-display text-2xl font-bold">
             {result.mode === "exam" ? t(lang, "resultTitle") : t(lang, "practiceResultTitle")}
@@ -8869,19 +8952,22 @@ export function App() {
                         style={{ background: `linear-gradient(145deg, var(--sec-${g.tint}-bg, var(--accent-soft)) 0%, var(--surface) 64%)` }}>
                         <g.icon aria-hidden="true" className="tile-watermark h-24 w-24" style={{ color: `var(--sec-${g.tint}-fg, var(--accent))` }} />
                         <span className="flex items-center justify-between">
-                          <span className="flex h-11 w-11 items-center justify-center rounded-2xl" style={secStyle(g.tint)}>
-                            <g.icon className="h-5.5 w-5.5" />
+                          <span className="icon-medallion relative h-12 w-12" style={{ background: `linear-gradient(135deg, var(--sec-${g.tint}-fg, var(--accent)), color-mix(in srgb, var(--sec-${g.tint}-fg, var(--accent)) 55%, var(--gold)))` }}>
+                            <g.icon className="h-6 w-6" />
                           </span>
                           <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={secStyle(g.tint)}>
                             {groupToolCount(g)} {lang === "ar" ? "أدوات" : "tools"}
                           </span>
                         </span>
-                        <span className="relative font-display text-base font-bold leading-snug text-ink">{g.title}</span>
+                        <span className="relative font-display text-base font-black leading-snug text-ink">{g.title}</span>
                         <span className="relative line-clamp-2 text-xs leading-relaxed text-dim">{g.desc}</span>
                         <span className="relative mt-0.5 flex flex-wrap gap-1">
-                          {g.subfolders.slice(0, 3).map((sf) => (
+                          {g.subfolders.slice(0, 2).map((sf) => (
                             <span key={sf.id} className="rounded-full bg-surface/80 px-2 py-0.5 text-[11px] font-bold" style={{ color: `var(--sec-${g.tint}-fg, var(--accent))` }}>{sf.title}</span>
                           ))}
+                        </span>
+                        <span className="relative mt-auto flex items-center gap-0.5 pt-1 text-xs font-black" style={{ color: `var(--sec-${g.tint}-fg, var(--accent))` }}>
+                          {lang === "ar" ? "ادخل القسم" : "Enter section"}<FwdIcon className="h-3.5 w-3.5" />
                         </span>
                       </button>
                     ))}
@@ -9013,7 +9099,17 @@ export function App() {
             </nav>
             {flow.step === "stages" && (
               <>
-                <h1 className="mb-3 mt-2 font-display text-xl font-bold">{t(lang, "pickStage")}</h1>
+                <section className="interior-hero mb-4 mt-2">
+                  <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+                  <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
+                  <div className="relative flex items-center gap-3 p-5">
+                    <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><ClipboardList className="h-7 w-7" /></span>
+                    <div className="min-w-0 flex-1">
+                      <h1 className="font-display text-2xl font-black leading-tight">{t(lang, "pickStage")}</h1>
+                      <p className="mt-1 text-sm leading-relaxed text-white/85">{lang === "ar" ? "امتحانات وتدريب بشرح فوري لكل إجابة، في كل المواد والصفوف." : "Exams and practice with instant explanations, every subject and grade."}</p>
+                    </div>
+                  </div>
+                </section>
                 <div className="flex flex-col gap-3.5">
                   {STAGES.map((s) => (
                     <StageCard key={s.id} stage={s.id} lang={lang}
@@ -9262,7 +9358,18 @@ export function App() {
 
         {tab === "progress" && (
           <div className="screen-in" key="progress">
-            <h1 className="mb-3 mt-2 font-display text-xl font-bold">{t(lang, "progress")}</h1>
+            <section className="interior-hero mb-4 mt-2">
+              <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+              <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(140,220,255,.35)" }} aria-hidden="true" />
+              <div className="relative flex items-center gap-3 p-5">
+                <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><TrendingUp className="h-7 w-7" /></span>
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-display text-2xl font-black leading-tight">{t(lang, "progress")}</h1>
+                  <p className="mt-1 text-sm leading-relaxed text-white/85">{lang === "ar" ? "امتحاناتك ونقاطك وشهاداتك وسجلّك — كل تقدّمك في مكان واحد." : "Your exams, points, certificates and history — all your progress in one place."}</p>
+                </div>
+                {stats && <span className="glass-chip shrink-0 rounded-full px-3 py-1.5 text-xs font-black">{nf.format(stats.exams)} {lang === "ar" ? "امتحان" : "exams"}</span>}
+              </div>
+            </section>
             {user && user.role !== "student" && token && (
               <LinkedStudentsSection lang={lang} token={token} onOpenAttempt={(id) => setReviewAttemptId(id)} />
             )}
@@ -9485,7 +9592,17 @@ export function App() {
 
         {tab === "settings" && (
           <div className="screen-in" key="settings">
-            <h1 className="mb-3 mt-2 font-display text-xl font-bold">{t(lang, "settings")}</h1>
+            <section className="interior-hero mb-4 mt-2">
+              <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+              <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineStart: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
+              <div className="relative flex items-center gap-3 p-5">
+                <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><SettingsIcon className="h-7 w-7" /></span>
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-display text-2xl font-black leading-tight">{t(lang, "settings")}</h1>
+                  <p className="mt-1 text-sm leading-relaxed text-white/85">{lang === "ar" ? "حسابك وشكل الموقع وتخصيصك وبياناتك — ظبطها على ذوقك." : "Your account, look, personalisation and data — tuned your way."}</p>
+                </div>
+              </div>
+            </section>
             <nav className="mb-4 flex flex-wrap gap-2" aria-label={lang === "ar" ? "أقسام الإعدادات" : "Settings sections"}>
               {[
                 { id: "settings-profile", label: t(lang, "profile") },
@@ -10004,6 +10121,17 @@ export function App() {
 
         {tab === "admin" && user?.role === "admin" && token && (
           <div className="screen-in" key="admin">
+            <section className="interior-hero mb-4 mt-2">
+              <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+              <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
+              <div className="relative flex items-center gap-3 p-5">
+                <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))" }}><ShieldCheck className="h-7 w-7" /></span>
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-display text-2xl font-black leading-tight">{t(lang, "admin")}</h1>
+                  <p className="mt-1 text-sm leading-relaxed text-white/85">{lang === "ar" ? "الطلاب والنقاط والإعلانات وأدوات الإدارة كلها هنا." : "Students, points, announcements and every admin tool, here."}</p>
+                </div>
+              </div>
+            </section>
             <AdminPanel lang={lang} token={token} meId={user.id} onOpenAttempt={(id) => setReviewAttemptId(id)} />
           </div>
         )}
@@ -10112,7 +10240,7 @@ export function App() {
 
       {/* Bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-safe" aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
-        <div className={`card-premium mx-auto mb-2.5 grid w-full max-w-2xl rounded-[1.75rem] border border-line bg-surface/95 backdrop-blur ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}>
+        <div className={`mx-auto mb-2.5 grid w-full max-w-2xl rounded-[1.75rem] border border-line p-1 ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`} style={{ background: "color-mix(in srgb, var(--surface) 88%, transparent)", backdropFilter: "blur(16px) saturate(1.4)", WebkitBackdropFilter: "blur(16px) saturate(1.4)", boxShadow: "var(--shadow-pop)" }}>
           {navItems.map((item) => {
             const active = tab === item.id;
             return (
@@ -10121,7 +10249,7 @@ export function App() {
                 className="flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-bold transition active:scale-95"
                 style={{ color: active ? "var(--accent)" : "var(--dim)" }}>
                 <span className="flex h-7 items-center justify-center rounded-full px-3.5 transition-all"
-                  style={active ? { background: "linear-gradient(135deg, var(--accent), var(--gold))", color: "#fff" } : undefined}>
+                  style={active ? { background: "linear-gradient(135deg, var(--accent), var(--gold))", color: "#fff", boxShadow: "0 8px 18px -8px var(--accent)" } : undefined}>
                   <item.icon className="h-5 w-5" />
                 </span>
                 {item.label}

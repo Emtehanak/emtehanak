@@ -1897,6 +1897,20 @@ export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, 
 
       {view.kind === "hub" && (
         <div>
+          <section className="interior-hero mb-3.5">
+            <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+            <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,150,190,.35)" }} aria-hidden="true" />
+            {[18, 50, 82].map((x, i) => (
+              <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${18 + i * 28}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.5}s` }} aria-hidden="true" />
+            ))}
+            <div className="relative flex items-center gap-3 p-5">
+              <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><Gamepad2 className="h-7 w-7" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-2xl font-black leading-tight">{t(lang, "gamesCorner")}</p>
+                <p className="mt-1 text-sm leading-relaxed text-white/85">{lang === "ar" ? "العب واتعلم واكسب نقاط وشارات حقيقية على حسابك." : "Play, learn, and earn real points and badges on your account."}</p>
+              </div>
+            </div>
+          </section>
           <div className="grid grid-cols-3 gap-2.5">
             {[
               { icon: Star, label: t(lang, "totalPoints"), value: stats ? nf.format(stats.totalPoints) : "—", gold: true },

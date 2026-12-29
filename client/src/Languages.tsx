@@ -1565,31 +1565,46 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
       <main className="screen-in mx-auto w-full max-w-2xl px-4 pb-10 pt-safe">
         {header(L(lang, "تعليم اللغات", "Learn Languages"), onClose)}
         <div className="flex flex-col gap-4">
-          <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
-            <p className="text-sm leading-relaxed text-dim">
+          <section className="interior-hero">
+            <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+            <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(200,170,255,.4)" }} aria-hidden="true" />
+            {[16, 48, 80].map((x, i) => (
+              <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${16 + i * 28}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.5}s` }} aria-hidden="true" />
+            ))}
+            <div className="relative p-5">
+            <div className="flex items-start gap-3">
+              <span className="icon-medallion h-12 w-12 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><LanguagesIcon className="h-6 w-6" /></span>
+              <p className="min-w-0 flex-1 text-sm leading-relaxed text-white/90">
               {L(lang,
                 `إحدى عشرة لغة عالمية بحروفها وكلماتها ونطقها الحقيقي: ${fmtNum(lang, totalWords)} مدخلًا (${fmtNum(lang, totalUnique)} كلمة فريدة بدون تكرار) في قاموس قابل للبحث، كل كلمة بمعناها ونطقها المكتوب ومثال وزر سماع بصوت اللغة نفسها، والأرقام كاملة من ٠ إلى ١٠٠ مع مستكشف لأي رقم حتى ٩٩٩٩٩٩ وتحدي أرقام، وتدريب كتابة بالتتبع بالإصبع وامتحانات بنقاط حقيقية.`,
                 `Eleven world languages with their scripts, words and real pronunciation: ${totalWords} entries (${totalUnique} unique headwords, no duplicates) in a searchable dictionary, every word with meaning, written pronunciation, an example and a listen button in the language's own voice, plus finger-tracing writing practice and exams paying real points.`)}
             </p>
-            <div className="mt-3 flex items-center gap-2">
-              <Trophy className="h-4 w-4 shrink-0 text-accent" />
-              <div className="h-2.5 flex-1 rounded-full" style={{ background: "var(--surface-2)" }}>
-                <div className="h-2.5 rounded-full transition-all duration-500"
-                  style={{ width: `${(examsDone / LANGUAGE_METAS.length) * 100}%`, background: "var(--accent)" }} />
+            </div>
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{fmtNum(lang, LANGUAGE_METAS.length)} {L(lang, "لغة", "languages")}</span>
+              <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{fmtNum(lang, totalUnique)} {L(lang, "كلمة فريدة", "unique words")}</span>
+              <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{L(lang, "نطق حقيقي وكتابة وامتحانات", "Real voice, writing & exams")}</span>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <Trophy className="h-4 w-4 shrink-0" />
+              <div className="h-2.5 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,.28)" }}>
+                <div className="progress-shine h-2.5 rounded-full transition-all duration-500"
+                  style={{ width: `${(examsDone / LANGUAGE_METAS.length) * 100}%`, background: "linear-gradient(90deg,#ffd678,var(--gold))" }} />
               </div>
-              <span className="text-sm font-bold text-dim">
+              <span className="text-sm font-black">
                 {fmtNum(lang, examsDone)}/{fmtNum(lang, LANGUAGE_METAS.length)} {L(lang, "لغة امتُحنت", "languages examined")}
               </span>
             </div>
             {examsDone >= 6 && (
-              <p className="pop-in mt-3 flex items-center gap-2 rounded-2xl p-3 font-display text-sm font-black text-ink"
-                style={{ background: "var(--gold-soft)" }} role="status">
-                <Award className="h-5 w-5 shrink-0" style={{ color: "var(--gold)" }} />
+              <p className="pop-in mt-3 flex items-center gap-2 rounded-2xl p-3 font-display text-sm font-black text-white"
+                style={{ background: "linear-gradient(135deg, rgba(243,201,92,.95), var(--gold))", textShadow: "0 1px 6px rgba(0,0,0,.25)" }} role="status">
+                <Award className="h-5 w-5 shrink-0" />
                 {examsDone >= LANGUAGE_METAS.length
                   ? L(lang, "شارة «سفير اللغات» — امتحنت في اللغات الإحدى عشرة كلها!", "The “Languages Ambassador” badge — you examined in all eleven languages!")
                   : L(lang, "شارة «رحّالة اللغات» — امتحنت في ست لغات أو أكثر!", "The “Languages Traveller” badge — six or more languages examined!")}
               </p>
             )}
+            </div>
           </section>
 
           {downloadErrorNote}

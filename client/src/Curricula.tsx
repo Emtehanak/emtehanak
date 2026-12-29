@@ -203,7 +203,17 @@ export function CurriculaSection({ lang }: { lang: Lang }) {
 
       {flow.step === "stages" && (
         <>
-          <p className="mb-4 text-sm leading-relaxed text-dim">{t(lang, "curriculaDesc")}</p>
+          <section className="interior-hero mb-4">
+            <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+            <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(140,220,255,.35)" }} aria-hidden="true" />
+            <div className="relative flex items-center gap-3 p-5">
+              <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><BookOpen className="h-7 w-7" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-2xl font-black leading-tight">{t(lang, "curricula")}</p>
+                <p className="mt-1 text-sm leading-relaxed text-white/85">{t(lang, "curriculaDesc")}</p>
+              </div>
+            </div>
+          </section>
           <div className="flex flex-col gap-3.5">
             {STAGES.map((s) => {
               const grades = s.grades;

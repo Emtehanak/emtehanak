@@ -808,3 +808,84 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hero-aurora,.hero-orb,.hero-sparkle,.anim-mascot,.rise-in,.skeleton,.progress-shine,.anim-command,.anim-quick { animation:none; }
 }
+
+/* ---- LEGENDARY INTERIOR (2026-12-29): every screen inside the
+   sections, not just Home. One cascade upgrades all 183 tools,
+   exams, videos, languages, games, progress, settings, admin,
+   assistant and login, because they all share the same tokens and
+   card/button/input patterns. ---- */
+:root { --shadow-card: 0 1px 2px rgba(10,40,32,.05), 0 14px 32px -20px rgba(10,40,32,.38); --shadow-pop: 0 18px 44px -16px rgba(10,40,32,.45); }
+:root[data-theme="dark"] { --shadow-card: 0 1px 2px rgba(0,0,0,.4), 0 16px 34px -20px rgba(0,0,0,.85); --shadow-pop: 0 20px 48px -16px rgba(0,0,0,.9); }
+body {
+  background:
+    radial-gradient(560px 340px at 88% -60px, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
+    radial-gradient(520px 320px at 4% 12%, color-mix(in srgb, var(--gold) 11%, transparent), transparent 70%),
+    radial-gradient(640px 420px at 50% 108%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+/* Premium surface for every interior card (shared pattern). */
+[class~="bg-surface"][class~="border-line"]:not(input):not(textarea):not(select) {
+  background-image: linear-gradient(165deg, color-mix(in srgb, var(--surface) 88%, var(--accent-soft)) 0%, var(--surface) 46%);
+  box-shadow: var(--shadow-card), inset 0 1px 0 color-mix(in srgb, var(--surface) 70%, #fff);
+}
+[class~="bg-accent"]:not([class~="h-2.5"]) {
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, #fff) 0%, var(--accent) 55%, color-mix(in srgb, var(--accent) 78%, var(--gold)) 130%);
+  box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--accent) 75%, transparent), inset 0 1px 0 rgba(255,255,255,.35);
+}
+button { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled) { transition: transform 140ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease; }
+button:not(:disabled):active { transform: scale(.985); }
+@media (hover:hover) { button:not(:disabled):hover { filter: brightness(1.03); } }
+input, textarea, select {
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), var(--shadow-card);
+  outline: none;
+}
+input[type="range"] { accent-color: var(--accent); height: 1.75rem; cursor: pointer; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 1.15rem; height: 1.15rem; }
+/* Sticky glass header inside every interior screen. */
+main.screen-in > header {
+  position: sticky; top: 0; z-index: 30;
+  margin-inline: -1rem; padding-inline: 1rem;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+main.screen-in > header h1 { letter-spacing: -.01em; }
+h1, h2, h3 { text-wrap: balance; }
+/* Staggered entrance for card grids (≤8 per page by design). */
+.screen-in .grid > * { animation: rise-in 420ms cubic-bezier(.25,.8,.35,1) backwards; }
+.screen-in .grid > *:nth-child(2) { animation-delay: 45ms; }
+.screen-in .grid > *:nth-child(3) { animation-delay: 90ms; }
+.screen-in .grid > *:nth-child(4) { animation-delay: 135ms; }
+.screen-in .grid > *:nth-child(5) { animation-delay: 180ms; }
+.screen-in .grid > *:nth-child(6) { animation-delay: 225ms; }
+.screen-in .grid > *:nth-child(7) { animation-delay: 270ms; }
+.screen-in .grid > *:nth-child(n+8) { animation-delay: 315ms; }
+/* Progress bars: gradient + shine everywhere. */
+[role="progressbar"] > div { background-image: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.5) 50%, transparent 70%); background-size: 200% 100%; animation: bar-shine 2.2s linear infinite; }
+/* Modals / overlays: soft blur backdrop. */
+[class~="fixed"][class~="inset-0"] { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+/* Tables inside any tool. */
+table { border-collapse: separate; border-spacing: 0; }
+th { font-family: var(--font-display); }
+tbody tr { transition: background-color 140ms ease; }
+@media (hover:hover) { tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); } }
+/* Interior hero + medallion helpers (sections, features, tabs). */
+.interior-hero { position: relative; overflow: hidden; border-radius: 2rem; color: #fff; box-shadow: var(--shadow-pop); }
+.interior-hero .hero-stat { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.26); backdrop-filter: blur(8px); border-radius: 1rem; }
+.icon-medallion { display:flex; align-items:center; justify-content:center; border-radius:1.1rem; color:#fff; box-shadow: 0 10px 20px -10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.4); }
+.chip-gold { background: linear-gradient(135deg, #f3c95c, var(--gold)); color:#fff; box-shadow: 0 6px 14px -8px var(--gold); }
+@media (prefers-reduced-motion: reduce) {
+  .screen-in .grid > *, [role="progressbar"] > div { animation: none; }
+  button:not(:disabled) { transition: none; }
+}
+
+/* Home + widget headings: one bold voice everywhere. */
+.screen-in h2 { font-weight: 900; letter-spacing: -.01em; }

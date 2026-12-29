@@ -274,7 +274,17 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
         </button>
       </header>
 
-      <p className="mb-2 text-sm leading-relaxed text-dim">{t(lang, "assistantDesc")}</p>
+      <section className="interior-hero mb-3">
+        <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+        <span className="hero-orb" style={{ width: 100, height: 100, top: -40, insetInlineEnd: -25, background: "rgba(140,220,255,.35)" }} aria-hidden="true" />
+        <div className="relative flex items-center gap-3 p-4">
+          <span className="icon-medallion h-12 w-12 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><Bot className="h-6 w-6" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-lg font-black leading-tight">{t(lang, "assistantTitle")}</p>
+            <p className="mt-0.5 text-sm leading-relaxed text-white/85">{t(lang, "assistantDesc")}</p>
+          </div>
+        </div>
+      </section>
 
       <div className="mb-3">
         <p className="mb-1.5 text-xs font-bold text-dim">

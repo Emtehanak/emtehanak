@@ -394,13 +394,24 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
       </header>
 
       <div className="flex flex-col gap-4">
-        <section className="rounded-3xl border border-line bg-surface p-4 shadow-sm">
-          <p className="flex items-start gap-2 text-sm leading-relaxed text-dim">
-            <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+        <section className="interior-hero">
+          <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+          <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
+          <div className="relative p-5">
+          <p className="flex items-start gap-2.5 text-sm leading-relaxed text-white/90">
+            <span className="icon-medallion h-11 w-11 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><GraduationCap className="h-6 w-6" /></span>
+            <span>
             {L(lang,
               `كل الدروس هنا بأسمائها: ${fmtNum(lang, LESSONS.length)} درس شرح في المواد الأساسية لكل الصفوف من أولى ابتدائي لثالثة ثانوي، الترم الأول والثاني، مرتبة بالوحدات والدروس، وكل درس بفيديو بيشتغل هنا على الموقع على طول. وكمان ${fmtNum(lang, VIDEOS.length)} فيديو مراجعات نهائية وتعليم لغات وبرمجة ومدارس لغات (Math وScience). اختر صفك ومادتك أو ابحث باسم الدرس، واضغط أي درس لتشغيله، وعلامة ملء الشاشة بتكبّره وتصغّره.`,
               `Every lesson by name: ${LESSONS.length} lesson explanations in the core subjects for every grade from Primary 1 to Secondary 3, both terms, ordered by unit and lesson, each playing right here on the site. Plus ${VIDEOS.length} final-revision, language, programming and language-school (Math & Science) videos. Pick your grade and subject or search by lesson name, tap any lesson to play it, and the fullscreen button expands and shrinks it.`)}
+            </span>
           </p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{fmtNum(lang, LESSONS.length)} {L(lang, "درس شرح", "lessons")}</span>
+            <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{fmtNum(lang, VIDEOS.length)} {L(lang, "فيديو مراجعة", "revision videos")}</span>
+            <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{L(lang, "بيشتغل هنا على طول", "Plays right here")}</span>
+          </div>
+          </div>
         </section>
 
         <nav className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1"
