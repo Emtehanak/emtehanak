@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
-Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Bird, Blocks, Bone, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronLeft, ChevronRight,
+Atom, AudioLines, Ban, BarChart3, Bell, Binoculars, Bird, Blocks, Bone, BookMarked, BookOpen, Bot, Brain, Building2, Calculator, Camera, Check, ChevronDown, ChevronLeft, ChevronRight,
 CircuitBoard, Clapperboard, ClipboardList, Clock, CloudSun, Code2, Compass, Cpu, Crown, Dna, Download, Dices, DraftingCompass, Droplets, Ear, Eye, Feather, FileDown, FileText, Flame, FlaskConical, Gamepad2, Gem, Gift, Globe, GraduationCap, Home, ChefHat,
 Gauge, Hand, Headphones, Heart, Hexagon, History, IdCard, ImagePlus, KeyRound, Landmark, Languages, Layers, LayoutGrid, Leaf, LifeBuoy, Lightbulb, Link2, ListChecks, Loader2, LogIn, LogOut,
 Mail, Magnet, Map as MapIcon, Medal, Megaphone, MessagesSquare, Mic, Microscope, Pizza, Plane, Podcast, Sigma, Sprout,
@@ -159,9 +159,38 @@ import { StoryWorkshopScreen } from "./StoryWorkshop";
 import { ColorMixLabScreen } from "./ColorMixLab";
 import { SpeedReadingScreen } from "./SpeedReading";
 import { SignLanguageScreen } from "./SignLanguage";
-import { AudioLibraryScreen, BodyJourneyScreen, City3DScreen, DebateScreen, DigitalTwinScreen, ExamHallScreen, ExamStudioScreen, MagicCameraScreen, SignCameraScreen, VoiceTutorScreen } from "./Legendary";
-import { DeepDiveScreen, EgyptAgesScreen, FitnessCamScreen, HistoryTrialScreen, InventionLabScreen, LessonFilmScreen, RealStockScreen, SpaceVoyageScreen, UniverseAtlasScreen, VoiceTranslateScreen } from "./Legendary2";
-import { ArchaeodigScreen, EntrepreneurScreen, FighterPilotScreen, FutureCityScreen, NatureGuardianScreen, OrchestraCamScreen, ScienceDetectiveScreen, SmartFarmerScreen, TheatreDirectorScreen, VirtualDoctorScreen } from "./Legendary3";
+// Advanced-feature screens are lazy-loaded (30 screens): first
+// paint never pays for tools the student has not opened yet.
+const AudioLibraryScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.AudioLibraryScreen })));
+const BodyJourneyScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.BodyJourneyScreen })));
+const City3DScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.City3DScreen })));
+const DebateScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.DebateScreen })));
+const DigitalTwinScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.DigitalTwinScreen })));
+const ExamHallScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.ExamHallScreen })));
+const ExamStudioScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.ExamStudioScreen })));
+const MagicCameraScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.MagicCameraScreen })));
+const SignCameraScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.SignCameraScreen })));
+const VoiceTutorScreen = lazy(() => import("./Legendary").then((m) => ({ default: m.VoiceTutorScreen })));
+const DeepDiveScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.DeepDiveScreen })));
+const EgyptAgesScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.EgyptAgesScreen })));
+const FitnessCamScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.FitnessCamScreen })));
+const HistoryTrialScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.HistoryTrialScreen })));
+const InventionLabScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.InventionLabScreen })));
+const LessonFilmScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.LessonFilmScreen })));
+const RealStockScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.RealStockScreen })));
+const SpaceVoyageScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.SpaceVoyageScreen })));
+const UniverseAtlasScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.UniverseAtlasScreen })));
+const VoiceTranslateScreen = lazy(() => import("./Legendary2").then((m) => ({ default: m.VoiceTranslateScreen })));
+const ArchaeodigScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.ArchaeodigScreen })));
+const EntrepreneurScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.EntrepreneurScreen })));
+const FighterPilotScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.FighterPilotScreen })));
+const FutureCityScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.FutureCityScreen })));
+const NatureGuardianScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.NatureGuardianScreen })));
+const OrchestraCamScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.OrchestraCamScreen })));
+const ScienceDetectiveScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.ScienceDetectiveScreen })));
+const SmartFarmerScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.SmartFarmerScreen })));
+const TheatreDirectorScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.TheatreDirectorScreen })));
+const VirtualDoctorScreen = lazy(() => import("./Legendary3").then((m) => ({ default: m.VirtualDoctorScreen })));
 import { CrosswordScreen } from "./Crossword";
 import { VolcanoQuakeScreen } from "./VolcanoQuake";
 import { SentenceBuilderScreen } from "./SentenceBuilder";
@@ -3640,6 +3669,9 @@ export function App() {
   const [legendaryOpen, setLegendaryOpen] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advancedQuery, setAdvancedQuery] = useState("");
+  const [advancedGroup, setAdvancedGroup] = useState<string | null>(null);
+  const [topicQuery, setTopicQuery] = useState("");
+  const [progressView, setProgressView] = useState<"overview" | "games" | "certs" | "history">("overview");
   const tokenRef = useRef<string | null>(token);
   tokenRef.current = token;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -3668,6 +3700,10 @@ export function App() {
   }, [anyFullScreen]);
   // Opening a features folder swaps the hub page in place (anyFullScreen
   // stays true), so reset the scroll explicitly on every folder change.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.querySelector("[data-generated-space-root]")?.scrollTo(0, 0);
+  }, [tab]);
   useEffect(() => {
     if (!featuresOpen) return;
     window.scrollTo(0, 0);
@@ -4292,14 +4328,18 @@ export function App() {
   // stored token is still being validated (e.g. right after a refresh),
   // show a restoring splash instead of flashing the sign-in page at a
   // student who is actually signed in.
-  // ===== Platform sections (تنظيم المنصة — 2026-12-11) =====
-  // Owner's reorganisation: the old «الميزات» hub held 117 tools with
-  // 66 of them in one lab folder, so finding anything was painful.
-  // Every tool now lives exactly once in one of ten balanced sections
-  // (study, Arabic, languages, physics, chemistry & maths, nature,
-  // space & explore, tech & engineering, games & contests, community),
-  // each split into small sub-folders — no page lists more than 12
-  // items. The same registry powers the home section cards, the
+  // ===== Platform sections (تنظيم المنصة الأسطوري — 2026-12-29) =====
+  // Owner: organising means the WHOLE site, legendary not just nice.
+  // One mental model everywhere: 5 bottom destinations, and every
+  // one of the 183 tools lives exactly once in one of EIGHT balanced
+  // sections (18–28 tools each — the old 11 sections ran 3 to 35),
+  // each split into ≤7 sub-folders of ≤8 cards, so no page ever
+  // lists more than 8 choices and any tool is ≤3 taps from Home
+  // (section → sub-folder → tool) or one search away. Each section
+  // carries its own colour identity (theme.css --sec-*) used on
+  // Home, the sections hub, search rows and the advanced hub, so
+  // the student recognises where they are by colour alone. The
+  // same registry powers the home section cards, the
   // global search (Arabic + English titles, section names and
   // synonyms), favourites and recently used, so a tool is never more
   // than two taps — or one search — away. Card titles, descriptions
@@ -4307,9 +4347,9 @@ export function App() {
   // badges and saved progress are untouched.
   type FeatureCard = { id: string; icon: typeof Bot; title: string; desc: string; kw: string; open: () => void };
   type FeatureSubfolder = { id: string; icon: typeof Bot; title: string; desc: string; cards: FeatureCard[] };
-  type FeatureGroup = { id: string; icon: typeof Bot; title: string; desc: string; subfolders: FeatureSubfolder[] };
+  type FeatureGroup = { id: string; icon: typeof Bot; tint: string; title: string; desc: string; subfolders: FeatureSubfolder[] };
   const featureGroups: FeatureGroup[] = [
-    { id: "study", icon: Bot, title: lang === "ar" ? "المذاكرة والمساعد" : "Study & Assistant", desc: lang === "ar" ? "المساعد الذكي وخطتك وملخصاتك ومساعدة الواجب" : "The smart assistant, your plan, summaries and homework help", subfolders: [
+    { id: "study", icon: Bot, tint: "study", title: lang === "ar" ? "المذاكرة والمساعد" : "Study & Assistant", desc: lang === "ar" ? "المساعد الذكي وخطتك وملخصاتك ومساعدة الواجب وحسابك" : "The smart assistant, your plan, summaries, homework help and your account", subfolders: [
       { id: "study-videos", icon: Clapperboard, title: lang === "ar" ? "المراجعات والفيديوهات" : "Revisions & Videos", desc: lang === "ar" ? "فيديوهات شرح ومراجعات نهائية لكل الصفوف واللغات والبرمجة ومدارس اللغات" : "Explanation videos and final revisions for every grade, languages, programming and language schools", cards: [
         { id: "videos", kw: "المراجعات والفيديوهات Revisions and Videos المذاكرة والمساعد Study and Assistant فيديو فيديوهات مراجعة نهائية شرح دروس يوتيوب مدرستنا لغات برمجة مدارس لغات math science video revision youtube lessons", icon: Clapperboard, title: lang === "ar" ? "المراجعات والفيديوهات" : "Revisions & Videos", desc: lang === "ar" ? "فيديوهات شرح ومراجعات نهائية مجانية من قنوات تعليمية معروفة لكل الصفوف من أولى ابتدائي لثالثة ثانوي في المواد الأساسية، وفيديوهات تعليم اللغات الإحدى عشرة، والبرمجة من الأطفال سكراتش لبايثون والويب والمتقدم، ومدارس اللغات Math وScience وEnglish — صفّي بصفك ومادتك وابحث واضغط أي فيديو لتشغيله هنا" : "Free explanation and final-revision videos from well-known educational channels for every grade from Primary 1 to Secondary 3 in the core subjects, plus videos for the 11 languages, programming from kids' Scratch to Python, web and advanced, and language schools Math, Science and English — filter by grade and subject, search, and tap any video to play it here", open: () => setVideosOpen(true) },
         { id: "lesson-film", kw: "ميزات متقدمة advanced features جديدة new استوديو فيلم الدرس Lesson Film Studio المذاكرة والمساعد Study Assistant المراجعات والفيديوهات Revisions Videos فيلم كرتون درس مشاهد حوار صوت تأليف cartoon film lesson scenes dialogue voice", icon: Clapperboard, title: lang === "ar" ? "استوديو فيلم الدرس" : "Lesson Film Studio", desc: lang === "ar" ? "حوّل أي درس من منهجك لفيلم كرتون من تأليفك: مشاهد وخلفيات وحوار بصوت طبيعي وترجمة على الشاشة، واحفظ أفلامك في مكتبتك، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «مخرج فيلم الدرس»" : "Turn any curriculum lesson into a cartoon film you author: scenes, backgrounds and natural-voice dialogue with subtitles, saved in your library, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Lesson Film Director badge", open: () => setLegendaryOpen("lesson-film") },
@@ -4344,8 +4384,12 @@ export function App() {
         { id: "study-rooms", kw: "غرف مذاكرة جماعية Group Study Rooms المذاكرة والمساعد Study & Assistant المذاكرة مع أصحابي Study With Friends غرف مذاكرة جماعية اصحاب rooms group", icon: Users, title: t(lang, "srTitle"), desc: t(lang, "srCardDesc"), open: () => setStudyRoomsOpen(true) },
         { id: "city", kw: "مدينتي التعليمية My Learning City المذاكرة والمساعد Study & Assistant المذاكرة مع أصحابي Study With Friends مدينة تعليمية city", icon: Building2, title: lang === "ar" ? "مدينتي التعليمية" : "My Learning City", desc: lang === "ar" ? "مدينة بتكبر بمذاكرتك الحقيقية — كل إنجاز بيبني مبنى جديد" : "A city that grows with your real study — every achievement builds something new", open: () => setCityOpen(true) },
       ] },
+      { id: "comm-mine", icon: IdCard, title: lang === "ar" ? "حسابي وتقاريري" : "My Account & Reports", desc: lang === "ar" ? "ملف إنجازك وشهاداتك وتقرير تقدمك" : "Your achievement profile, certificates and progress report", cards: [
+        { id: "achievement", kw: "ملف إنجازي وشهاداتي My achievement profile & certificates المجتمع وحسابي Community & My Account حسابي وتقاريري My Account & Reports انجاز شهادات ملف achievement certificates profile", icon: IdCard, title: t(lang, "profileCardTitle"), desc: t(lang, "profileCardDesc"), open: () => setAchievementOpen(true) },
+        { id: "report", kw: "تقرير التقدم Progress report المجتمع وحسابي Community & My Account حسابي وتقاريري My Account & Reports تقرير تقدم pdf report progress", icon: FileDown, title: t(lang, "reportTitle"), desc: t(lang, "reportCardDesc"), open: () => (user ? setReportOpen(true) : setAuthOpen(true)) },
+      ] },
     ] },
-    { id: "arabic", icon: PenLine, title: lang === "ar" ? "اللغة العربية والكتابة" : "Arabic & Writing", desc: lang === "ar" ? "الخط والإملاء والنحو والبلاغة والشعر" : "Calligraphy, spelling, grammar, rhetoric and poetry", subfolders: [
+    { id: "languages-world", icon: Languages, tint: "languages-world", title: lang === "ar" ? "اللغات والكتابة والقراءة" : "Languages, Writing & Reading", desc: lang === "ar" ? "العربية واللغات الإحدى عشرة والقراءة والقصص والحفظ" : "Arabic, the 11 languages, reading, stories and memorising", subfolders: [
       { id: "arabic-writing", icon: PenLine, title: lang === "ar" ? "الكتابة والخط والإملاء" : "Writing, Calligraphy & Spelling", desc: lang === "ar" ? "تصحيح التعبير وتدريب الخط وورشة الخط العربي والهمزات" : "Essay correction, handwriting, calligraphy and hamza", cards: [
         { id: "essay", kw: "تصحيح التعبير والمقالات Essay & Writing Correction اللغة العربية والكتابة Arabic & Writing الكتابة والخط والإملاء Writing, Calligraphy & Spelling تعبير مقال كتابة انجليزي essay writing", icon: Pencil, title: t(lang, "essayTitle"), desc: t(lang, "essayCardDesc"), open: () => setEssayOpen(true) },
         { id: "handwriting", kw: "تدريب الخط والإملاء بالتصوير Handwriting & Spelling Photo Training اللغة العربية والكتابة Arabic & Writing الكتابة والخط والإملاء Writing, Calligraphy & Spelling خط يد املاء تصوير كراسة handwriting dictation", icon: PenLine, title: t(lang, "handTitle"), desc: t(lang, "handCardDesc"), open: () => setHandwritingOpen(true) },
@@ -4359,8 +4403,6 @@ export function App() {
         { id: "rhetoric", kw: "ورشة البلاغة العربية Arabic Rhetoric Workshop اللغة العربية والكتابة Arabic & Writing النحو والبلاغة والشعر Grammar, Rhetoric & Poetry بلاغة تشبيه استعارة rhetoric", icon: Feather, title: lang === "ar" ? "ورشة البلاغة العربية" : "Arabic Rhetoric Workshop", desc: lang === "ar" ? "ورشة بلاغة كاملة في خمسة دروس قصيرة: التشبيه بأركانه الأربعة وأنواعه (تام ومجمل وبليغ)، والاستعارة تصريحية ومكنية، والكناية بأنواعها الثلاثة (عن صفة وعن موصوف وعن نسبة)، وطريقة من ثلاث خطوات للتفريق بين الصور الثلاث، ولمسة بديعية (الطباق والمقابلة والجناس) — وكل درس بمثال محلّل وقاعدة ذهبية — ولعبة «خمّن الصورة»: ١٢ جملة تحدد صورتها وتتعلم نوعها بالظبط والدليل اللي فضحها — وطاولة «ابنِ تشبيهك»: اختار المشبه والأداة والمشبه به ووجه الشبه وشاهد التشبيه بيتركب قدامك وكل ركن متسمّي تحته — واختبار ختامي من ٨ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص المحطات الأربع واكسب شارة «نجم البلاغة»" : "A complete rhetoric workshop in five short lessons: the simile with its four pillars and kinds (complete, summarised, eloquent), the metaphor in its explicit and implicit forms, metonymy in its three kinds (attribute, thing described, attribution), a three-step method for telling the three figures apart, and a badi' touch (antithesis, parallelism, paronomasia) — each with an analysed example and a golden rule — the “Guess the Figure” game: 12 sentences whose figure you name, learning its exact subtype and the clue that gave it away — a “Build Your Own Simile” bench: pick the compared, the tool, the compared-to and the shared trait and watch the simile assemble with every pillar labelled beneath it — and an 8-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Rhetoric Star” badge for finishing all four stations", open: () => setRhetoricOpen(true) },
         { id: "poetry", kw: "ورشة الشعر والقافية Poetry & Rhyme Workshop اللغة العربية والكتابة Arabic & Writing النحو والبلاغة والشعر Grammar, Rhetoric & Poetry شعر قافية بيت poetry rhyme", icon: Feather, title: lang === "ar" ? "ورشة الشعر والقافية" : "Poetry & Rhyme Workshop", desc: lang === "ar" ? "ديوان فيه ١٢ بيتًا من أشهر أبيات العربية — مطالع معلقات امرئ القيس وطرفة وزهير، وعنترة والمتنبي وأبو تمام وأبو فراس وابن زيدون والشافعي وشوقي وحافظ إبراهيم — وكل بيت بشاعره وبحره ورويّ قافيته وشرح معناه بلغة بسيطة. وبعدين ثلاث ألعاب تدريب أذن على الشعر الحقيقي: «أكمل البيت» تكمل كلمة الشاعر الناقصة اللي تحافظ على المعنى والقافية معًا، و«مطابقة القوافي» تدوّر على الكلمة اللي بتقافي بجد (نفس الرويّ ونفس الموسيقى الختامية)، ولوحة البحور الثمانية المدرسية بتفعيلاتها مرسومة شرائط نغمات (◡ قصير و▬ طويل) ولعبة «خمّن البحر» على أبيات حقيقية — و٦ بطاقات تعلّم (تشريح البيت: الصدر والعجز، والقافية والرويّ وتسمية القصائد به، والمطلقة والمقيدة والتصريع، وإيه هو البحر والتفعيلة ومين وضع علم العروض، وأشهر البحور وسماعها، وكيف تحفظ الشعر) و٦ تحديات واختبار ختامي من ٨ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «نجم الشعر»" : "A Diwan of 12 of the most famous verses in Arabic — the Mu'allaqa openers of Imru' al-Qays, Tarafa and Zuhayr, Antara, al-Mutanabbi, Abu Tammam, Abu Firas, Ibn Zaydun, al-Shafi'i, Shawqi and Hafiz Ibrahim — every verse with its poet, its meter, its rhyme's rawī and a plain-language explanation of its meaning. Then three ear-training games over the real canon: “Complete the Verse”, filling in the poet's own missing word that keeps both the meaning and the rhyme; “Rhyme Matching”, hunting the word that truly rhymes (same rawī, same closing music); and a board of the eight school meters with their feet drawn as beat strips (◡ short, ▬ long) plus a “Guess the Meter” game over real verses — with 6 learn cards (the verse's anatomy: ṣadr and ʿajz; the rhyme and the rawī and how poems are named after it; absolute and bound rhymes and taṣrīʿ; what a meter and a foot are and who founded the science of ʿarūḍ; the famous meters and hearing them; and how to memorise poetry), 6 challenges and an 8-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Poetry Star” badge for finishing all six challenges", open: () => setPoetryOpen(true) },
       ] },
-    ] },
-    { id: "languages", icon: Languages, title: lang === "ar" ? "اللغات والقراءة والحفظ" : "Languages, Reading & Memorisation", desc: lang === "ar" ? "تعليم ١١ لغة والقراءة والقصص وتسميع الحفظ" : "Learn 11 languages, reading, stories and recitation", subfolders: [
       { id: "lang-learn", icon: Languages, title: lang === "ar" ? "تعليم اللغات" : "Learn Languages", desc: lang === "ar" ? "قاموس ونطق وامتحانات في ١١ لغة وبناء الجمل والترجمة بالصور" : "Dictionary, pronunciation and exams in 11 languages, sentence building and photo translation", cards: [
         { id: "languages-home", kw: "تعليم اللغات Learn Languages اللغات والقراءة والحفظ Languages, Reading & Memorisation تعليم اللغات Learn Languages لغات انجليزي فرنساوي الماني اسباني ايطالي برتغالي روسي تركي صيني كوري هندي قاموس نطق كلمات languages english french german spanish dictionary pronunciation", icon: Languages, title: lang === "ar" ? "تعليم اللغات" : "Learn Languages", desc: lang === "ar" ? "١١ لغة عالمية بحروفها وكلماتها: قاموس قابل للبحث فيه ٧٤٠٩٨ كلمة فريدة لكل لغة (الهندية ٦٣٧٣٩) بدون أي تكرار في ٩٣١ فئة وقاموس إضافي لكل لغة، كل كلمة بمعناها ونطقها المكتوب ومثال وزر سماع بصوت اللغة الحقيقي، مع أرقام وعبارات وقواعد وتدريب كتابة بالتتبع بالإصبع وإملاء واستماع وامتحان لكل لغة بنقاط حقيقية وشارات تقدم" : "11 world languages with their scripts and words: a searchable dictionary of 74098 unique words per language (Hindi 63739) with no duplicates in 931 categories plus a supplementary dictionary per language, every word with meaning, written pronunciation, an example and a listen button in the language's real voice, plus numbers, phrases, grammar, finger-tracing writing practice, dictation, listening and a points-paying exam per language with progress badges", open: () => (user ? (setLanguagesView("home"), setLanguagesOpen(true)) : setAuthOpen(true)) },
         { id: "languages-mixed", kw: "امتحان اللغات المختلط Mixed Languages Exam اللغات والقراءة والحفظ Languages, Reading & Memorisation تعليم اللغات Learn Languages امتحان لغات مختلط اختبار languages exam mixed", icon: Trophy, title: lang === "ar" ? "امتحان اللغات المختلط" : "Mixed Languages Exam", desc: lang === "ar" ? "امتحان واحد من كل اللغات: تعرّف على اللغة، معاني الكلمات، الاستماع والإملاء الكتابي — بنقاط حقيقية على حسابك" : "One exam across every language: identify the language, word meanings, listening and written dictation — paying real account points", open: () => (user ? (setLanguagesView("mixed"), setLanguagesOpen(true)) : setAuthOpen(true)) },
@@ -4380,7 +4422,7 @@ export function App() {
         { id: "sign-lang", kw: "تعلّم لغة الإشارة العربية Learn Arabic Sign Language اللغات والقراءة والحفظ Languages, Reading & Memorisation الحفظ ولغة الإشارة Memorisation & Sign Language لغة اشارة صم sign language deaf", icon: Hand, title: lang === "ar" ? "تعلّم لغة الإشارة العربية" : "Learn Arabic Sign Language", desc: lang === "ar" ? "الأبجدية الإشارية العربية الموحّدة كاملة (٢٨ حرفًا) كل حرف بصورة شكل اليد وشرح خطوة بخطوة وكلمة تبدأ بيه، والأرقام من صفر لعشرة بعدّ الأصابع، و١٦ كلمة أساسية من الحياة اليومية (مرحبًا وشكرًا ونعم ولا وماء وكتاب ومدرسة وصديق وأحبك) بتتفكك لمكان اليد وحركتها وخطواتها، وبعدين تدريب تفاعلي من ١٠ جولات: تشوف شكل اليد وتخمّن الحرف أو الرقم أو الكلمة، مع سلسلة إجابات صح وأفضل نتيجة على جهازك وآداب الكلام مع شخص أصم" : "The full unified Arabic manual alphabet (28 letters), each with a hand-shape illustration, a step-by-step description and a word starting with it; the numbers 0–10 by finger counting; and 16 everyday key words (hello, thank you, yes, no, water, book, school, friend, I love you) broken down into hand place, movement and steps — then a 10-round interactive training where you see a hand shape and guess the letter, number or word, with a correct-answer streak, a device best score, and etiquette for talking with a deaf person", open: () => setSignLangOpen(true) },
       ] },
     ] },
-    { id: "physics", icon: Atom, title: lang === "ar" ? "مختبرات الفيزياء والحركة" : "Physics & Motion Labs", desc: lang === "ar" ? "الحركة والقوى والكهرباء والمغناطيس والضوء والصوت" : "Motion, forces, electricity, magnetism, light and sound", subfolders: [
+    { id: "sciences", icon: Atom, tint: "sciences", title: lang === "ar" ? "الفيزياء والكيمياء والرياضيات" : "Physics, Chemistry & Maths", desc: lang === "ar" ? "مختبرات تفاعلية في الحركة والكهرباء والكيمياء والحساب" : "Interactive labs for motion, electricity, chemistry and maths", subfolders: [
       { id: "phys-motion", icon: Gauge, title: lang === "ar" ? "الحركة والقوى" : "Motion & Forces", desc: lang === "ar" ? "الطفو والمقذوفات والبندول والاحتكاك وضغط الهواء" : "Buoyancy, projectiles, pendulum, friction and air pressure", cards: [
         { id: "buoyancy", kw: "تجربة الطفو والغوص Buoyancy & Diving Experiment مختبرات الفيزياء والحركة Physics & Motion Labs الحركة والقوى Motion & Forces طفو غوص ماء buoyancy float sink", icon: LifeBuoy, title: lang === "ar" ? "تجربة الطفو والغوص" : "Buoyancy & Diving Experiment", desc: lang === "ar" ? "حوض زجاجي وغواصة في تجربة فيزياء حقيقية بقاعدة واحدة: قارن كثافة الجسم بكثافة السائل — املأ الحوض بواحد من ٤ سوائل حقيقية (زيت الزيتون ٠٫٩١ وماء عذب ١٫٠٠ وماء البحر ١٫٠٣ وماء البحر الميت ١٫٢٤ جم/سم³) وأسقط واحدًا من ٩ أجسام بكثافاتها الحقيقية (فلين ٠٫٢٤ وخشب ٠٫٦٠ وتفاحة ٠٫٨٥ وبرتقالة بقشرها ٠٫٩٠ وثلج ٠٫٩١٧ وبيضة ١٫٠٣ وبرتقالة مقشّرة ١٫٠٥ وحجر ٢٫٦ وكرة حديد ٧٫٨) وشاهده بيستقر زي ما الفيزياء بتقول: عائمًا بنسبة غاطسة حقيقية، أو حائمًا في النص لما الكثافتين يتساووا (البيضة في ماء البحر!)، أو غاطسًا للقاع — مع شريطي قوة الوزن ضد دفع أرخميدس ووضع توقّع قبل الإسقاط وعدّاد اكتشافات ٣٦ تركيبة. والمفاجآت حقيقية: الثلج بيغوص في الزيت والبرتقالة المقشّرة بتغوص بعد ما كانت بتعوم. وبعدها محطة غواصة بخزانات صابورة بتتحكم في كثافتها المتوسطة (٠٫٨٢–١٫٢٠) فتطلع أو تحوم أو تغوص مع عدّاد عمق وتحدي حومان يكسبك شارة القائد، و٦ بطاقات تعلّم (أرخميدس والكثافة وسر السفينة الحديدية والبحر الميت ومثانة السمكة وخزانات الغواصة) واختبار سريع من ٦ أسئلة، واكتشافاتك وأطول سلسلة توقعاتك وشارة الغواصة بتتحفظ على جهازك" : "A glass tank and a submarine in a real physics experiment with one rule: compare the object's density with the liquid's — fill the tank with one of 4 real liquids (olive oil 0.91, fresh water 1.00, sea water 1.03, Dead Sea water 1.24 g/cm³) and drop in one of 9 objects at their real densities (cork 0.24, wood 0.60, apple 0.85, an orange in its peel 0.90, ice 0.917, an egg 1.03, a peeled orange 1.05, stone 2.60, an iron ball 7.80) and watch it settle exactly as physics says: floating with its true submerged share, hovering mid-water when the densities match (the egg in sea water!), or sunk to the floor — with weight-vs-Archimedes-push force bars, a predict-before-you-drop mode and a 36-combination discovery counter. The surprises are real: ice sinks in oil and the peeled orange sinks where the unpeeled one floated. Then a ballast submarine station: steer her average density (0.82–1.20) to rise, hover or dive, with a depth meter and a hover challenge that earns the captain's badge, plus 6 learn cards (Archimedes, density, the steel ship's secret, the Dead Sea, swim bladders & ballast tanks) and a quick 6-question quiz — your discoveries, best prediction streak and submarine badge saved on your device", open: () => setBuoyancyOpen(true) },
         { id: "projectile", kw: "محاكاة حركة المقذوفات Projectile Motion Simulation مختبرات الفيزياء والحركة Physics & Motion Labs الحركة والقوى Motion & Forces مقذوفات حركة projectile motion", icon: Rocket, title: lang === "ar" ? "محاكاة حركة المقذوفات" : "Projectile Motion Simulation", desc: lang === "ar" ? "مدفع ومعادلات حقيقية: ظبط زاوية القذف (١٠–٨٠°) وسرعته (١٠–٦٠ م/ث) وشاهد الكرة ترسم القطع المكافئ الحقيقي بمعادلتي x = سرعة×جتا الزاوية×الزمن وy = سرعة×جا الزاوية×الزمن − ½×الجاذبية×الزمن² — والمدى وأقصى ارتفاع وزمن التحليق بيتحسبوا قدامك من قوانينهم الحقيقية (المدى = السرعة²×جا ضعف الزاوية÷الجاذبية) والمسار المتوقع بيترسم متقطع قبل القذفة عشان تصوّب بالفيزياء مش بالحظ. في اللعب الحر جرّب جاذبية القمر (١٫٦٢) والمريخ (٣٫٧١) وشاهد نفس القذفة بتطير أبعد بكتير، وفي التحديات ٦ أهداف مستنية إصابتك: أربعة على الأرض (٤٠ و٧٥ و٩٥ و١٢٠ متر) واتنين فوق أبراج (٣٠ متر على برج ١٢ متر، و٦٠ متر على برج ١٨ متر) — والإصابة بتتقاس على المسار الحقيقي نفسه. و٦ بطاقات تعلّم (إيه هو المقذوف، والحركتان المستقلتان، والأرقام الثلاثة، وسر الزاوية ٤٥، والزاويتان التوأم، والعوالم التانية) واختبار ختامي من ٦ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك محفوظ على جهازك وخلّص المحطات التلات واكسب شارة «قنّاص المقذوفات»" : "A cannon and the real equations: set the launch angle (10–80°) and speed (10–60 m/s) and watch the ball draw the true parabola from x = v·cos θ·t and y = v·sin θ·t − ½·g·t² — with the range, peak height and flight time computed in front of you from their real formulas (range = v²·sin 2θ ÷ g) and the predicted path drawn dashed before the shot, so you aim by physics, not luck. In free play try the Moon's gravity (1.62) and Mars' (3.71) and watch the same shot fly far farther; in the challenges, 6 targets await your hit: four on the ground (40, 75, 95 and 120 m) and two on towers (30 m on a 12 m tower, 60 m on an 18 m tower) — a hit is measured on the true path itself. Plus 6 learn cards (what a projectile is, the two independent motions, the three numbers, the secret of 45°, the twin angles, other worlds) and a 6-question final quiz paying 2 real points per correct answer, with your progress saved on your device and the “Sharpshooter” badge for finishing all three stations", open: () => setProjectileOpen(true) },
@@ -4398,8 +4440,6 @@ export function App() {
         { id: "sound-lab", kw: "مختبر الصوت والموجات المتقدم Advanced Sound & Waves Lab مختبرات الفيزياء والحركة Physics & Motion Labs الضوء والصوت Light & Sound صوت موجات تردد sound waves frequency", icon: AudioLines, title: lang === "ar" ? "مختبر الصوت والموجات المتقدم" : "Advanced Sound & Waves Lab", desc: lang === "ar" ? "أربع محطات صوت حقيقية: (١) منضدة الموجات — اصنع صوتك بنفسك: اتحكم في التردد (٥٠–١٢٠٠ هرتز) والسعة وشكل الموجة (جيبية ومثلثة ومربعة ومنشارية) وشاهد الموجة بتترسم على شاشة راسم الذبذبات واسمعها حقيقي من جهازك في نفس اللحظة، مع أقرب نغمة موسيقية والطول الموجي وزمن الموجة وشدة الصوت التقريبية بالديسيبل وشريط مدى سمع الإنسان من تحت الصوتية لفوق الصوتية وتحدي مطابقة الموجة الذهبية؛ (٢) الأوتار المهتزة بقانون الوتر الحقيقي f = (1/2L)·√(T/μ) — غيّر الطول والشد والسمك وشاهد الموجة الواقفة وتوافقياتها واعزف النغمة اللي الفيزياء بتتوقعها، واضبط الوتر على «لا» ٤٤٠؛ (٣) الصدى — صفّق لحائط على مسافة تختارها واسمع الصدى بعد زمنه الحقيقي رايح جاي t = 2d/343 زي سونار السفن وخفافيش الليل؛ (٤) تأثير دوبلر — صفارة بتعدّي من جنبك بسرعة لحد ٦٠ م/ث فتتضغط موجاتها وهي جاية وتسمعها أحدّ وتتمدّد وهي ماشية. وبعدين ستة تحديات عملية وست بطاقات تعلّم واختبار ختامي من ٨ أسئلة بنقاط حقيقية وشارة «خبير الصوت والموجات»" : "Four real sound stations: (1) the wave bench — build your own sound: control the frequency (50–1,200 Hz), the amplitude and the waveform (sine, triangle, square and sawtooth), watch the wave draw itself on an oscilloscope and hear it for real from your device at the same moment, with the nearest musical note, the wavelength and the period, an approximate loudness in decibels, a human hearing-range strip from infrasound to ultrasound and the match-the-golden-wave challenge; (2) vibrating strings on the real string law f = (1/2L)·√(T/μ) — change the length, tension and thickness, watch the standing wave and its harmonics, pluck the exact note physics predicts, and tune the string to A 440; (3) the echo — clap toward a wall at a distance you choose and hear the echo after its true round-trip time t = 2d/343, like ships' sonar and bats at night; (4) the Doppler effect — a siren speeds past you at up to 60 m/s, its waves bunching up as it comes so you hear it higher and stretching as it leaves. Then six hands-on challenges, six learn cards, an 8-question final quiz paying real points and the “Sound & Waves Expert” badge", open: () => setSoundLabOpen(true) },
         { id: "optics", kw: "مختبر الضوء والعدسات والمرايا Light, Lenses & Mirrors Lab مختبرات الفيزياء والحركة Physics & Motion Labs الضوء والصوت Light & Sound ضوء عدسات مرايا انكسار light lenses mirrors optics", icon: Eye, title: lang === "ar" ? "مختبر الضوء والعدسات والمرايا" : "Light, Lenses & Mirrors Lab", desc: lang === "ar" ? "حرّك الجسم والعدسة أو المرآة بنفسك وشاهد الصورة وهي بتتكوّن قدامك لحظيًا: أربع محطات (عدسة محدبة ومقعرة ومرآة مقعرة ومحدبة)، والأشعة الأساسية الثلاثة بتترسم بقانون العدسات والمرايا الحقيقي — صورة حقيقية مقلوبة أو خيالية معتدلة، مكبرة أو مصغرة، مع بُعد الصورة والتكبير لحظيًا وبطاقة هوية للصورة وأوضاع الكتاب الجاهزة وتحدي الصورة الذهبية واختبار سريع" : "Move the object and the lens or mirror yourself and watch the image form live in front of you: four stations (convex and concave lenses, concave and convex mirrors) with the three principal rays traced by the real lens & mirror law — a real inverted image or a virtual upright one, magnified or shrunk, with the live image distance and magnification, an image identity card, ready textbook positions, a golden-image challenge and a quick quiz", open: () => setOpticsOpen(true) },
       ] },
-    ] },
-    { id: "chemmath", icon: FlaskConical, title: lang === "ar" ? "الكيمياء والرياضيات" : "Chemistry & Maths", desc: lang === "ar" ? "معامل الكيمياء والهندسة والاحتمالات والدوال" : "Chemistry labs, geometry, probability and functions", subfolders: [
       { id: "chem", icon: FlaskConical, title: lang === "ar" ? "الكيمياء والألوان" : "Chemistry & Colours", desc: lang === "ar" ? "المعمل الافتراضي ومطبخ الكيمياء وخلط الألوان والطب الشرعي" : "Virtual lab, chemistry kitchen, colour mixing and forensics", cards: [
         { id: "chem-lab", kw: "معمل الكيمياء الافتراضي Virtual Chemistry Lab الكيمياء والرياضيات Chemistry & Maths الكيمياء والألوان Chemistry & Colours كيمياء معمل تفاعلات chemistry reactions", icon: FlaskConical, title: lang === "ar" ? "معمل الكيمياء الافتراضي" : "Virtual Chemistry Lab", desc: lang === "ar" ? "اخلط أي مادتين بأمان وشاهد التفاعل الحقيقي: فوران غاز وتغيّر لون وراسب وحرارة تعادل — مع المعادلة والشرح وسجل اكتشافاتك" : "Mix any two substances safely and watch the real reaction: fizzing gas, colour changes, precipitates and neutralisation heat — with the equation, the explanation and your discovery journal", open: () => setChemLabOpen(true) },
         { id: "kitchen-chem", kw: "مطبخ الكيمياء Chemistry Kitchen الكيمياء والرياضيات Chemistry & Maths الكيمياء والألوان Chemistry & Colours مطبخ كيمياء اكل تخمير kitchen chemistry food", icon: ChefHat, title: lang === "ar" ? "مطبخ الكيمياء" : "Chemistry Kitchen", desc: lang === "ar" ? "المطبخ هو أول معمل كيمياء في حياتك — ٣ محطات تجارب أكل آمنة: (١) تخمير العجينة بخميرة حية: اتحكم في حرارة الماء (البارد بيبطّأها، والدافئ ٣٥–٤٠° بيصحّيها بأقصى سرعة، والسخن فوق ٥٢° بيموّتها) والسكر اللي هو أكلها ووقت الانتظار، وشاهد العجينة وهي بترتفع بفقاعات ثاني أكسيد الكربون لحد ما تحقق ارتفاع ٦٥٪؛ (٢) إذابة السكر في ١٠٠ مل ماء ضد حدّ الذوبان الحقيقي اللي بيزيد مع الحرارة (حوالي ٢٠٠ جم عند ٢٠° و٣٦٠ جم عند ٨٠°) — والتقليب وتكسير البلّورات بيغيّروا السرعة بس مش الحدّ، والزيادة عن الحدّ بتفضل بلّورات في القاع (محلول مشبّع)، والتحدي تذوّب ٢٤٠ جم بالكامل؛ (٣) كاشف الكرنب الأحمر: صبغة الأنثوسيانين بتقرأ الحمضية باللون (وردي في الحمض وبنفسجي في المتعادل وأزرق وأخضر في القلوي) — اختبر الليمون والخلّ والماء ومحلول البيكربونات وماء الصابون على مقياس pH، وبعدين اعرف السائل الغامض من لونه لوحده. مع ٦ بطاقات علم (التخمير، الحرارة والإنزيمات، الإذابة، التشبّع، الكواشف، أمان المطبخ) وتنبيه أمان تحت كل تجربة واختبار سريع من ٦ أسئلة" : "The kitchen is the first chemistry lab of your life — 3 safe food-experiment stations: (1) dough fermentation with living yeast: control the water temperature (cold slows it, warm 35–40° wakes it at full speed, hotter than 52° kills it), the sugar that is its food and the waiting time, and watch the dough rise on carbon-dioxide bubbles until you reach a 65% rise; (2) dissolving sugar in 100 ml of water against the real solubility limit that grows with heat (about 200 g at 20° and 360 g at 80°) — stirring and crushing crystals change only the speed, never the limit, and anything past the limit stays as crystals at the bottom (a saturated solution), with the challenge of dissolving a full 240 g; (3) the red-cabbage indicator: the anthocyanin pigment reads acidity by colour (pink in acids, purple when neutral, blue and green in alkalis) — test lemon, vinegar, water, baking-soda solution and soapy water on the pH scale, then identify the mystery liquid from its colour alone. With 6 science cards (fermentation, temperature & enzymes, dissolving, saturation, indicators, kitchen safety), a safety note under every experiment and a quick 6-question quiz", open: () => setKitchenChemOpen(true) },
@@ -4413,7 +4453,7 @@ export function App() {
         { id: "func-graph", kw: "رسم بياني تفاعلي للدوال Interactive Function Grapher الكيمياء والرياضيات Chemistry & Maths الرياضيات والهندسة Maths & Geometry دوال رسم بياني functions graph", icon: TrendingUp, title: lang === "ar" ? "رسم بياني تفاعلي للدوال" : "Interactive Function Grapher", desc: lang === "ar" ? "حرّك معاملات الدالة بالمنزلقات وشاهد المنحنى وهو بيتحرك قدامك لحظيًا على المستوى الإحداثي: أربع عائلات من المنهج (خطية وتربيعية وقيمة مطلقة وجيبية) — مع المعادلة وهي بتتكتب لوحدها، والرأس والجذور والمميز كنقط على الرسم، وبطاقة هوية حية للمنحنى، ونقطة بتتزحلق على المنحنى تقرأ إحداثياتها، وتحدي مطابقة المنحنى الذهبي واختبار سريع" : "Steer a function's coefficients with sliders and watch the curve move in front of you in real time on the coordinate plane: four curriculum families (linear, quadratic, absolute value and sine) — with the equation writing itself, the vertex, roots and discriminant dotted on the graph, a live identity card for the curve, a point sliding along it reading its coordinates, a match-the-golden-curve challenge and a quick quiz", open: () => setFuncGraphOpen(true) },
       ] },
     ] },
-    { id: "nature", icon: Leaf, title: lang === "ar" ? "الطبيعة والجسم والأرض" : "Nature, Body & Earth", desc: lang === "ar" ? "جسم الإنسان والحياة والأرض والبيئة والطقس" : "The human body, life, Earth, environment and weather", subfolders: [
+    { id: "body-nature", icon: Leaf, tint: "body-nature", title: lang === "ar" ? "الجسم والطبيعة والصحة" : "Body, Nature & Health", desc: lang === "ar" ? "جسم الإنسان والحياة والماء والطقس والرياضة والصحة" : "The human body, living things, water, weather, sport and health", subfolders: [
       { id: "nature-body", icon: Heart, title: lang === "ar" ? "جسم الإنسان" : "The Human Body", desc: lang === "ar" ? "رحلة الدم والخلية والقلب والمناعة والوراثة" : "Blood journey, cell, heart, immunity and genetics", cards: [
         { id: "body-journey", kw: "ميزات متقدمة advanced features جديدة new رحلة سينمائية جوه جسم الإنسان Cinematic Journey Inside the Body الطبيعة والجسم والأرض Nature Body جسم الإنسان دم قلب رئتين مخ شرايين أوردة blood heart lungs brain journey", icon: Heart, title: lang === "ar" ? "رحلة سينمائية جوه جسم الإنسان" : "Cinematic Journey Inside the Body", desc: lang === "ar" ? "أنت خلية دم حمراء: من القلب للرئتين، في الشرايين للمخ والعضلات، ورجوعًا في الأوردة — مشاهد متحركة وشرح صوتي وسؤال في كل محطة، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «مسافر الدم»" : "You are a red blood cell: heart to lungs, through arteries to brain and muscles, back through veins — animated scenes, voice narration and a station question each stop, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Blood Traveller badge", open: () => setLegendaryOpen("body-journey") },
         { id: "genetics", kw: "مختبر الوراثة والجينات Genetics & Heredity Lab الطبيعة والجسم والأرض Nature, Body & Earth جسم الإنسان والحياة Human Body & Life وراثة جينات dna genetics genes", icon: Dna, title: lang === "ar" ? "مختبر الوراثة والجينات" : "Genetics & Heredity Lab", desc: lang === "ar" ? "ليه ابن أبوين عيونهم بنية ممكن يطلع عيونه زرقاء؟ ست صفات (لون بذرة البازلاء وزهرتها وطولها عند مندل، وشحمة الأذن ولف اللسان ولون العين بنموذج مبسط) بتختار تركيب كل أب فيها (نقي سائد أو هجين حامل أو نقي متنحٍّ) ومربع بانيت بيتحسب خانة خانة قدامك بنسب التركيب الجيني والشكل الظاهري — ومحاكاة نسل بتولّد ١٠ أو ٥٠ أو ١٠٠ ابن من نفس التزاوج، كل ابن بياخد أليل عشوائي من كل أب، فتشوف النسب الحقيقية وهي بتقرب من توقع المربع كل ما العيلة تكبر. ٦ بطاقات تعلّم (مندل والبازلاء، الجين والأليل والكروموسوم، السائد والمتنحي، التركيب الجيني والشكل الظاهري، قراءة مربع بانيت، الحاملون والاحتمالات وحدود النموذج) و٦ تحديات واختبار ختامي من ٨ أسئلة بتتولّد من تزاوجات حقيقية، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير الجينات»" : "Why can two brown-eyed parents have a blue-eyed child? Six traits (Mendel's pea seed colour, flower colour and height, plus earlobe, tongue rolling and eye colour in the simplified model): set each parent's genotype (pure dominant, hybrid carrier or pure recessive) and the Punnett square is computed box by box in front of you with genotype and phenotype ratios — plus an offspring simulation breeding 10, 50 or 100 children from the same cross, each drawing a random allele from each parent, so you watch the real ratios close in on the square's prediction as the family grows. Six learn cards (Mendel and the peas, gene, allele and chromosome, dominant and recessive, genotype and phenotype, reading a Punnett square, carriers, probability and the model's limits), 6 challenges and an 8-question final quiz generated from real crosses, with 2 real account points per correct answer, your progress saved on your device and the 'Gene Expert' badge for finishing all six challenges", open: () => setGeneticsOpen(true) },
@@ -4432,14 +4472,6 @@ export function App() {
         { id: "smart-farmer", kw: "ميزات متقدمة advanced features جديدة new مزارع ذكي Smart Farmer الطبيعة والجسم والأرض Nature Body Earth الحياة والنبات والبيئة الحية Life Plants Living World زراعة مزارع قمح قطن ري طقس موسم حصاد farming farmer wheat cotton irrigation weather season harvest", icon: Tractor, title: lang === "ar" ? "مزارع ذكي" : "Smart Farmer", desc: lang === "ar" ? "ازرع قمحًا وقطنًا وأرزًا وطماطم عبر موسم من ستة شهور: طقس متغير وري ومكافحة آفات وتسميد، وحصاد يحسب محصولك الحقيقي، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «المزارع الذكي»" : "Grow wheat, cotton, rice and tomatoes through a six-month season: changing weather, irrigation, pest control and fertiliser, with a harvest that computes your real yield, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Smart Farmer badge", open: () => setLegendaryOpen("smart-farmer") },
         { id: "nature-guardian", kw: "ميزات متقدمة advanced features جديدة new حارس الطبيعة Nature Guardian الطبيعة والجسم والأرض Nature Body Earth الحياة والنبات والبيئة الحية Life Plants Living World محمية طبيعة دوريات حرائق فيضانات صيد جائر تلوث reserve nature patrols fires floods poaching pollution", icon: Leaf, title: lang === "ar" ? "حارس الطبيعة" : "Nature Guardian", desc: lang === "ar" ? "احمِ محمية مصرية بأربع مناطق بدوريات محدودة: أراضٍ رطبة وصحراء وشعاب ومانجروف، وواجه حرائق وفيضانات وصيدًا جائرًا وتلوثًا موسمًا بعد موسم، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «حارس المحمية»" : "Guard an Egyptian reserve of four zones with limited patrols: wetlands, desert, reef and mangroves, facing fires, floods, poaching and pollution season after season, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Reserve Guardian badge", open: () => setLegendaryOpen("nature-guardian") },
       ] },
-      { id: "nature-earth", icon: Mountain, title: lang === "ar" ? "الأرض والصخور والبراكين" : "Earth, Rocks & Volcanoes", desc: lang === "ar" ? "الحفريات والبراكين والمد والجزر والصخور وطبقات الأرض والتربة" : "Fossils, volcanoes, tides, rocks, Earth layers and soil", cards: [
-        { id: "fossils", kw: "رحلة الحفريات والديناصورات Fossils & Dinosaurs Dig الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather حفريات ديناصورات fossils dinosaurs", icon: Bone, title: lang === "ar" ? "رحلة الحفريات والديناصورات" : "Fossils & Dinosaurs Dig", desc: lang === "ar" ? "تحت رجليك كتاب تاريخ: ٦ طبقات صخرية من العصر الجليدي (قبل ٢٫٦ مليون سنة) للكمبري (قبل ٥٤١ مليون سنة) — الأحدث فوق والأقدم تحت. اختار طبقة واحفر مربعاتها بالفرشاة والمجرفة: حفريتين مدفونين في كل طبقة، كل واحدة ٣ أجزاء عظمية بين الصخور، وأول جزء يطلع بيكشف أدلة صاحبها. طلّع الأجزاء الثلاثة وحدّد النوع من الأدلة وبعدين العصر من الطبقة، فتنضم الحفرية لمجموعتك: ١٢ حفرية حقيقية من الماموث والنمر سيفي الأسنان لسبينوصورس مصر من الواحات البحرية والتي ريكس وبراكيوصورس والأركيوبتركس وأوائل الديناصورات وتيكتاليك والتريلوبيت. ٦ بطاقات تعلّم (تكوّن الحفرية، مبدأ التراكب، التأريخ بالكربون-١٤ وحدوده، ديناصورات مصر ومنصوراصورس، انقراض الـ٦٦ مليون سنة، الحفريات الدالة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك ومجموعتك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «عالم الحفريات»" : "Beneath your feet lies a history book: 6 rock layers from the Ice Age (2.6 million years ago) to the Cambrian (541 million years ago) — youngest on top, oldest below. Pick a layer and dig its squares with brush and shovel: two fossils buried in each layer, three bone parts each among the rocks, and the first part out reveals its owner's evidence. Unearth all three parts, identify the species from the clues and then the age from the layer, and the fossil joins your collection: 12 real fossils from the mammoth and sabre-toothed cat to Egypt's Spinosaurus from Bahariya, T. rex, Brachiosaurus, Archaeopteryx, the first dinosaurs, Tiktaalik and the trilobite. Six learn cards (how fossils form, superposition, carbon-14 dating and its limits, Egypt's dinosaurs and Mansourasaurus, the 66-million-year extinction, index fossils), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress and collection saved on your device and the 'Paleontologist' badge for finishing all six challenges", open: () => setFossilsOpen(true) },
-        { id: "volcano", kw: "محاكاة البراكين والزلازل المتقدمة Advanced Volcano & Earthquake Simulation الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather براكين زلازل volcano earthquake", icon: Mountain, title: lang === "ar" ? "محاكاة البراكين والزلازل المتقدمة" : "Advanced Volcano & Earthquake Simulation", desc: lang === "ar" ? "استكشف طبقات الأرض من القشرة لقلبها، وحرّك الصفائح التكتونية بنفسك (تقاربي وتباعدي وانزلاقي) عبر ملايين السنين وشاهد الجبال والخنادق والفوالق وهي بتتكوّن، وبعدين فجّر بركان بتركيبتك (سيليكا وغازات وضغط) وجرّب زلازل بريختر لحد ٩.٥ في مدينة أو بحر أو صحراء — بنتائجها الحقيقية وخطر التسونامي وخطوات الأمان، وبعدين ستة تحديات عملية وست بطاقات تعلّم واختبار ختامي من ٨ أسئلة بنقاط حقيقية وشارة «خبير البراكين والزلازل»" : "Explore Earth's layers from crust to core, move the tectonic plates yourself (convergent, divergent and transform) across millions of years and watch mountains, trenches and faults form, then erupt a volcano with your own recipe (silica, gases and pressure) and trigger earthquakes up to Richter 9.5 in a city, at sea or in a desert — with their real effects, tsunami risk and safety steps, then six hands-on challenges, six learn cards, an 8-question final quiz paying real points and the “Volcano & Quake Expert” badge", open: () => setVolcanoOpen(true) },
-        { id: "tides", kw: "محاكاة المد والجزر Tides Simulation الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather مد جزر بحر tides sea", icon: Waves, title: lang === "ar" ? "محاكاة المد والجزر" : "Tides Simulation", desc: lang === "ar" ? "البحر بيتنفس مرتين في اليوم والقمر بيقود الرقصة: حرّك القمر في مداره حوالين الأرض والشمس ثابتة، وشوف انتفاخ المية وهو بيرد على شد القمر والشمس مع بعض (شد الشمس ٤٦٪ من شد القمر) — لما يصطفوا عند المحاق والبدر المد بيكبر ويسمى مد ربيعي، ولما القمر يبقى تربيع الشدين بيتعارضوا والمد بيصغر ويسمى مد محاقي، والربيعي أكبر من المحاقي بحوالي ٢٫٧ مرة. وبعدين عيش يوم المية الكامل على شاطئ حقيقي (إسكندرية حوالي ٤٠ سم، والغردقة حوالي ٨٠ سم، وخليج فندي في كندا حوالي ١٦ مترًا أعلى مد في العالم): حرّك الوقت أو شغّله وشوف المية بتطلع وتنزل مرتين في اليوم القمري (٢٤ ساعة و٥٠ دقيقة) كل ١٢ ساعة و٢٥ دقيقة، وقارب بيطفو مع المستوى ومنحنى المية مرسوم، ومدى اليوم بيكبر ويصغر حسب المحاذاة اللي ظبطتها. و٦ بطاقات تعلّم (ليه انتفاخين، الربيعي والمحاقي، دورة ١٢ ساعة و٢٥ دقيقة، شد الشمس ٤٦٪، ليه المتوسط هادي وفندي عنيف، المد والحياة والطاقة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير المد والجزر»" : "The sea breathes twice a day and the Moon leads the dance: move the Moon around its orbit with the Sun fixed and watch the ocean bulge answer both pulls at once (the Sun's is 46% of the Moon's) — aligned at new and full moon the tide swells into a spring tide, at the quarters the pulls fight and it shrinks to a neap, the spring about 2.7 times the neap. Then live the water's full day on a real shore (Alexandria about 40 cm, Hurghada about 80 cm, Canada's Bay of Fundy about 16 m, the world's highest tide): scrub or play the time and watch the water rise and fall twice in the lunar day (24 h 50 min), every 12 h 25 min, a boat floating with the level and the level curve charted, the day's range growing and shrinking with the alignment you set. Six learn cards (why two bulges, spring & neap, the 12 h 25 min cycle, the Sun's 46%, why the Mediterranean is calm and Fundy extreme, tides & life and energy), six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the 'Tides Expert' badge for finishing all six challenges", open: () => setTidesOpen(true) },
-        { id: "rock-cycle", kw: "محاكاة دورة الصخور Rock Cycle Simulation الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather صخور دورة rocks cycle", icon: Layers, title: lang === "ar" ? "محاكاة دورة الصخور" : "Rock Cycle Simulation", desc: lang === "ar" ? "الصخرة اللي تحت رجليك ممكن تكون كانت صهارة في بركان وبعدين رمل في قاع بحر وبعدين رخام في معبد: ابدأ كجرانيت أو حجر جيري أو أردواز وطبّق عمليات الأرض بنفسك — تجوية وتعرية لرواسب، وضغط وتلحيم لصخر رسوبي، وحرارة وضغط لصخر متحول بأزواجه الحقيقية (حجر جيري لرخام ورملي لكوارتزيت وشيل لأردواز)، وانصهار لصهارة وتبريد بطيء لجرانيت أو سريع لبازلت — على قطاع مرسوم للأرض بساعة جيولوجية بملايين السنين. ومحطة حرارة وضغط (لحد ١٢٠٠ درجة و٤٠ كم عمق) و٩ عينات صخور بملمسها الحقيقي ولعبة تصنيفها، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير الصخور»" : "The rock under your feet may once have been magma in a volcano, then sand on a sea floor, then marble in a temple: start as granite, limestone or slate and apply Earth's processes yourself — weathering and erosion into sediments, compaction and cementation into sedimentary rock, heat and pressure into metamorphic rock along the real pairs (limestone to marble, sandstone to quartzite, shale to slate), melting into magma and slow cooling to granite or fast to basalt — on a drawn cross-section of the Earth with a geological clock counting millions of years. A heat & pressure station (up to 1,200 °C and 40 km deep), nine rock specimens with their real textures and a classify game, six learn cards, six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the 'Rock Expert' badge for finishing all six challenges", open: () => setRockCycleOpen(true) },
-        { id: "earth-layers", kw: "رحلة طبقات الأرض Earth Layers Journey الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather طبقات ارض قشرة لب earth layers core", icon: Globe, title: lang === "ar" ? "رحلة طبقات الأرض" : "Earth Layers Journey", desc: lang === "ar" ? "انزل بمسبار من سطح الأرض لمركزها على عمق ٦٣٧١ كم: قشرة رقيقة (نحو ٣٥ كم) ووشاح صلب ينساب ببطء حتى ٢٨٩٠ كم ولب خارجي سائل من الحديد يولّد المجال المغناطيسي ولب داخلي صلب حرارته نحو ٦٠٠٠°م أسخن من سطح الشمس — قراءات حية للحرارة والضغط والكثافة وشريط سمك بالمقياس الحقيقي، ثم محطة الدليل الزلزالي: حرّك محطة الرصد حول الأرض واكتشف ظل موجات S الذي أثبت سيولة اللب الخارجي وظل موجات P ووصولها عبر اللب، والعب خمّن الطبقة من الدليل، مع ٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «رحّالة باطن الأرض»" : "Descend with a probe from Earth's surface to its centre 6,371 km down: a thin crust (about 35 km), a solid slowly creeping mantle to 2,890 km, a liquid iron outer core generating the magnetic field and a solid inner core at about 6,000°C, hotter than the Sun's surface — live temperature, pressure and density readouts and a true-scale thickness bar, then the seismic evidence station: move the recording station around the Earth and discover the S-wave shadow that proved the outer core is liquid, the P-wave shadow and P arriving through the core, and play guess-the-layer from clues, with six learn cards, six challenges and an 8-question final quiz, 2 real account points per correct answer, your progress saved on your device and the Earth Interior Explorer badge for finishing all six challenges", open: () => setEarthLayersOpen(true) },
-        { id: "soil", kw: "مختبر التربة والزراعة Soil & Agriculture Lab الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather تربة زراعة soil agriculture farming", icon: Sprout, title: lang === "ar" ? "مختبر التربة والزراعة" : "Soil & Agriculture Lab", desc: lang === "ar" ? "من حبيبة رمل إلى حصاد فدان: اصنع التربة بمنزلقات الرمل والطين والغرين وشاهد صنفها من الرملية إلى الطميية المتوازنة إلى الطينية الثقيلة وسعتها الحقلية ونقطة ذبولها وماءها المتاح وصرفها وتهويتها، وظبط حموضة pH وشاهد توفر النيتروجين والفوسفور والبوتاسيوم والحديد يبلغ ذروته حول ٦٫٥ ويُحبس الفوسفور في الطرفين ويختفي الحديد في القلوية ويصبح الألومنيوم سامًا في الحموضة القوية مع جرعة الجير أو الكبريت للفدان، وسمّد واسقِ القمح والذرة والطماطم والبطاطس والقطن والفول البلدي بعناصر NPK وري غمر ورش وتنقيط وشاهد قانون ليبج يجعل العنصر الأندر سقف المحصول بالطن للفدان وشخّص نقص العناصر من أعراض الأوراق، ووازِن دلو الري ثمانية أسابيع بين العطش والتصريف، مع ٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير التربة والزراعة»" : "From a grain of sand to a feddan's harvest: build soil with sand, clay and silt sliders and watch its class run from sand through balanced loam to heavy clay with field capacity, wilting point, plant-available water, drainage and aeration, tune pH and watch nitrogen, phosphorus, potassium and iron availability peak near 6.5 while phosphorus locks at both extremes, iron vanishes in alkali and aluminium turns toxic in strong acid, with the lime or sulfur dose per feddan, fertilise and irrigate wheat, maize, tomato, potato, cotton and faba bean with NPK and flood, sprinkler and drip irrigation and watch Liebig's law make the scarcest factor cap the yield in tonnes per feddan while you diagnose nutrient deficiencies from leaf symptoms, and balance the irrigation bucket for eight weeks between thirst and drainage, with six learn cards, six challenges and an 8-question final quiz, 2 real account points per correct answer, your progress saved on your device and the Soil & Agriculture Expert badge for finishing all six challenges", open: () => setSoilOpen(true) },
-      ] },
       { id: "nature-water", icon: Droplets, title: lang === "ar" ? "الماء والطقس والبيئة" : "Water, Weather & Environment", desc: lang === "ar" ? "المحيطات ودورة الماء والطقس والاحتباس والسكان" : "Oceans, water cycle, weather, greenhouse and population", cards: [
         { id: "ocean", kw: "رحلة أعماق المحيط Ocean Depths Journey الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather محيط بحر اعماق ocean sea deep", icon: Waves, title: lang === "ar" ? "رحلة أعماق المحيط" : "Ocean Depths Journey", desc: lang === "ar" ? "انزل بمركبة الأعماق من السطح المشمس لقاع خندق ماريانا عند ١٠٩٣٥ متر: خمس مناطق حقيقية — ضوء الشمس (حتى ٢٠٠ متر) والشفق (حتى ١٠٠٠) ومنتصف الليل (حتى ٤٠٠٠) والهاوية (حتى ٦٠٠٠) ومنطقة الخنادق — والضغط بيزيد ضغط جوي كامل كل ١٠ متر والنور بيختفي والحرارة بتنزل لقرب التجمد. ١٥ مخلوق حقيقي، تلاتة في كل منطقة، ما يتسجلوش إلا وإنت غايص في منطقتهم: من الدلفين وسمكة المهرج لسمكة الفانوس المضيئة وسمكة الصياد وأخطبوط دامبو لسمكة الحلزون أعمق سمكة مصوّرة. منضدة ضغط ببالونة ١٠ لتر وقانون بويل، و٦ بطاقات تعلّم (اختفاء الشمس، الضغط، الإضاءة الحيوية، الثلج البحري، الفتحات الحرارية، خندق ماريانا) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مستكشف الأعماق»" : "Take the submersible from the sunlit surface to the floor of the Mariana Trench at 10,935 m: five real zones — sunlight (to 200 m), twilight (to 1,000 m), midnight (to 4,000 m), abyssal (to 6,000 m) and the trench zone — with pressure climbing a whole atmosphere every 10 m, the light vanishing and the temperature falling toward freezing. Fifteen real creatures, three per zone, logged only while you are diving in their zone: from the dolphin and clownfish to the glowing lanternfish, the anglerfish, the dumbo octopus and the snailfish, the deepest fish ever filmed. A Boyle's-law pressure bench with a 10-litre balloon, six learn cards (why the sun disappears, pressure, bioluminescence, marine snow, hydrothermal vents, the Mariana Trench), six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the 'Deep-Sea Explorer' badge for finishing all six challenges", open: () => setOceanOpen(true) },
         { id: "water-cycle", kw: "محاكاة دورة الماء في الطبيعة The Water Cycle Simulation الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather دورة ماء مطر تبخر water cycle rain", icon: Droplets, title: lang === "ar" ? "محاكاة دورة الماء في الطبيعة" : "The Water Cycle Simulation", desc: lang === "ar" ? "شاهد دورة الماء وهي بتلف قدامك بشكل متحرك: الشمس تبخّر ماء البحر، والبخار يتكاثف سحابة، والرياح توديها فوق الجبل فتمطر — أو تتلج لو الجو بارد — والماء يتجمّع في النهر والمياه الجوفية وراجع للبحر. اتحكم في حرارة الشمس وسرعة الرياح وعدّ الدورات الكاملة واختبر نفسك" : "Watch the water cycle turn in front of you, fully animated: the sun evaporates the sea, the vapour condenses into a cloud, the wind carries it over the mountain to rain — or snow when the air is cold — and the water collects in the river and groundwater back to the sea. Control the sun's heat and the wind, count the full cycles and quiz yourself", open: () => setWaterCycleOpen(true) },
@@ -4448,8 +4480,25 @@ export function App() {
         { id: "population", kw: "محاكاة نمو السكان Population Growth Simulation الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather سكان نمو population growth", icon: Users, title: lang === "ar" ? "محاكاة نمو السكان" : "Population Growth Simulation", desc: lang === "ar" ? "مدينة فيها ١٠٠ ألف نسمة ومصيرها في إيدك: ظبط معدل المواليد ومعدل الوفيات (لكل ألف نسمة) والهجرة الصافية والسعة التحملية — أقصى عدد تقدر مية المدينة وأكلها وسكنها يستحملوه — وشغّل الزمن ٥٠ سنة بنموذج فئات عمرية حقيقي (٥ فئات، ذكور وإناث لوحدهم، والمهاجرين بييجوا غالبًا شباب)، وشوف الهرم السكاني وهو بيتحول ومعدل النمو وزمن التضاعف بقاعدة ٧٠ ونسبة الإعالة، والزحام فوق السعة بيقلل المواليد ويزود الوفيات قدامك. إعدادات جاهزة (مدينة متوازنة وطفرة مواليد ومدينة بتشيخ ومغناطيس هجرة ومدينة مزدحمة)، ومحطة قراءة الهرم بأشكاله الثلاثة (متسع زي النيجر وثابت ومنكمش زي اليابان)، ومحطة سكان مصر والعالم بالأرقام (مصر من ١٠ ملايين سنة ١٩٠٠ لأكتر من ١١٠ ملايين، والعالم ٨ مليار سنة ٢٠٢٢)، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير السكان»" : "A city of 100,000 people and its fate in your hands: set the birth rate and death rate (per 1,000 people), net migration and the carrying capacity — the most people its water, food and housing can support — and run time 50 years forward on a real cohort model (five age groups, males and females tracked separately, migrants arriving mostly young), watching the population pyramid transform with the growth rate, rule-of-70 doubling time and dependency ratio, while crowding past capacity lowers births and raises deaths in front of you. Ready presets (balanced city, baby boom, ageing city, migration magnet, overcrowded city), a read-the-pyramid station with the three classic shapes (expansive like Niger, stationary, constrictive like Japan), an Egypt & the world station in numbers (Egypt from 10 million in 1900 to over 110 million, the world at 8 billion in 2022), six learn cards, six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the Population Expert badge for finishing all six challenges", open: () => setPopulationOpen(true) },
         { id: "deep-dive", kw: "ميزات متقدمة advanced features جديدة new غوص تحت البحر Deep-Sea Dive الطبيعة والجسم والأرض Nature Body Earth الماء والطقس والبيئة Water Weather Environment غوص بحر أحمر أعماق كائنات ضغط أكسجين dive red sea depths creatures pressure oxygen", icon: Waves, title: lang === "ar" ? "غوص تحت البحر" : "Deep-Sea Dive", desc: lang === "ar" ? "اغطس في البحر الأحمر والمحيطات: ضغط وحرارة وضوء حقيقيون مع العمق، وأكسجين محدود، واكتشف عشرة كائنات من السطح للهاوية، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «غواص الأعماق»" : "Dive the Red Sea and the oceans: real pressure, temperature and light with depth, limited oxygen, and ten creatures to discover from surface to abyss, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Deep-Sea Diver badge", open: () => setLegendaryOpen("deep-dive") },
       ] },
+      { id: "life-world", icon: PawPrint, title: lang === "ar" ? "الرياضة والصحة والطبيعة" : "Sport, Health & Nature", desc: lang === "ar" ? "ادير فريق كرة وغرفة طوارئ ومحمية طبيعية واصمد على جزيرة مهجورة" : "Manage a football team, an emergency room and a nature reserve, and survive a desert island", cards: [
+        { id: "football-manager", kw: "محاكاة إدارة فريق كرة قدم Football Team Manager مهارات الحياة والإبداع Life Skills الرياضة والصحة والطبيعة Sport Health Nature كرة قدم تشكيلة تكتيك تدريب انتقالات دوري مباراة football formation tactics training transfers league match", icon: Volleyball, title: lang === "ar" ? "محاكاة إدارة فريق كرة قدم" : "Football Team Manager", desc: lang === "ar" ? "إنت المدير الفني: تشكيلة على الملعب وتكتيك وضغط وإيقاع وتدريب أسبوعي ضد خطر الإصابات وسوق انتقالات بميزانية، ومباريات دقيقة بدقيقة وجدول دوري بيتحرك كل جولة و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مدير الفريق الأسطوري»" : "You are the manager: formations on the pitch, tactics, pressing and tempo, weekly training against injury risk, a transfer market on a budget, minute-by-minute matches and a moving league table. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Legendary Manager badge", open: () => setFootballOpen(true) },
+        { id: "fish-farm", kw: "مزرعة سمكية Fish Farm Manager مزرعة سمكية بلطي أحواض علف أكسجين مهويات حصاد ربح fish farm tilapia ponds feed oxygen harvest", icon: Fish, title: lang === "ar" ? "مزرعة سمكية" : "Fish Farm Manager", desc: lang === "ar" ? "دير أحواض بلطي: علف قدام أكسجين ومهويات وحرارة مواسم ونمو لحجم السوق وحصاد بربح و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مربي الأسماك»" : "Run tilapia ponds: feed versus oxygen, aerators, seasonal temperature, growth to market size and profitable harvest. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Fish Farmer badge", open: () => setFishFarmOpen(true) },
+        { id: "amusement-park", kw: "إدارة مدينة ملاهي Amusement Park Manager مدينة ملاهي أفعوانية فيزياء قوة جي تذاكر زوار صيانة سلامة ربح amusement park rollercoaster physics g-force tickets", icon: FerrisWheel, title: lang === "ar" ? "إدارة مدينة ملاهي" : "Amusement Park Manager", desc: lang === "ar" ? "صمّم أفعوانية بفيزياء حقيقية v=√(2gh) وقوى جي وإيرتايم وبعدين شغّل المدينة: تذاكر وزوار وصيانة وسلامة وربح و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مدير مدينة الملاهي»" : "Design a coaster with real physics v=√(2gh), g-forces and airtime, then run the park: tickets, visitors, maintenance, safety, profit. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Amusement Park Manager badge", open: () => setAmusementOpen(true) },
+        { id: "emergency-room", kw: "محاكاة غرفة طوارئ وإسعافات أولية Emergency Room First Aid مهارات الحياة والإبداع Life Skills الرياضة والصحة والطبيعة Sport Health Nature طوارئ إسعافات فرز نزيف حرق اختناق نبض أكسجين emergency first aid triage bleeding burn choking pulse oxygen", icon: Ambulance, title: lang === "ar" ? "محاكاة غرفة طوارئ وإسعافات أولية" : "Emergency Room & First Aid", desc: lang === "ar" ? "وردية طوارئ: ٨ حالات بعلامات حيوية حقيقية، افرز أحمر أو أصفر أو أخضر ونفّذ خطوات الإسعاف الصح بالترتيب قبل ما استقرار المريض يقع و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «بطل الطوارئ»" : "An ER shift: 8 cases with real vital signs; triage red, yellow or green and perform the correct first-aid steps in order before patient stability falls. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the ER Hero badge", open: () => setEmergencyOpen(true) },
+        { id: "nature-reserve", kw: "إدارة محمية طبيعية Nature Reserve Management مهارات الحياة والإبداع Life Skills الرياضة والصحة والطبيعة Sport Health Nature محمية حيوانات أسود أفيال غزلان صيد جائر جفاف توازن بيئي reserve animals lions elephants gazelles poaching drought balance", icon: PawPrint, title: lang === "ar" ? "إدارة محمية طبيعية" : "Nature Reserve Management", desc: lang === "ar" ? "مدير محمية حية: ٦ أنواع بتوازن مفترس وفريسة حقيقي، وميزانية موسم على الأكل والماء والحراس والبيطري، وجفاف وصيادون وأمراض كقرارات ودرجة توازن بيئي و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «حارس المحمية»" : "Manage a living reserve: six species in real predator-prey balance, a seasonal budget over food, water, rangers and vets, drought, poacher and disease decisions, and a balance score. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Reserve Guardian badge", open: () => setReserveOpen(true) },
+        { id: "island-survival", kw: "النجاة على جزيرة مهجورة Desert Island Survival مهارات الحياة والإبداع Life Skills الرياضة والصحة والطبيعة Sport Health Nature جزيرة نجاة ماء نار مأوى إشارة إنقاذ عطش جوع island survival water fire shelter rescue signal thirst hunger", icon: TreePalm, title: lang === "ar" ? "النجاة على جزيرة مهجورة" : "Desert-Island Survival", desc: lang === "ar" ? "غرقت سفينتك وصحيت لوحدك: كل يوم ٣ أفعال بس بين ماء وصيد وفاكهة وخشب ومأوى ونار وإشارة إنقاذ وراحة، قدام عطش وجوع وطقس وعواصف لحد ما سفينة تشوفك و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «الناجي الأسطوري»" : "Shipwrecked alone: only 3 actions a day among water, fishing, fruit, wood, shelter, fire, rescue signal and rest, against thirst, hunger, weather and storms until a ship spots you. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Legendary Survivor badge", open: () => setIslandOpen(true) },
+        { id: "fitness-cam", kw: "ميزات متقدمة advanced features جديدة new مدرب رياضي بالكاميرا Camera Fitness Coach مهارات الحياة والإبداع Life Skills Creativity الرياضة والصحة والطبيعة Sport Health Nature رياضة لياقة كاميرا تمارين سكوات عدات خطة fitness camera exercise squats reps plan", icon: Heart, title: lang === "ar" ? "مدرب رياضي بالكاميرا" : "Camera Fitness Coach", desc: lang === "ar" ? "الكاميرا تعدّ تمارينك وتصحح حركتك على جهازك (سكوات ونط وحركات ذراع وضغط)، مع عدّاد يدوي وخطة لياقة أسبوعية وسجل تدريب، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «بطل اللياقة»" : "The camera counts your reps and corrects your form on-device (squats, jumping jacks, arm raises, push-ups), with a manual counter, weekly plan and training log, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Fitness Champion badge", open: () => setLegendaryOpen("fitness-cam") },
+      ] },
     ] },
-    { id: "explore", icon: Compass, title: lang === "ar" ? "الفضاء والاستكشاف والتاريخ" : "Space, Explore & History", desc: lang === "ar" ? "الفضاء والطيران ومصر والتاريخ والخرائط والرحلات" : "Space, flight, Egypt, history, maps and trips", subfolders: [
+    { id: "earth-space", icon: Compass, tint: "earth-space", title: lang === "ar" ? "الأرض والفضاء والاستكشاف" : "Earth, Space & Exploration", desc: lang === "ar" ? "الأرض والبراكين والفضاء والطيران والخرائط والرحلات" : "Earth, volcanoes, space, flight, maps and journeys", subfolders: [
+      { id: "nature-earth", icon: Mountain, title: lang === "ar" ? "الأرض والصخور والبراكين" : "Earth, Rocks & Volcanoes", desc: lang === "ar" ? "الحفريات والبراكين والمد والجزر والصخور وطبقات الأرض والتربة" : "Fossils, volcanoes, tides, rocks, Earth layers and soil", cards: [
+        { id: "fossils", kw: "رحلة الحفريات والديناصورات Fossils & Dinosaurs Dig الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather حفريات ديناصورات fossils dinosaurs", icon: Bone, title: lang === "ar" ? "رحلة الحفريات والديناصورات" : "Fossils & Dinosaurs Dig", desc: lang === "ar" ? "تحت رجليك كتاب تاريخ: ٦ طبقات صخرية من العصر الجليدي (قبل ٢٫٦ مليون سنة) للكمبري (قبل ٥٤١ مليون سنة) — الأحدث فوق والأقدم تحت. اختار طبقة واحفر مربعاتها بالفرشاة والمجرفة: حفريتين مدفونين في كل طبقة، كل واحدة ٣ أجزاء عظمية بين الصخور، وأول جزء يطلع بيكشف أدلة صاحبها. طلّع الأجزاء الثلاثة وحدّد النوع من الأدلة وبعدين العصر من الطبقة، فتنضم الحفرية لمجموعتك: ١٢ حفرية حقيقية من الماموث والنمر سيفي الأسنان لسبينوصورس مصر من الواحات البحرية والتي ريكس وبراكيوصورس والأركيوبتركس وأوائل الديناصورات وتيكتاليك والتريلوبيت. ٦ بطاقات تعلّم (تكوّن الحفرية، مبدأ التراكب، التأريخ بالكربون-١٤ وحدوده، ديناصورات مصر ومنصوراصورس، انقراض الـ٦٦ مليون سنة، الحفريات الدالة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك ومجموعتك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «عالم الحفريات»" : "Beneath your feet lies a history book: 6 rock layers from the Ice Age (2.6 million years ago) to the Cambrian (541 million years ago) — youngest on top, oldest below. Pick a layer and dig its squares with brush and shovel: two fossils buried in each layer, three bone parts each among the rocks, and the first part out reveals its owner's evidence. Unearth all three parts, identify the species from the clues and then the age from the layer, and the fossil joins your collection: 12 real fossils from the mammoth and sabre-toothed cat to Egypt's Spinosaurus from Bahariya, T. rex, Brachiosaurus, Archaeopteryx, the first dinosaurs, Tiktaalik and the trilobite. Six learn cards (how fossils form, superposition, carbon-14 dating and its limits, Egypt's dinosaurs and Mansourasaurus, the 66-million-year extinction, index fossils), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress and collection saved on your device and the 'Paleontologist' badge for finishing all six challenges", open: () => setFossilsOpen(true) },
+        { id: "volcano", kw: "محاكاة البراكين والزلازل المتقدمة Advanced Volcano & Earthquake Simulation الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather براكين زلازل volcano earthquake", icon: Mountain, title: lang === "ar" ? "محاكاة البراكين والزلازل المتقدمة" : "Advanced Volcano & Earthquake Simulation", desc: lang === "ar" ? "استكشف طبقات الأرض من القشرة لقلبها، وحرّك الصفائح التكتونية بنفسك (تقاربي وتباعدي وانزلاقي) عبر ملايين السنين وشاهد الجبال والخنادق والفوالق وهي بتتكوّن، وبعدين فجّر بركان بتركيبتك (سيليكا وغازات وضغط) وجرّب زلازل بريختر لحد ٩.٥ في مدينة أو بحر أو صحراء — بنتائجها الحقيقية وخطر التسونامي وخطوات الأمان، وبعدين ستة تحديات عملية وست بطاقات تعلّم واختبار ختامي من ٨ أسئلة بنقاط حقيقية وشارة «خبير البراكين والزلازل»" : "Explore Earth's layers from crust to core, move the tectonic plates yourself (convergent, divergent and transform) across millions of years and watch mountains, trenches and faults form, then erupt a volcano with your own recipe (silica, gases and pressure) and trigger earthquakes up to Richter 9.5 in a city, at sea or in a desert — with their real effects, tsunami risk and safety steps, then six hands-on challenges, six learn cards, an 8-question final quiz paying real points and the “Volcano & Quake Expert” badge", open: () => setVolcanoOpen(true) },
+        { id: "tides", kw: "محاكاة المد والجزر Tides Simulation الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather مد جزر بحر tides sea", icon: Waves, title: lang === "ar" ? "محاكاة المد والجزر" : "Tides Simulation", desc: lang === "ar" ? "البحر بيتنفس مرتين في اليوم والقمر بيقود الرقصة: حرّك القمر في مداره حوالين الأرض والشمس ثابتة، وشوف انتفاخ المية وهو بيرد على شد القمر والشمس مع بعض (شد الشمس ٤٦٪ من شد القمر) — لما يصطفوا عند المحاق والبدر المد بيكبر ويسمى مد ربيعي، ولما القمر يبقى تربيع الشدين بيتعارضوا والمد بيصغر ويسمى مد محاقي، والربيعي أكبر من المحاقي بحوالي ٢٫٧ مرة. وبعدين عيش يوم المية الكامل على شاطئ حقيقي (إسكندرية حوالي ٤٠ سم، والغردقة حوالي ٨٠ سم، وخليج فندي في كندا حوالي ١٦ مترًا أعلى مد في العالم): حرّك الوقت أو شغّله وشوف المية بتطلع وتنزل مرتين في اليوم القمري (٢٤ ساعة و٥٠ دقيقة) كل ١٢ ساعة و٢٥ دقيقة، وقارب بيطفو مع المستوى ومنحنى المية مرسوم، ومدى اليوم بيكبر ويصغر حسب المحاذاة اللي ظبطتها. و٦ بطاقات تعلّم (ليه انتفاخين، الربيعي والمحاقي، دورة ١٢ ساعة و٢٥ دقيقة، شد الشمس ٤٦٪، ليه المتوسط هادي وفندي عنيف، المد والحياة والطاقة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير المد والجزر»" : "The sea breathes twice a day and the Moon leads the dance: move the Moon around its orbit with the Sun fixed and watch the ocean bulge answer both pulls at once (the Sun's is 46% of the Moon's) — aligned at new and full moon the tide swells into a spring tide, at the quarters the pulls fight and it shrinks to a neap, the spring about 2.7 times the neap. Then live the water's full day on a real shore (Alexandria about 40 cm, Hurghada about 80 cm, Canada's Bay of Fundy about 16 m, the world's highest tide): scrub or play the time and watch the water rise and fall twice in the lunar day (24 h 50 min), every 12 h 25 min, a boat floating with the level and the level curve charted, the day's range growing and shrinking with the alignment you set. Six learn cards (why two bulges, spring & neap, the 12 h 25 min cycle, the Sun's 46%, why the Mediterranean is calm and Fundy extreme, tides & life and energy), six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the 'Tides Expert' badge for finishing all six challenges", open: () => setTidesOpen(true) },
+        { id: "rock-cycle", kw: "محاكاة دورة الصخور Rock Cycle Simulation الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather صخور دورة rocks cycle", icon: Layers, title: lang === "ar" ? "محاكاة دورة الصخور" : "Rock Cycle Simulation", desc: lang === "ar" ? "الصخرة اللي تحت رجليك ممكن تكون كانت صهارة في بركان وبعدين رمل في قاع بحر وبعدين رخام في معبد: ابدأ كجرانيت أو حجر جيري أو أردواز وطبّق عمليات الأرض بنفسك — تجوية وتعرية لرواسب، وضغط وتلحيم لصخر رسوبي، وحرارة وضغط لصخر متحول بأزواجه الحقيقية (حجر جيري لرخام ورملي لكوارتزيت وشيل لأردواز)، وانصهار لصهارة وتبريد بطيء لجرانيت أو سريع لبازلت — على قطاع مرسوم للأرض بساعة جيولوجية بملايين السنين. ومحطة حرارة وضغط (لحد ١٢٠٠ درجة و٤٠ كم عمق) و٩ عينات صخور بملمسها الحقيقي ولعبة تصنيفها، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير الصخور»" : "The rock under your feet may once have been magma in a volcano, then sand on a sea floor, then marble in a temple: start as granite, limestone or slate and apply Earth's processes yourself — weathering and erosion into sediments, compaction and cementation into sedimentary rock, heat and pressure into metamorphic rock along the real pairs (limestone to marble, sandstone to quartzite, shale to slate), melting into magma and slow cooling to granite or fast to basalt — on a drawn cross-section of the Earth with a geological clock counting millions of years. A heat & pressure station (up to 1,200 °C and 40 km deep), nine rock specimens with their real textures and a classify game, six learn cards, six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the 'Rock Expert' badge for finishing all six challenges", open: () => setRockCycleOpen(true) },
+        { id: "earth-layers", kw: "رحلة طبقات الأرض Earth Layers Journey الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather طبقات ارض قشرة لب earth layers core", icon: Globe, title: lang === "ar" ? "رحلة طبقات الأرض" : "Earth Layers Journey", desc: lang === "ar" ? "انزل بمسبار من سطح الأرض لمركزها على عمق ٦٣٧١ كم: قشرة رقيقة (نحو ٣٥ كم) ووشاح صلب ينساب ببطء حتى ٢٨٩٠ كم ولب خارجي سائل من الحديد يولّد المجال المغناطيسي ولب داخلي صلب حرارته نحو ٦٠٠٠°م أسخن من سطح الشمس — قراءات حية للحرارة والضغط والكثافة وشريط سمك بالمقياس الحقيقي، ثم محطة الدليل الزلزالي: حرّك محطة الرصد حول الأرض واكتشف ظل موجات S الذي أثبت سيولة اللب الخارجي وظل موجات P ووصولها عبر اللب، والعب خمّن الطبقة من الدليل، مع ٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «رحّالة باطن الأرض»" : "Descend with a probe from Earth's surface to its centre 6,371 km down: a thin crust (about 35 km), a solid slowly creeping mantle to 2,890 km, a liquid iron outer core generating the magnetic field and a solid inner core at about 6,000°C, hotter than the Sun's surface — live temperature, pressure and density readouts and a true-scale thickness bar, then the seismic evidence station: move the recording station around the Earth and discover the S-wave shadow that proved the outer core is liquid, the P-wave shadow and P arriving through the core, and play guess-the-layer from clues, with six learn cards, six challenges and an 8-question final quiz, 2 real account points per correct answer, your progress saved on your device and the Earth Interior Explorer badge for finishing all six challenges", open: () => setEarthLayersOpen(true) },
+        { id: "soil", kw: "مختبر التربة والزراعة Soil & Agriculture Lab الطبيعة والجسم والأرض Nature, Body & Earth الأرض والبيئة والطقس Earth, Environment & Weather تربة زراعة soil agriculture farming", icon: Sprout, title: lang === "ar" ? "مختبر التربة والزراعة" : "Soil & Agriculture Lab", desc: lang === "ar" ? "من حبيبة رمل إلى حصاد فدان: اصنع التربة بمنزلقات الرمل والطين والغرين وشاهد صنفها من الرملية إلى الطميية المتوازنة إلى الطينية الثقيلة وسعتها الحقلية ونقطة ذبولها وماءها المتاح وصرفها وتهويتها، وظبط حموضة pH وشاهد توفر النيتروجين والفوسفور والبوتاسيوم والحديد يبلغ ذروته حول ٦٫٥ ويُحبس الفوسفور في الطرفين ويختفي الحديد في القلوية ويصبح الألومنيوم سامًا في الحموضة القوية مع جرعة الجير أو الكبريت للفدان، وسمّد واسقِ القمح والذرة والطماطم والبطاطس والقطن والفول البلدي بعناصر NPK وري غمر ورش وتنقيط وشاهد قانون ليبج يجعل العنصر الأندر سقف المحصول بالطن للفدان وشخّص نقص العناصر من أعراض الأوراق، ووازِن دلو الري ثمانية أسابيع بين العطش والتصريف، مع ٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «خبير التربة والزراعة»" : "From a grain of sand to a feddan's harvest: build soil with sand, clay and silt sliders and watch its class run from sand through balanced loam to heavy clay with field capacity, wilting point, plant-available water, drainage and aeration, tune pH and watch nitrogen, phosphorus, potassium and iron availability peak near 6.5 while phosphorus locks at both extremes, iron vanishes in alkali and aluminium turns toxic in strong acid, with the lime or sulfur dose per feddan, fertilise and irrigate wheat, maize, tomato, potato, cotton and faba bean with NPK and flood, sprinkler and drip irrigation and watch Liebig's law make the scarcest factor cap the yield in tonnes per feddan while you diagnose nutrient deficiencies from leaf symptoms, and balance the irrigation bucket for eight weeks between thirst and drainage, with six learn cards, six challenges and an 8-question final quiz, 2 real account points per correct answer, your progress saved on your device and the Soil & Agriculture Expert badge for finishing all six challenges", open: () => setSoilOpen(true) },
+      ] },
       { id: "explore-space", icon: Rocket, title: lang === "ar" ? "الفضاء والكون" : "Space & the Universe", desc: lang === "ar" ? "الفصول والقمر والنجوم ورحلة المريخ وأطلس الكون" : "Seasons, moon, stars, the Mars voyage and the universe atlas", cards: [
         { id: "seasons", kw: "محاكاة الفصول والظلال Seasons & Shadows Simulation الفضاء والاستكشاف والتاريخ Space, Explore & History الفضاء والكون Space & the Universe فصول ظلال شمس seasons shadows", icon: Sun, title: lang === "ar" ? "محاكاة الفصول والظلال" : "Seasons & Shadows Simulation", desc: lang === "ar" ? "شاهد الأرض وهي بتلف حول الشمس ومحورها مائل ٢٣٫٥° في اتجاه ثابت نحو النجم القطبي: حرّك شهر السنة وشوف الفصل في مصر وعكسه في نصف الكرة الجنوبي وطول النهار وارتفاع الشمس ظهرًا وبُعد الأرض الحقيقي عن الشمس (الأصغر في يناير!) — وبعدين انزل لمختبر الظلال: عصا طولها متر وظلها بيتحسب بمعادلات الشمس الحقيقية على خط عرض القاهرة، جرّب الفصول والساعات وقارن، مع بطاقات الفصول الأربعة واختبار سريع" : "Watch the Earth orbit the sun with its axis tilted a fixed 23.5° toward the pole star: drive the month of the year and see Egypt's season and its southern-hemisphere opposite, the day length, the noon sun altitude and the real Earth–sun distance (smallest in January!) — then go down to the shadow lab, where a one-metre stick's shadow is computed with the real solar formulas for Cairo's latitude across seasons and hours, with the four season cards and a quick quiz", open: () => setSeasonsOpen(true) },
         { id: "moon-phases", kw: "محاكاة أطوار القمر Moon Phases Simulation الفضاء والاستكشاف والتاريخ Space, Explore & History الفضاء والكون Space & the Universe قمر اطوار هلال بدر moon phases", icon: Moon, title: lang === "ar" ? "محاكاة أطوار القمر" : "Moon Phases Simulation", desc: lang === "ar" ? "ليه القمر بيبان هلال وبعدين بدر وبعدين يرجع هلال؟ شاهد القمر وهو بيلف حول الأرض من فوق في شهر قمري كامل (٢٩٫٥ يوم): نصفه المواجه للشمس مضيء دائمًا، واللي بيتغير هو زاوية نظرنا له — مع القمر زي ما بيبان من الأرض بالضبط بهندسة حقيقية ونسبة إضاءة حية، والأطوار الثمانية بمواعيد ظهورها في السما، والفرق بين الأطوار وخسوف القمر، وعلاقة القمر بالتقويم الهجري، واختبار سريع" : "Why does the moon look like a crescent, then a full disc, then a crescent again? Watch the moon orbit the Earth from above over one full lunar month (29.5 days): its sunward half is always lit, and what changes is our viewing angle — with the moon drawn exactly as it appears from Earth, real terminator geometry and a live illuminated fraction, the eight phases with when to watch each in the sky, the difference between phases and a lunar eclipse, the moon's link to the Hijri calendar, and a quick quiz", open: () => setMoonPhasesOpen(true) },
@@ -4465,6 +4514,17 @@ export function App() {
         { id: "flight", kw: "محاكاة الطيران Flight Simulation الفضاء والاستكشاف والتاريخ Space, Explore & History الطيران Flight طيران طيارة flight airplane", icon: Plane, title: lang === "ar" ? "محاكاة الطيران" : "Flight Simulation", desc: lang === "ar" ? "انت الطيّار: طيارة مرسومة ومدرج قدامك، وانت بتتحكم في قوة المحرك وميل المقدمة والقلابات (٣ أوضاع) وعجلات الهبوط وبتطير بفيزياء حقيقية مبسطة — الرفع بيزيد مع مربع السرعة (ضعف السرعة = ٤ أضعاف الرفع)، والصعود بيهدّي سرعتك والنزول بيزوّدها، ولو بطّأت قوي في الجو الجناح «بينهار» والرفع بيقع والطيارة بتنزل بسرعة لحد ما تخفض المقدمة وتزوّد القوة. أقلع لما توصل لسرعة الإقلاع المناسبة لقلاباتك (١٢٨ من غير قلابات، ١١٤ بإقلاع، ١٠٠ بهبوط) وارفع المقدمة +٥ درجات، واصعد ونفّذ ٤ مهام حية (الإقلاع الأول، الصعود لـ٥٠٠ متر، طيران سريع ٢٠٠ كم/س فوق ٨٠٠ متر، وهبوط آمن) — والهبوط نفسه امتحان: عجلات منزّلة وسرعة أقل من ١٩٥ ونزول ناعم أبطأ من ٧ م/ث، وإلا هبوط على البطن أو هبوط عنيف أو تجاوز للمدرج وكل واحد بسبب حقيقي مكتوب. مع عدادات حية (سرعة وارتفاع وسرعة صعود وشريط رفع مقابل الوزن ومسافة مقطوعة) وحالة طيران بتعلّق على كل مرحلة، وقسم «ليه الطيارة بتطير؟» فيه رسم جناح بالهواء اللي بيجري فوقه أسرع فيقلّ ضغطه، ومنزلق تجربة سرعة→رفع، و٦ بطاقات (الرفع، شكل الجناح وبرنولي، الدفع، الوزن والمقاومة، القلابات والعجلات، زاوية الهجوم والانهيار) بأمثلة محلولة، واختبار سريع من ٦ أسئلة" : "You are the pilot: a drawn plane and a runway in front of you, and you control the engine power, the nose angle, the flaps (3 settings) and the landing gear, flying with honest simplified physics — lift grows with the square of the speed (double the speed = four times the lift), climbing bleeds your speed and diving gains it, and if you slow down too much in the air the wing “stalls”, lift collapses and the plane drops fast until you lower the nose and add power. Take off when you reach the rotate speed for your flaps (128 with no flaps, 114 at takeoff, 100 at landing) and lift the nose +5°, climb and fly 4 live missions (first takeoff, climb to 500 m, fast cruise at 200 km/h above 800 m, and a safe landing) — and the landing itself is a test: gear down, speed below 195 and a gentle descent slower than 7 m/s, or else a belly landing, a hard slam or a runway overshoot, each with its real reason written out. With live instruments (speed, altitude, climb rate, a lift-vs-weight bar and distance flown) and a flight status commenting on every phase, a “Why planes fly” section with a wing drawing whose air runs faster over the curve so its pressure drops, a speed→lift try-it slider, 6 concept cards (lift, the wing's shape & Bernoulli, thrust, weight & drag, flaps & gear, angle of attack & the stall) with worked examples, and a quick 6-question quiz", open: () => setFlightOpen(true) },
         { id: "fighter-pilot", kw: "ميزات متقدمة advanced features جديدة new طيار مقاتل تعليمي Fighter Pilot (Educational) الفضاء والاستكشاف والتاريخ Space Explore History الطيران Flight طيار مقاتلة طيران رفع انهيار إقلاع هبوط pilot fighter flight lift stall takeoff landing", icon: Plane, title: lang === "ar" ? "طيار مقاتل تعليمي" : "Fighter Pilot (Educational)", desc: lang === "ar" ? "فيزياء طيران حقيقية لطائرة مقاتلة: معادلة الرفع وسرعة الانهيار والإقلاع والمناورات وقوى الجاذبية والهبوط الآمن، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «طيار المقاتلات»" : "Real flight physics of a fighter jet: the lift equation, stall speed, takeoff, manoeuvres, G-forces and safe landing, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Fighter Pilot badge", open: () => setLegendaryOpen("fighter-pilot") },
       ] },
+      { id: "explore-maps", icon: MapIcon, title: lang === "ar" ? "الخرائط والرحلات" : "Maps & Trips", desc: lang === "ar" ? "ورشة الخرائط والقطب الجنوبي والمترو والغواصة وخريطة الكنز والرحلات" : "Maps workshop, Antarctica, metro, submarine, treasure map and trips", cards: [
+        { id: "maps", kw: "ورشة الخرائط وخطوط الطول والعرض Maps & Coordinates Workshop الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society خرائط خطوط طول عرض maps latitude longitude", icon: Compass, title: lang === "ar" ? "ورشة الخرائط وخطوط الطول والعرض" : "Maps & Coordinates Workshop", desc: lang === "ar" ? "كل مكان على الأرض ليه عنوان من رقمين: خريطة عالم تخطيطية بخطوط طول وعرض حقيقية و١٦ مدينة في أماكنها الصحيحة — القاهرة والإسكندرية والقدس في فلسطين والرياض ودبي ولندن وطوكيو وسيدني ونيويورك — اضغط أي مدينة واعرف إحداثياتها وأنصاف الكرة اللي هي فيها وتوقيتها، وحرّك علامة تصويب لأي نقطة على الكوكب واعرف أقرب مدينة وبعدها الحقيقي. لعبة «أي مدينة دي؟» من الإحداثيات بس، ومحطة فروق التوقيت: مدينتين قدام ساعة القاهرة وقاعدة ١٥ درجة بساعة وكل درجة بأربع دقائق شمسية، ومحطة مقياس الرسم: المسافة الحقيقية بين أي مدينتين بالكيلومتر وطولها بالسنتيمتر على أربع مقاييس ومسائل مسطرة محلولة خطوة بخطوة، و٦ بطاقات تعلّم (الإحداثيات، خط الاستواء، جرينتش، المناطق الزمنية، مقياس الرسم، الإسقاطات وGPS) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «رسّام الخرائط»" : "Every place on Earth has an address of two numbers: a schematic world map on a true latitude/longitude graticule with 16 cities at their exact real places — Cairo, Alexandria, Jerusalem in Palestine, Riyadh, Dubai, London, Tokyo, Sydney and New York — tap any city for its coordinates, hemispheres and time offset, and move a crosshair to any point on the planet to read the nearest city and its real distance. A Which City Is This game from coordinates alone, a time-zones station with two cities against a Cairo clock and the 15-degrees-per-hour, four-minutes-per-degree solar rule, a map-scale station with the real kilometre distance between any two cities, its centimetres at four scales and ruler problems worked step by step, six learn cards (coordinates, the equator, Greenwich, time zones, map scale, projections & GPS), six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the Cartographer badge for finishing all six challenges", open: () => setMapsOpen(true) },
+        { id: "antarctic", kw: "بعثة قطبية جنوبية Antarctic Expedition بعثة قطبية جنوبية أنتاركتيكا ثلج عاصفة إمدادات خيمة وقود antarctic expedition blizzard supplies tent", icon: Snowflake, title: lang === "ar" ? "بعثة قطبية جنوبية" : "Antarctic Expedition", desc: lang === "ar" ? "قود بعثة زلاجات ٣٠٠ كم لنقطة بحث وارجع: أكل ووقود وصحة فريق قدام عواصف ثلجية وبرد قاتل و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مستكشف القطب»" : "Lead a sled expedition 300 km to a research point and back: food, fuel and team health through blizzards and lethal cold. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Polar Explorer badge", open: () => setAntarcticOpen(true) },
+        { id: "cairo-metro", kw: "قيادة مترو القاهرة Cairo Metro Driver مترو القاهرة الخط الأول حلوان المرج محطات إشارات ركاب زحمة فرامل cairo metro line 1 stations signals passengers braking", icon: TrainFront, title: lang === "ar" ? "قيادة مترو القاهرة" : "Cairo Metro Driver", desc: lang === "ar" ? "سوق قطر الخط الأول من حلوان للمرج الجديدة: سرعة وفرامل وإشارات خضراء وصفراء وحمراء ووقوف في الرصيف وفتح أبواب لزحمة الركاب وأعطال ومواعيد و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «سائق مترو القاهرة»" : "Drive a Line 1 train from Helwan to New El-Marg: speed, braking, green/yellow/red signals, platform stops, doors for crowds, breakdowns and timetable. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Cairo Metro Driver badge", open: () => setCairoMetroOpen(true) },
+        { id: "red-sea-sub", kw: "غواصة البحر الأحمر Red Sea Submarine غواصة البحر الأحمر شعاب مرجانية قرش حوت حطام كنز ثقب أزرق أكسجين ضغط submarine red sea coral whale shark wreck treasure", icon: Fish, title: lang === "ar" ? "غواصة البحر الأحمر" : "Red Sea Submarine", desc: lang === "ar" ? "قود غواصة أبحاث: عمق وأكسجين وبطارية وضغط جسم بين الشعاب وسلحفاة وقرش حوت وحطام كنز والثقب الأزرق و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «قبطان الغواصة»" : "Pilot a research sub: depth, oxygen, battery and hull pressure among reefs, a turtle, whale shark, treasure wreck and Blue Hole. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Submarine Captain badge", open: () => setRedSeaOpen(true) },
+        { id: "treasure", kw: "خريطة الكنز والإحداثيات Treasure Map & Coordinates الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society كنز احداثيات خريطة treasure coordinates map", icon: Gem, title: lang === "ar" ? "خريطة الكنز والإحداثيات" : "Treasure Map & Coordinates", desc: lang === "ar" ? "كنز مدفون في جزيرة صحراوية — ومفتاحه إنك تتعلم تقرأ الخريطة بجد: بوصلة تفاعلية بالاتجاهات الثمانية ودرجاتها الحقيقية (الشمال صفر والشرق ٩٠ والجنوب ١٨٠ والغرب ٢٧٠) وعكس كل اتجاه ومعلومة حقيقية عنه، وشبكة إحداثيات ٨×٨ أعمدتها حروف (أ–ح) وصفوفها أرقام (١–٨) بتتعد من تحت، والإحداثي بيتقرأ العمود الأول وبعده الصف — امشِ على الخريطة بأزرار الاتجاهات وشاهد إحداثيك بيتحرك معاك، وبعدين اصطاد الكنز مرتين: مرة باتباع وصفة خطوات اتجاهات مكتوبة، ومرة من دليل إحداثيات واحد بتضغط خليته — والغلطة بترد عليك باتجاه الكنز من مكان ما ضغطت، مع اختبار سريع من ٦ أسئلة" : "A treasure is buried on a desert island — and the key is learning to read a map for real: an interactive compass with the eight directions and their true degrees (north 0°, east 90°, south 180°, west 270°), each direction's opposite and a true fact about it; an 8×8 coordinate grid whose columns are letters (A–H) and whose rows are numbers (1–8) counted from the bottom, read column first then row — walk the map with the direction pad and watch your coordinate move with you, then hunt the treasure twice: once by following a written route of direction steps, and once from a single coordinate clue whose cell you tap — a miss answers with the treasure's compass direction from where you tapped — plus a quick 6-question quiz", open: () => setTreasureOpen(true) },
+        { id: "explore", kw: "استكشف وتعلّم Explore & Learn الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society استكشف تعلم explore learn", icon: Compass, title: lang === "ar" ? "استكشف وتعلّم" : "Explore & Learn", desc: lang === "ar" ? "خريطة مصر الحقيقية وجسم الإنسان الحقيقي والجدول الدوري — اضغط واتعلم والعب اختبارات سريعة" : "The real map of Egypt, the real human body and the periodic table — tap, learn and play quick quizzes", open: () => setExploreOpen(true) },
+        { id: "trips", kw: "رحلات افتراضية تعليمية Virtual Educational Trips الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society رحلات افتراضية trips virtual tours", icon: Compass, title: t(lang, "tripTitle"), desc: t(lang, "tripCardDesc"), open: () => setTripsOpen(true) },
+      ] },
+    ] },
+    { id: "egypt-society", icon: Landmark, tint: "egypt-society", title: lang === "ar" ? "مصر والتاريخ والمجتمع" : "Egypt, History & Society", desc: lang === "ar" ? "النيل والفراعنة والتاريخ والمجتمع والطلاب" : "The Nile, the pharaohs, history, society and students", subfolders: [
       { id: "explore-egypt", icon: Landmark, title: lang === "ar" ? "مصر والنيل والرحلات" : "Egypt, the Nile & Journeys", desc: lang === "ar" ? "رحلة النيل والمنطاد والسد وقناة السويس وقطار مصر وأطلسها" : "Nile journey, balloon, dam, Suez Canal, Egypt train and atlas", cards: [
         { id: "nile", kw: "رحلة في نهر النيل A Journey Along the Nile الفضاء والاستكشاف والتاريخ Space, Explore & History مصر والتاريخ Egypt & History نيل نهر مصر nile river egypt", icon: Waves, title: lang === "ar" ? "رحلة في نهر النيل" : "A Journey Along the Nile", desc: lang === "ar" ? "اركب فلوكة وأبحر على خريطة مرسومة للنيل كله من المنبع للمصب: ١٠ محطات — بحيرة فيكتوريا منبع النيل الأبيض، وبحيرة ألبرت وشلالات مورشيسون، وجوبا ومستنقعات السد في جنوب السودان، والخرطوم حيث يلتقي النيل الأزرق الجاي من بحيرة تانا بالأبيض، ونهر عطبرة آخر رافد، ولفّة النوبة ومعبدا أبو سمبل اللي أنقذتهما اليونسكو، وبعدين مصر: السد العالي وبحيرة ناصر، وأسوان والشلال الأول، والأقصر عاصمة الفراعنة، والقاهرة وفرعا الدلتا رشيد ودمياط لحد البحر المتوسط — وكل محطة ليها حكايتها ومعلومة حقيقية ومسافتها من المنبع (الرحلة كلها نحو ٦٬٦٥٠ كم) وسؤال سريع، مع ٦ بطاقات تعلّم (النيلان الأبيض والأزرق، دول الحوض الإحداشر، الفيضان والسد العالي، الدلتا، «مصر هبة النيل»، والنيل بالأرقام) واختبار سريع من ٦ أسئلة ومحطاتك المزارة بتتحفظ على جهازك" : "Board a felucca and sail a drawn map of the whole Nile from source to mouth: 10 stations — Lake Victoria, the White Nile's source; Lake Albert and Murchison Falls; Juba and the Sudd swamps in South Sudan; Khartoum, where the Blue Nile from Lake Tana meets the White; the Atbara, the last tributary; the Nubian bend and the Abu Simbel temples UNESCO rescued; then Egypt: the High Dam and Lake Nasser, Aswan and the First Cataract, Luxor the pharaohs' capital, and Cairo with the Delta's two branches, Rosetta and Damietta, to the Mediterranean — every station with its story, one true fact, its river distance from the source (the whole journey is about 6,650 km) and a quick question, plus 6 learn cards (the White & Blue Niles, the 11 basin countries, the flood and the High Dam, the Delta, “Egypt is the gift of the Nile”, and the Nile in numbers), a quick 6-question quiz, and your visited stations saved on your device", open: () => setNileOpen(true) },
         { id: "hot-air-balloon", kw: "رحلة منطاد حول مصر Balloon Journey over Egypt منطاد مصر أهرامات نيل أقصر أسوان شعلة صمام رياح هبوط hot air balloon egypt pyramids luxor aswan", icon: Compass, title: lang === "ar" ? "رحلة منطاد حول مصر" : "Balloon Journey over Egypt", desc: lang === "ar" ? "طير من الجيزة فوق النيل للأقصر وأسوان: شعلة وصمام وطبقات رياح للتوجيه ووقود وهبوط ناعم كل محطة و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «طيّار المنطاد»" : "Fly from Giza over the Nile to Luxor and Aswan: burner, vent, wind layers to steer, fuel and gentle landings. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Balloon Pilot badge", open: () => setHotAirOpen(true) },
@@ -4483,22 +4543,16 @@ export function App() {
         { id: "history-trial", kw: "ميزات متقدمة advanced features جديدة new محاكمة تاريخية History Trial الفضاء والاستكشاف والتاريخ Space Explore History التاريخ والآثار الفرعونية History Pharaonic Monuments محاكمة قاضي محامي أدلة نابليون كليوباترا trial judge lawyer evidence napoleon cleopatra", icon: Gavel, title: lang === "ar" ? "محاكمة تاريخية" : "History Trial", desc: lang === "ar" ? "حاكِم نابليون وكليوباترا ومحمد علي ورمسيس الثاني كمحامي دفاع أو اتهام أو قاضٍ، بأدلة من المنهج بعضها مضلّل، وقارن حكمك بحكم التاريخ، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «قاضي التاريخ»" : "Try Napoleon, Cleopatra, Muhammad Ali and Ramesses II as defence, prosecution or judge, with curriculum evidence — some of it misleading — then compare your verdict with history, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Judge of History badge", open: () => setLegendaryOpen("history-trial") },
         { id: "archaeo-dig", kw: "ميزات متقدمة advanced features جديدة new عالم آثار Archaeologist الفضاء والاستكشاف والتاريخ Space Explore History التاريخ والآثار الفرعونية History Pharaonic Monuments آثار تنقيب مقبرة فرعونية حفر كنز archaeology excavation tomb pharaonic dig treasure", icon: Pyramid, title: lang === "ar" ? "عالم آثار" : "Archaeologist", desc: lang === "ar" ? "نقّب في مقبرة فرعونية من ٢٤ مربعًا وثلاث طبقات: فرشاة ومسطرين وفأس لكل منها ثمنه، واكتشف ست قطع أثرية من غير ما تكسّرها، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «مكتشف المقبرة»" : "Excavate a pharaonic tomb of 24 squares and three layers: brush, trowel and pickaxe each with a trade-off, and uncover six artefacts without breaking them, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Tomb Discoverer badge", open: () => setLegendaryOpen("archaeo-dig") },
       ] },
-      { id: "explore-maps", icon: MapIcon, title: lang === "ar" ? "الخرائط والرحلات" : "Maps & Trips", desc: lang === "ar" ? "ورشة الخرائط والقطب الجنوبي والمترو والغواصة وخريطة الكنز والرحلات" : "Maps workshop, Antarctica, metro, submarine, treasure map and trips", cards: [
-        { id: "maps", kw: "ورشة الخرائط وخطوط الطول والعرض Maps & Coordinates Workshop الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society خرائط خطوط طول عرض maps latitude longitude", icon: Compass, title: lang === "ar" ? "ورشة الخرائط وخطوط الطول والعرض" : "Maps & Coordinates Workshop", desc: lang === "ar" ? "كل مكان على الأرض ليه عنوان من رقمين: خريطة عالم تخطيطية بخطوط طول وعرض حقيقية و١٦ مدينة في أماكنها الصحيحة — القاهرة والإسكندرية والقدس في فلسطين والرياض ودبي ولندن وطوكيو وسيدني ونيويورك — اضغط أي مدينة واعرف إحداثياتها وأنصاف الكرة اللي هي فيها وتوقيتها، وحرّك علامة تصويب لأي نقطة على الكوكب واعرف أقرب مدينة وبعدها الحقيقي. لعبة «أي مدينة دي؟» من الإحداثيات بس، ومحطة فروق التوقيت: مدينتين قدام ساعة القاهرة وقاعدة ١٥ درجة بساعة وكل درجة بأربع دقائق شمسية، ومحطة مقياس الرسم: المسافة الحقيقية بين أي مدينتين بالكيلومتر وطولها بالسنتيمتر على أربع مقاييس ومسائل مسطرة محلولة خطوة بخطوة، و٦ بطاقات تعلّم (الإحداثيات، خط الاستواء، جرينتش، المناطق الزمنية، مقياس الرسم، الإسقاطات وGPS) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «رسّام الخرائط»" : "Every place on Earth has an address of two numbers: a schematic world map on a true latitude/longitude graticule with 16 cities at their exact real places — Cairo, Alexandria, Jerusalem in Palestine, Riyadh, Dubai, London, Tokyo, Sydney and New York — tap any city for its coordinates, hemispheres and time offset, and move a crosshair to any point on the planet to read the nearest city and its real distance. A Which City Is This game from coordinates alone, a time-zones station with two cities against a Cairo clock and the 15-degrees-per-hour, four-minutes-per-degree solar rule, a map-scale station with the real kilometre distance between any two cities, its centimetres at four scales and ruler problems worked step by step, six learn cards (coordinates, the equator, Greenwich, time zones, map scale, projections & GPS), six challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the Cartographer badge for finishing all six challenges", open: () => setMapsOpen(true) },
-        { id: "antarctic", kw: "بعثة قطبية جنوبية Antarctic Expedition بعثة قطبية جنوبية أنتاركتيكا ثلج عاصفة إمدادات خيمة وقود antarctic expedition blizzard supplies tent", icon: Snowflake, title: lang === "ar" ? "بعثة قطبية جنوبية" : "Antarctic Expedition", desc: lang === "ar" ? "قود بعثة زلاجات ٣٠٠ كم لنقطة بحث وارجع: أكل ووقود وصحة فريق قدام عواصف ثلجية وبرد قاتل و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مستكشف القطب»" : "Lead a sled expedition 300 km to a research point and back: food, fuel and team health through blizzards and lethal cold. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Polar Explorer badge", open: () => setAntarcticOpen(true) },
-        { id: "cairo-metro", kw: "قيادة مترو القاهرة Cairo Metro Driver مترو القاهرة الخط الأول حلوان المرج محطات إشارات ركاب زحمة فرامل cairo metro line 1 stations signals passengers braking", icon: TrainFront, title: lang === "ar" ? "قيادة مترو القاهرة" : "Cairo Metro Driver", desc: lang === "ar" ? "سوق قطر الخط الأول من حلوان للمرج الجديدة: سرعة وفرامل وإشارات خضراء وصفراء وحمراء ووقوف في الرصيف وفتح أبواب لزحمة الركاب وأعطال ومواعيد و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «سائق مترو القاهرة»" : "Drive a Line 1 train from Helwan to New El-Marg: speed, braking, green/yellow/red signals, platform stops, doors for crowds, breakdowns and timetable. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Cairo Metro Driver badge", open: () => setCairoMetroOpen(true) },
-        { id: "red-sea-sub", kw: "غواصة البحر الأحمر Red Sea Submarine غواصة البحر الأحمر شعاب مرجانية قرش حوت حطام كنز ثقب أزرق أكسجين ضغط submarine red sea coral whale shark wreck treasure", icon: Fish, title: lang === "ar" ? "غواصة البحر الأحمر" : "Red Sea Submarine", desc: lang === "ar" ? "قود غواصة أبحاث: عمق وأكسجين وبطارية وضغط جسم بين الشعاب وسلحفاة وقرش حوت وحطام كنز والثقب الأزرق و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «قبطان الغواصة»" : "Pilot a research sub: depth, oxygen, battery and hull pressure among reefs, a turtle, whale shark, treasure wreck and Blue Hole. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Submarine Captain badge", open: () => setRedSeaOpen(true) },
-        { id: "treasure", kw: "خريطة الكنز والإحداثيات Treasure Map & Coordinates الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society كنز احداثيات خريطة treasure coordinates map", icon: Gem, title: lang === "ar" ? "خريطة الكنز والإحداثيات" : "Treasure Map & Coordinates", desc: lang === "ar" ? "كنز مدفون في جزيرة صحراوية — ومفتاحه إنك تتعلم تقرأ الخريطة بجد: بوصلة تفاعلية بالاتجاهات الثمانية ودرجاتها الحقيقية (الشمال صفر والشرق ٩٠ والجنوب ١٨٠ والغرب ٢٧٠) وعكس كل اتجاه ومعلومة حقيقية عنه، وشبكة إحداثيات ٨×٨ أعمدتها حروف (أ–ح) وصفوفها أرقام (١–٨) بتتعد من تحت، والإحداثي بيتقرأ العمود الأول وبعده الصف — امشِ على الخريطة بأزرار الاتجاهات وشاهد إحداثيك بيتحرك معاك، وبعدين اصطاد الكنز مرتين: مرة باتباع وصفة خطوات اتجاهات مكتوبة، ومرة من دليل إحداثيات واحد بتضغط خليته — والغلطة بترد عليك باتجاه الكنز من مكان ما ضغطت، مع اختبار سريع من ٦ أسئلة" : "A treasure is buried on a desert island — and the key is learning to read a map for real: an interactive compass with the eight directions and their true degrees (north 0°, east 90°, south 180°, west 270°), each direction's opposite and a true fact about it; an 8×8 coordinate grid whose columns are letters (A–H) and whose rows are numbers (1–8) counted from the bottom, read column first then row — walk the map with the direction pad and watch your coordinate move with you, then hunt the treasure twice: once by following a written route of direction steps, and once from a single coordinate clue whose cell you tap — a miss answers with the treasure's compass direction from where you tapped — plus a quick 6-question quiz", open: () => setTreasureOpen(true) },
-        { id: "explore", kw: "استكشف وتعلّم Explore & Learn الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society استكشف تعلم explore learn", icon: Compass, title: lang === "ar" ? "استكشف وتعلّم" : "Explore & Learn", desc: lang === "ar" ? "خريطة مصر الحقيقية وجسم الإنسان الحقيقي والجدول الدوري — اضغط واتعلم والعب اختبارات سريعة" : "The real map of Egypt, the real human body and the periodic table — tap, learn and play quick quizzes", open: () => setExploreOpen(true) },
-        { id: "trips", kw: "رحلات افتراضية تعليمية Virtual Educational Trips الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society رحلات افتراضية trips virtual tours", icon: Compass, title: t(lang, "tripTitle"), desc: t(lang, "tripCardDesc"), open: () => setTripsOpen(true) },
-      ] },
       { id: "explore-society", icon: Vote, title: lang === "ar" ? "المجتمع والعوالم" : "Society & Worlds", desc: lang === "ar" ? "التصويت والانتخابات والسوق وبناء العوالم الخيالية" : "Voting and elections, the market and fantasy worlds", cards: [
         { id: "voting", kw: "محاكاة التصويت والانتخابات Voting & Elections Simulation الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society تصويت انتخابات voting elections", icon: Vote, title: lang === "ar" ? "محاكاة التصويت والانتخابات" : "Voting & Elections Simulation", desc: lang === "ar" ? "البطاقات نفسها قد تنتخب أشخاصًا مختلفين: عدّ ١٠٠ بطاقة خيالية بخمس طرق — الأغلبية النسبية وجولة الإعادة والتصويت التفضيلي بنقل الأصوات ونقاط بوردا والتصويت بالقبول — في سباق متقارب وتقسيم أصوات وإجماع ومعسكرين، واكتشف فائز المواجهات المباشرة، ثم قارن ١٢ دائرة فردية بالتمثيل النسبي بطريقة دونت على الأصوات نفسها مع مؤشر غالاغر والأصوات الضائعة والأغلبية المصنوعة، وارسم حدود خمس دوائر على خريطة ناخبين ثابتة فتشاهد الحشد والتفتيت وفجوة الكفاءة تقلب المقاعد، وحرّك عتبة الحسم من صفر إلى ١٠٪ وابنِ ائتلاف أغلبية متماسكًا، مع ٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «حارس صندوق الاقتراع»" : "The same ballots can elect different people: count 100 fictional ballots five ways — plurality, a two-round runoff, ranked choice with transfers, Borda points and approval voting — across a close race, vote splitting, a consensus favourite and two polarised camps, and discover the head-to-head Condorcet winner; then compare 12 single-member districts with D'Hondt proportional representation on the same votes, with the Gallagher index, wasted votes and a manufactured majority; redraw five district boundaries on a fixed voter map and watch packing, cracking and the efficiency gap flip the seats; and move the electoral threshold from 0% to 10% and build a cohesive majority coalition, with six learn cards, six challenges and an 8-question final quiz, 2 real account points per correct answer, your progress saved on your device and the Ballot Box Guardian badge for finishing all six challenges", open: () => setVotingOpen(true) },
         { id: "market", kw: "محاكاة السوق والعرض والطلب Market: Supply & Demand Simulation الفضاء والاستكشاف والتاريخ Space, Explore & History الخرائط والرحلات والمجتمع Maps, Trips & Society سوق عرض طلب اقتصاد market supply demand economy", icon: BarChart3, title: lang === "ar" ? "محاكاة السوق والعرض والطلب" : "Market: Supply & Demand Simulation", desc: lang === "ar" ? "شغّل محل ليوم واحد: اختر منتجك (تفاح أو عيش بلدي أو آيس كريم أو تيشرتات)، وحدّد سعره والكمية اللي هتنتجها — وشاهد منحنى الطلب والعرض ونقطة التوازن قدامك، والبيع والفاقد والنقص والإيراد والتكلفة والربح بيتحسبوا لحظيًا بقوانين السوق الحقيقية، مع أحداث اليوم اللي بتحرّك الطلب (إجازة أو منافس خفّض سعره) وأوضاع الكتاب الجاهزة وتحدي السوق الذهبي واختبار سريع" : "Run a shop for one day: pick your product (apples, baladi bread, ice cream or T-shirts), set its price and how much to stock — and watch the demand and supply curves and the equilibrium point in front of you, with sales, waste, shortage, revenue, cost and profit computed live by the real laws of the market, plus day events that shift demand (a holiday, or a competitor cutting prices), ready textbook positions, a golden-market challenge and a quick quiz", open: () => setMarketOpen(true) },
         { id: "fantasy-world", kw: "بناء عالم خيالي وخرائطه Fantasy World Builder الفضاء والاستكشاف والتاريخ Space Explore History الخرائط والرحلات والمجتمع Maps Trips Society خريطة عالم خيالي مملكة قلعة مدينة نهر جبال fantasy map world kingdom castle city river mountains", icon: MapIcon, title: lang === "ar" ? "بناء عالم خيالي وخرائطه" : "Fantasy World Builder", desc: lang === "ar" ? "ارسم عالمك: بحار وسهول وغابات وجبال وأنهار وصحاري ومدن وقلاع ومواني وبركان على خريطة ١٨ في ١٢ أو ولّد قارة بنرد، وسمِّ الأماكن واقرأ مفتاح الخريطة وأسطورة عالمك وأبطاله واحفظ عوالمك و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «رسّام العوالم»" : "Paint your world: seas, plains, forests, mountains, rivers, deserts, cities, castles, ports and a volcano on an 18 by 12 map or generate a continent by dice, name places, read the legend and your world legend and heroes, and save worlds. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the World Painter badge", open: () => setFantasyOpen(true) },
       ] },
+      { id: "comm-people", icon: MessagesSquare, title: lang === "ar" ? "المجتمع والطلاب" : "Community & Students", desc: lang === "ar" ? "اسأل وجاوب مع طلاب زيك" : "Ask and answer with students like you", cards: [
+        { id: "community", kw: "مجتمع الأسئلة Questions Community المجتمع وحسابي Community & My Account المجتمع والطلاب Community & Students مجتمع اسئلة طلاب community questions students", icon: Users, title: t(lang, "commTitle"), desc: t(lang, "commDesc"), open: () => setCommunityOpen(true) },
+      ] },
     ] },
-    { id: "tech", icon: Cpu, title: lang === "ar" ? "التقنية والهندسة والمدن" : "Tech, Engineering & Cities", desc: lang === "ar" ? "البرمجة والحواسيب والروبوت وبناء المدن والجسور" : "Programming, computers, robots, cities and bridges", subfolders: [
+    { id: "tech-creative", icon: Cpu, tint: "tech-creative", title: lang === "ar" ? "التقنية والهندسة والإبداع" : "Tech, Engineering & Creativity", desc: lang === "ar" ? "البرمجة والمدن والهندسة والإعلام والحرف" : "Coding, cities, engineering, media and crafts", subfolders: [
       { id: "tech-computers", icon: Cpu, title: lang === "ar" ? "الحواسيب والبرمجة" : "Computers & Programming", desc: lang === "ar" ? "تعلّم البرمجة وداخل الكمبيوتر والأمن السيبراني والشفرات" : "Learn programming, inside the computer, cyber safety and codes", cards: [
         { id: "coding", kw: "تعلّم البرمجة Learn Programming التقنية والهندسة والمدن Tech, Engineering & Cities الحواسيب والبرمجة Computers & Programming برمجة كود coding programming code", icon: Code2, title: lang === "ar" ? "تعلّم البرمجة" : "Learn Programming", desc: lang === "ar" ? "8 دروس مرتبة بأساسيات البرمجة الحقيقية — متغيرات وشروط وحلقات ودوال، بكود فعلي وأسئلة سريعة" : "8 ordered lessons in real programming basics — variables, conditions, loops and functions, with real code and quick questions", open: () => setCodingOpen(true) },
         { id: "computer", kw: "رحلة داخل الكمبيوتر Journey Inside the Computer التقنية والهندسة والمدن Tech, Engineering & Cities الحواسيب والبرمجة Computers & Programming كمبيوتر حاسوب computer pc", icon: Cpu, title: lang === "ar" ? "رحلة داخل الكمبيوتر" : "Journey Inside the Computer", desc: lang === "ar" ? "ادخل جوه صندوق الكمبيوتر نفسه: لوحة أم مرسومة قدامك وكل جزء عليها (المعالج والذاكرة العشوائية ووحدة التخزين وكرت الشاشة ومزوّد الطاقة والمروحة والمنافذ…) بتضغط عليه في مكانه فتتعرف على وظيفته ولقبه ومعلومة عنه و«ماذا لو غاب؟» — مع جولة موجّهة جزء جزء، و«رحلة بيانات» متحركة بتتبع صورة وهي مسافرة من زرار التشغيل لحد الشاشة (طاقة ← تخزين ← ذاكرة ← معالج ← كرت شاشة ← الشاشة)، وعدّاد اكتشاف لـ٨ أجزاء، وتحدي تسمية بيخفي الأسماء ويطلب منك تضغط الجزء الصح على الرسم، واختبار سريع من ٦ أسئلة" : "Step inside the computer case itself: a drawn motherboard in front of you, and every part on it (the processor, RAM, the storage drive, the graphics card, the power supply, the fan, the ports…) is tapped in its place to reveal its job, its nickname, a fact about it and “what if it were missing?” — with a guided part-by-part tour, an animated “data journey” following one photo from the power button to the screen (power → storage → memory → processor → graphics card → screen), a discovery counter for 8 parts, a label challenge that hides the names and asks you to tap the right part on the drawing, and a quick 6-question quiz", open: () => setComputerOpen(true) },
@@ -4522,18 +4576,6 @@ export function App() {
         { id: "race-car", kw: "هندسة سيارة سباق Race Car Engineering التقنية والهندسة والمدن Tech Engineering Cities الهندسة والبناء Engineering City Building سيارة سباق محرك إطارات جناح سرعة تماسك وقود race car engine tyres wing speed grip fuel", icon: Car, title: lang === "ar" ? "هندسة سيارة سباق" : "Race-Car Engineering", desc: lang === "ar" ? "مهندس سباقات بميزانية نقاط: قوة محرك وليونة إطارات وقوة ضاغطة مقابل سحب ووزن ونسب تروس، ولفات موقوتة على ٣ حلبات بفيزياء سرعة قصوى وتسارع وتماسك منعطفات واستهلاك وقود و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مهندس السرعة»" : "A race engineer on a points budget: engine power, tyre softness, downforce versus drag, weight and gearing, with timed laps on 3 tracks and physics for top speed, acceleration, cornering grip and fuel burn. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Speed Engineer badge", open: () => setRaceCarOpen(true) },
         { id: "invention-lab", kw: "ميزات متقدمة advanced features جديدة new مختبر الاختراعات Invention Lab التقنية والهندسة والمدن Tech Engineering Cities الهندسة والبناء Engineering Building اختراع جهاز قطع محرك بطارية تروس فيزياء invention device parts motor battery gears physics", icon: Lightbulb, title: lang === "ar" ? "مختبر الاختراعات" : "Invention Lab", desc: lang === "ar" ? "ابنِ جهازك من قطع حقيقية بمحرك وبطارية وتروس، واختبره بقوانين فيزياء حقيقية، ولو نجح سجّله باسمك في سجل المخترعين، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «المخترع الصغير»" : "Build your device from real parts — motor, battery and gears — test it with real physics, and register it under your name if it works, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Young Inventor badge", open: () => setLegendaryOpen("invention-lab") },
       ] },
-    ] },
-    { id: "lifeskills", icon: Wallet, title: lang === "ar" ? "مهارات الحياة والإبداع" : "Life Skills & Creativity", desc: lang === "ar" ? "الفلوس والأعمال وتصميم البيت ومهارات عملية لحياتك اليومية" : "Money, business, home design and practical skills for everyday life", subfolders: [
-      { id: "life-money", icon: Wallet, title: lang === "ar" ? "الفلوس والأعمال" : "Money & Business", desc: lang === "ar" ? "الميزانية والبنك وسوق الأسهم وإدارة فلوسك بذكاء" : "Budgeting, banking, the stock market and managing your money wisely", cards: [
-        { id: "budget-bank", kw: "محاكاة الميزانية والبنك Budget & Bank Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business ميزانية بنك مرتب ادخار فائدة مركبة قرض بطاقة ائتمانية budget bank salary savings compound interest loan credit card", icon: Wallet, title: lang === "ar" ? "محاكاة الميزانية والبنك" : "Budget & Bank Simulation", desc: lang === "ar" ? "أول مرتب افتراضي في حياتك: وزّعه بمنزلقات على الإيجار والأكل والمواصلات والفواتير والخروجات والتسوق والادخار، وراقب قاعدة ٥٠/٣٠/٢٠ لحظة بلحظة — وبعدين محطة ادخار بمنحنى فائدة مركبة حقيقي قدام الفائدة البسيطة وقاعدة ٧٢، ومختبر قرض بيحسب القسط الشهري وإجمالي الفائدة بالمعادلة الحقيقية فتشوف تقصير المدة بيوفّر كام، ومحطة فخ البطاقة الائتمانية: الحد الأدنى بس قدام دفعة ثابتة، محاكاة شهر بشهر لحد آخر جنيه. و٦ بطاقات تعلّم (٥٠/٣٠/٢٠ وادفع لنفسك الأول والفائدة المركبة وصندوق الطوارئ وتكلفة القرض والبطاقة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مدير الميزانية»" : "Your first virtual salary: split it with sliders over rent, food, transport, bills, outings, shopping and savings while watching the 50/30/20 rule live — then a savings station with a real compound-interest curve against simple interest and the rule of 72, a loan lab computing the monthly payment and total interest by the true formula so you see what shortening the term saves, and the credit-card trap station: minimum-only versus a fixed payment, simulated month by month to the last pound. Plus 6 learn cards (50/30/20, pay yourself first, compound interest, the emergency fund, loan cost and the card), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the “Budget Manager” badge for finishing all six challenges", open: () => setBudgetOpen(true) },
-        { id: "stock-market", kw: "محاكاة سوق الأسهم Stock Market Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business أسهم بورصة محفظة استثمار تنويع توزيعات أرباح مخاطرة شراء بيع stock market shares portfolio investing diversification dividends risk buy sell", icon: TrendingUp, title: lang === "ar" ? "محاكاة سوق الأسهم" : "Stock Market Simulation", desc: lang === "ar" ? "محفظة افتراضية ١٠٠٬٠٠٠ جنيه و٨ شركات وهمية من قطاعات مختلفة (تقنية وأكل وطاقة وأدوية ونقل وتجارة وزراعة وبنوك) لكل واحدة تذبذبها وتوزيعاتها: اشتري وبيع برسوم سمسرة حقيقية ٠٫٢٥٪، وعدّي الأيام وشوف الأخبار بتحرّك الأسعار والرسوم البيانية، واقبض توزيعات الأرباح كل ٣٠ يوم، وراقب متوسط سعر شرائك ومكسبك وخسارتك لحظة بلحظة. ودرجة تنويع بتحكم على محفظتك (قطاعات وتركيز) ومختبر انهيار بيوريك سهم واحد وقع ٤٠٪ قدام سلة موزعة، و٦ بطاقات تعلّم (السهم حتة من الشركة وليه الأسعار بتتحرك والتنويع والمخاطرة والعائد والتوزيعات والرسوم والوقت) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، ومحفظتك وتقدّمك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «مستثمر ذكي»" : "A virtual 100,000 EGP portfolio and 8 fictional companies across different sectors (tech, food, energy, pharma, transport, retail, agriculture and banking), each with its own volatility and dividends: buy and sell with a real 0.25% brokerage fee, advance the days and watch news move prices and charts, collect dividends every 30 days, and track your average buy price and profit/loss live. Plus a diversification score judging your portfolio (sectors and concentration), a crash lab showing one share falling 40% against a diversified basket, 6 learn cards (a share is a piece of the company, why prices move, diversification, risk & return, dividends, fees & time), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your portfolio and progress saved on your device and the “Smart Investor” badge for finishing all six challenges", open: () => setStockMarketOpen(true) },
-        { id: "restaurant", kw: "محاكاة إدارة مطعم Restaurant Management Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business مطعم منيو أسعار زباين رضا عمالة شيف ويتر مخزون هالك ربح تسويق نقطة تعادل restaurant menu prices customers satisfaction staff chef waiter inventory waste profit marketing break-even", icon: ChefHat, title: lang === "ar" ? "محاكاة إدارة مطعم" : "Restaurant Management Simulation", desc: lang === "ar" ? "افتح مطعمك المصري واديره يوم بيوم: منيو ٨ أطباق من الكشري والفول والطعمية للملوخية والمشويات والبيتزا والبرجر، كل طبق بتكلفة مكونات تقريبية وسعر مرجعي — ارفع ووطّي الأسعار وشوف الطلب ورضا الزباين بيتحركوا بمرونة كل طبق، وشيل أطباق من المنيو أو رجّعها. وظّف شيفات وويترز على قد الزحمة (طاقة مطبخ وسرعة خدمة قدام أجور)، اشتري مخزون المكونات بسعر الجملة وخلي بالك إن ٢٪ من اللي يفضل بيبوظ كل ليلة، وسوّق باعتدال لأن كل جنيه زيادة بيجيب أقل. كل يوم تقرير كامل: زباين وإيراد ومكونات وأجور وإيجار وتسويق وهالك ورضا، وأحداث حقيقية بتحرّك الطلب (يوم ماتش ومطرة ومطعم منافس وسعر مورّد)، وسمعتك بتتبني وبتجيب زباين بكرة، ونقطة تعادل محسوبة لحظة بلحظة. و٦ بطاقات تعلّم (تكلفة الأكل والتسعير والثابت والمتغير والمخزون والهالك والعمالة والسمعة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، ومطعمك وتقدّمك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «مدير مطعم محترف»" : "Open your Egyptian restaurant and run it day by day: an 8-dish menu from koshary and foul & taameya to molokhia, mixed grill, pizza and burgers, each dish with an illustrative ingredient cost and a reference price — raise and lower prices and watch demand and satisfaction move with each dish's elasticity, and drop dishes from the menu or bring them back. Hire chefs and waiters to match the rush (kitchen capacity and service speed against wages), buy ingredient stock at wholesale prices knowing 2% of what's left spoils every night, and market in moderation because each extra pound brings less. Every day brings a full report — customers, revenue, ingredients, wages, rent, marketing, waste and satisfaction — with real events moving demand (match day, rain, a rival restaurant, supplier prices), a reputation that builds tomorrow's customers, and a live break-even calculation. Plus 6 learn cards (food cost, pricing, fixed vs variable costs, inventory & waste, staffing, reputation), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your restaurant and progress saved on your device and the “Master Restaurateur” badge for finishing all six challenges", open: () => setRestaurantOpen(true) },
-        { id: "real-stock", kw: "ميزات متقدمة advanced features جديدة new بورصة حقيقية افتراضية Real-Market Virtual Exchange مهارات الحياة والإبداع Life Skills Creativity الفلوس والأعمال Money Business بورصة أسهم استثمار أسعار حية محفظة منافسة stocks shares investing live prices portfolio", icon: TrendingUp, title: lang === "ar" ? "بورصة حقيقية افتراضية" : "Real-Market Virtual Exchange", desc: lang === "ar" ? "استثمر محفظة افتراضية بأسعار سوق حقيقية حية من البورصة المصرية والعالمية، اشترِ وبع وتابع ربحك، ونافس أصحابك بكود تحدي، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «ذئب البورصة»" : "Invest a virtual portfolio at live real prices from the Egyptian and world exchanges, buy and sell, track your profit, and challenge friends with a code, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Wolf of the Exchange badge", open: () => setLegendaryOpen("real-stock") },
-        { id: "entrepreneur", kw: "ميزات متقدمة advanced features جديدة new رائد أعمال Entrepreneur مهارات الحياة والإبداع Life Skills Creativity الفلوس والأعمال Money Business شركة مشروع ربح تسويق مستثمر تجارة company business profit marketing investor trade", icon: Briefcase, title: lang === "ar" ? "رائد أعمال" : "Entrepreneur", desc: lang === "ar" ? "أسّس شركتك من الصفر: فكرة وسعر وتكلفة وتسويق وجودة، وشغّل الشهور وشوف الربح والخسارة، ثم اعرض فكرتك على مستثمر ذكي، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «رائد الأعمال الصغير»" : "Found your company from scratch: idea, price, cost, marketing and quality, run the months to see profit and loss, then pitch to a smart investor, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Young Entrepreneur badge", open: () => setLegendaryOpen("entrepreneur") },
-      ] },
-      { id: "life-home", icon: Home, title: lang === "ar" ? "البيت والتصميم" : "Home & Design", desc: lang === "ar" ? "صمّم شقتك وفرّشها واحسب تكلفتها" : "Design your apartment, furnish it and price it", cards: [
-        { id: "home-design", kw: "ورشة تصميم منزل Home Design Workshop مهارات الحياة والإبداع Life Skills & Creativity البيت والتصميم Home & Design تصميم منزل شقة مخطط غرف أثاث فرش مساحة تكلفة متر تشطيب شمس اتجاهات home design apartment floor plan rooms furniture area cost finishing sunlight", icon: Home, title: lang === "ar" ? "ورشة تصميم منزل" : "Home Design Workshop", desc: lang === "ar" ? "صمّم شقتك زي المهندسين: مخطط بالمتر الحقيقي — عرض الشقة وعمقها بمنزلقات و٧ غرف تشغّلها وتغيّر مقاس كل واحدة فتترسم لحظة بلحظة بمساحاتها ونسبة الاستغلال وتنبيه لو الغرف خرجت بره الحدود — وبعدين صالة ٥×٤ متر تفرّشها بالضغط على الأرضية بأثاث بمقاسات حقيقية (كنبة مترين وكرسي ٨٠ سم) مع تدوير ومنع تراكب ونسبة تغطية تحكم على مساحة المشي، ومحطة مساحة وتكلفة: المساحة × سعر المتر بثلاثة مستويات تشطيب وتوزيع التكلفة على الهيكل والتشطيبات والسباكة والكهرباء والتراخيص والادخار الشهري اللي يوصّلك، ومحطة شمس واتجاهات توجّه فيها كل غرفة شمالًا وشرقًا وجنوبًا وغربًا وتاخد درجة راحة من ١٠٠. و٦ بطاقات تعلّم (مقياس الرسم والمساحة والتهوية والفراغات الرطبة وممرات الحركة والتكلفة بالمتر) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مهندس التصميم»" : "Design your apartment like an architect: a floor plan in real metres — apartment width and depth on sliders and 7 rooms you switch on and resize, redrawn live with their areas, the used percentage and a warning if rooms spill outside the bounds — then a 5×4 m living room you furnish by tapping the floor with real-sized pieces (a 2 m sofa, an 80 cm armchair), with rotation, overlap checks and a coverage percentage judging your walking space, an area & cost station (area × price per metre at three finishing levels, the cost split over structure, finishing, plumbing & electric and permits, and the monthly saving that gets you there), and a sun & directions station where you face each room north, east, south or west for a comfort score out of 100. Plus 6 learn cards (drawing scale, area, ventilation, wet rooms, walking paths and cost per metre), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the “Design Engineer” badge for finishing all six challenges", open: () => setHomeDesignOpen(true) },
-      ] },
       { id: "life-media", icon: Podcast, title: lang === "ar" ? "الإبداع والإعلام" : "Creativity & Media", desc: lang === "ar" ? "بودكاست وإنتاج صوتي وصناعة محتوى بصوتك" : "Podcasts, audio production and making content with your voice", cards: [
         { id: "podcast-workshop", kw: "ورشة إنتاج بودكاست Podcast Production Workshop مهارات الحياة والإبداع Life Skills & Creativity الإبداع والإعلام Creativity & Media بودكاست تسجيل ميكروفون سكربت مقدمة مؤثرات صوتية حلقة ملقن podcast recording microphone script intro jingle sound effects episode teleprompter", icon: Podcast, title: lang === "ar" ? "ورشة إنتاج بودكاست" : "Podcast Production Workshop", desc: lang === "ar" ? "استوديو بودكاست كامل في جيبك: خطّط حلقتك (اسم برنامج وعنوان وتصنيف و٥ فقرات بدقايقها تتقارن بالطول المستهدف ونرد أفكار لو محتار)، واكتب السكربت بقوالب جاهزة وعدّاد كلمات ووقت كلام تقريبي (١٣٠ كلمة ≈ دقيقة) ومراجعة افتتاحية وملقّن بيتمرّر لوحده، وبعدين سجّل بصوتك الحقيقي بالميكروفون مع مقياس مستوى صوت وإيقاف مؤقت — و٤ مقدمات موسيقية و٦ مؤثرات صوتية بتتسجل جوه الحلقة نفسها. ولو الميكروفون مقفول أو مش متاح، فيه شرح واضح ومؤقّت تدريب ورفع تسجيل جاهز. حلقاتك بتتحفظ بصوتها في مكتبة على جهازك: اسمع ونزّل وعلّم منشورة. و٦ بطاقات تعلّم (أول ٣٠ ثانية والكتابة للأذن وسر الميكروفون والأوضة الهادية وبصمة المقدمة والنشر والحقوق) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وخلّص التحديات الستة واكسب شارة «صانع البودكاست»" : "A full podcast studio in your pocket: plan your episode (show name, title, category and 5 segments with minutes checked against your target length, plus an idea dice when you're stuck), write the script with ready templates, a word counter, speaking-time estimate (130 words ≈ 1 minute), hook checks and an auto-scrolling teleprompter, then record with your real voice through the microphone with a level meter and pause — with 4 intro jingles and 6 sound effects captured inside the episode itself. If the microphone is blocked or unavailable, you get a clear explanation, a practice timer and an upload path. Episodes save with their audio to a library on your device: play, download and mark published. Plus 6 learn cards (the first 30 seconds, writing for the ear, the microphone secret, the quiet room, your intro fingerprint, publishing & rights), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer and the “Podcast Creator” badge for finishing all six challenges", open: () => setPodcastOpen(true) },
         { id: "animation-studio", kw: "أستوديو رسوم متحركة إطار بإطار Frame Animation Studio رسوم متحركة إطار بإطار رسم قشرة بصل فيلم كرتون animation frame by frame onion skin cartoon film", icon: Clapperboard, title: lang === "ar" ? "أستوديو رسوم متحركة إطار بإطار" : "Frame Animation Studio", desc: lang === "ar" ? "ارسم كل إطار بإيدك مع قشرة البصل وشغّل فيلمك بسرعات مختلفة واحفظه، وجرّب قالب الكرة النطاطة و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «صانع الرسوم المتحركة»" : "Draw each frame by hand with onion skinning, play your film at different speeds, save it, and try the bouncing-ball template. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Animator badge", open: () => setAnimationOpen(true) },
@@ -4549,17 +4591,8 @@ export function App() {
         { id: "glassblowing", kw: "ورشة نفخ الزجاج Glassblowing Workshop نفخ زجاج فرن أنبوب نفخ ألوان تلدين سمك جدار glassblowing furnace blowpipe colours annealing", icon: Flame, title: lang === "ar" ? "ورشة نفخ الزجاج" : "Glassblowing Workshop", desc: lang === "ar" ? "انفخ إناءً زجاجيًا: سخّن وانفخ ولفّ وضيف ألوان المعادن وشكّل الرقبة ولدّن ببطء عشان ما يتصدعش و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «نافخ الزجاج»" : "Blow a glass vessel: reheat, blow, rotate, add metal colours, shape the neck and anneal slowly so it does not crack. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Glassblower badge", open: () => setGlassOpen(true) },
         { id: "fashion", kw: "ورشة تصميم أزياء وخياطة Fashion Design Sewing مهارات الحياة والإبداع Life Skills & Creativity الحرف والإبداع اليدوي Crafts قماش قطن كتان حرير فستان قميص مقاسات باترون تكلفة fashion fabric cotton linen silk dress shirt sizes pattern cost", icon: Shirt, title: lang === "ar" ? "ورشة تصميم أزياء وخياطة" : "Fashion Design & Sewing", desc: lang === "ar" ? "أتيليه كامل: قطعة وقماش (قطن مصري وكتان وحرير وجينز وصوف) ولونان ونقشة وقصّة ومقاس على مانيكان حي، وحساب كمية القماش بالمتر مع هالك القص والتكلفة الكاملة وسعر بيع مقترح ومجموعة تصاميم و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مصمّم الأزياء»" : "A full atelier: garment, fabric (Egyptian cotton, linen, silk, denim, wool), two colours, pattern, cut and size on a live dress-form, with fabric-metres, full cost and suggested price calculations and a design collection. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Fashion Designer badge", open: () => setFashionOpen(true) },
       ] },
-      { id: "life-world", icon: PawPrint, title: lang === "ar" ? "الرياضة والصحة والطبيعة" : "Sport, Health & Nature", desc: lang === "ar" ? "ادير فريق كرة وغرفة طوارئ ومحمية طبيعية واصمد على جزيرة مهجورة" : "Manage a football team, an emergency room and a nature reserve, and survive a desert island", cards: [
-        { id: "football-manager", kw: "محاكاة إدارة فريق كرة قدم Football Team Manager مهارات الحياة والإبداع Life Skills الرياضة والصحة والطبيعة Sport Health Nature كرة قدم تشكيلة تكتيك تدريب انتقالات دوري مباراة football formation tactics training transfers league match", icon: Volleyball, title: lang === "ar" ? "محاكاة إدارة فريق كرة قدم" : "Football Team Manager", desc: lang === "ar" ? "إنت المدير الفني: تشكيلة على الملعب وتكتيك وضغط وإيقاع وتدريب أسبوعي ضد خطر الإصابات وسوق انتقالات بميزانية، ومباريات دقيقة بدقيقة وجدول دوري بيتحرك كل جولة و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مدير الفريق الأسطوري»" : "You are the manager: formations on the pitch, tactics, pressing and tempo, weekly training against injury risk, a transfer market on a budget, minute-by-minute matches and a moving league table. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Legendary Manager badge", open: () => setFootballOpen(true) },
-        { id: "fish-farm", kw: "مزرعة سمكية Fish Farm Manager مزرعة سمكية بلطي أحواض علف أكسجين مهويات حصاد ربح fish farm tilapia ponds feed oxygen harvest", icon: Fish, title: lang === "ar" ? "مزرعة سمكية" : "Fish Farm Manager", desc: lang === "ar" ? "دير أحواض بلطي: علف قدام أكسجين ومهويات وحرارة مواسم ونمو لحجم السوق وحصاد بربح و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مربي الأسماك»" : "Run tilapia ponds: feed versus oxygen, aerators, seasonal temperature, growth to market size and profitable harvest. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Fish Farmer badge", open: () => setFishFarmOpen(true) },
-        { id: "amusement-park", kw: "إدارة مدينة ملاهي Amusement Park Manager مدينة ملاهي أفعوانية فيزياء قوة جي تذاكر زوار صيانة سلامة ربح amusement park rollercoaster physics g-force tickets", icon: FerrisWheel, title: lang === "ar" ? "إدارة مدينة ملاهي" : "Amusement Park Manager", desc: lang === "ar" ? "صمّم أفعوانية بفيزياء حقيقية v=√(2gh) وقوى جي وإيرتايم وبعدين شغّل المدينة: تذاكر وزوار وصيانة وسلامة وربح و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مدير مدينة الملاهي»" : "Design a coaster with real physics v=√(2gh), g-forces and airtime, then run the park: tickets, visitors, maintenance, safety, profit. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer, progress saved on your device, and the Amusement Park Manager badge", open: () => setAmusementOpen(true) },
-        { id: "emergency-room", kw: "محاكاة غرفة طوارئ وإسعافات أولية Emergency Room First Aid مهارات الحياة والإبداع Life Skills الرياضة والصحة والطبيعة Sport Health Nature طوارئ إسعافات فرز نزيف حرق اختناق نبض أكسجين emergency first aid triage bleeding burn choking pulse oxygen", icon: Ambulance, title: lang === "ar" ? "محاكاة غرفة طوارئ وإسعافات أولية" : "Emergency Room & First Aid", desc: lang === "ar" ? "وردية طوارئ: ٨ حالات بعلامات حيوية حقيقية، افرز أحمر أو أصفر أو أخضر ونفّذ خطوات الإسعاف الصح بالترتيب قبل ما استقرار المريض يقع و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «بطل الطوارئ»" : "An ER shift: 8 cases with real vital signs; triage red, yellow or green and perform the correct first-aid steps in order before patient stability falls. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the ER Hero badge", open: () => setEmergencyOpen(true) },
-        { id: "nature-reserve", kw: "إدارة محمية طبيعية Nature Reserve Management مهارات الحياة والإبداع Life Skills الرياضة والصحة والطبيعة Sport Health Nature محمية حيوانات أسود أفيال غزلان صيد جائر جفاف توازن بيئي reserve animals lions elephants gazelles poaching drought balance", icon: PawPrint, title: lang === "ar" ? "إدارة محمية طبيعية" : "Nature Reserve Management", desc: lang === "ar" ? "مدير محمية حية: ٦ أنواع بتوازن مفترس وفريسة حقيقي، وميزانية موسم على الأكل والماء والحراس والبيطري، وجفاف وصيادون وأمراض كقرارات ودرجة توازن بيئي و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «حارس المحمية»" : "Manage a living reserve: six species in real predator-prey balance, a seasonal budget over food, water, rangers and vets, drought, poacher and disease decisions, and a balance score. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Reserve Guardian badge", open: () => setReserveOpen(true) },
-        { id: "island-survival", kw: "النجاة على جزيرة مهجورة Desert Island Survival مهارات الحياة والإبداع Life Skills الرياضة والصحة والطبيعة Sport Health Nature جزيرة نجاة ماء نار مأوى إشارة إنقاذ عطش جوع island survival water fire shelter rescue signal thirst hunger", icon: TreePalm, title: lang === "ar" ? "النجاة على جزيرة مهجورة" : "Desert-Island Survival", desc: lang === "ar" ? "غرقت سفينتك وصحيت لوحدك: كل يوم ٣ أفعال بس بين ماء وصيد وفاكهة وخشب ومأوى ونار وإشارة إنقاذ وراحة، قدام عطش وجوع وطقس وعواصف لحد ما سفينة تشوفك و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «الناجي الأسطوري»" : "Shipwrecked alone: only 3 actions a day among water, fishing, fruit, wood, shelter, fire, rescue signal and rest, against thirst, hunger, weather and storms until a ship spots you. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Legendary Survivor badge", open: () => setIslandOpen(true) },
-        { id: "fitness-cam", kw: "ميزات متقدمة advanced features جديدة new مدرب رياضي بالكاميرا Camera Fitness Coach مهارات الحياة والإبداع Life Skills Creativity الرياضة والصحة والطبيعة Sport Health Nature رياضة لياقة كاميرا تمارين سكوات عدات خطة fitness camera exercise squats reps plan", icon: Heart, title: lang === "ar" ? "مدرب رياضي بالكاميرا" : "Camera Fitness Coach", desc: lang === "ar" ? "الكاميرا تعدّ تمارينك وتصحح حركتك على جهازك (سكوات ونط وحركات ذراع وضغط)، مع عدّاد يدوي وخطة لياقة أسبوعية وسجل تدريب، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «بطل اللياقة»" : "The camera counts your reps and corrects your form on-device (squats, jumping jacks, arm raises, push-ups), with a manual counter, weekly plan and training log, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Fitness Champion badge", open: () => setLegendaryOpen("fitness-cam") },
-      ] },
     ] },
-    { id: "compete", icon: Trophy, title: lang === "ar" ? "الألعاب والتحديات والمسابقات" : "Games, Challenges & Contests", desc: lang === "ar" ? "البطولات والتحديات السريعة والألعاب الذهنية والمهام" : "Tournaments, quick challenges, mind games and quests", subfolders: [
+    { id: "games-life", icon: Trophy, tint: "games-life", title: lang === "ar" ? "الألعاب والمنافسة ومهارات الحياة" : "Games, Contests & Life Skills", desc: lang === "ar" ? "البطولات والألغاز والمهام والفلوس والأعمال والبيت" : "Tournaments, puzzles, quests, money, business and home", subfolders: [
       { id: "comp-official", icon: Trophy, title: lang === "ar" ? "البطولات والمسابقات الرسمية" : "Tournaments & Official Contests", desc: lang === "ar" ? "البطولة الأسبوعية والموسمية والإعلانات وتحدي صديق" : "Weekly and seasonal tournaments, announcements and friend challenges", cards: [
         { id: "exam-hall", kw: "ميزات متقدمة advanced features جديدة new لجنة امتحان حقيقية Real Exam Hall الألعاب والتحديات والمسابقات Games Challenges البطولات والمسابقات الرسمية رقم جلوس مراقب ورقة إجابة تظليل شهادة seat number invigilator answer sheet certificate", icon: ClipboardList, title: lang === "ar" ? "لجنة امتحان حقيقية" : "Real Exam Hall", desc: lang === "ar" ? "محاكاة لجنة كاملة: رقم جلوس ووقت رسمي بعدّاد ومراقب ينبّهك وورقة إجابة بالتظليل وتصحيح فوري وشهادة بنتيجتك، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «ابن اللجنة»" : "A full exam-hall simulation: seat number, official countdown, a warning invigilator, a bubble answer sheet, instant correction and a result certificate, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Exam Hall Veteran badge", open: () => setLegendaryOpen("exam-hall") },
         { id: "exam-studio", kw: "ميزات متقدمة advanced features جديدة new استوديو صناعة الامتحانات Exam Studio الألعاب والتحديات والمسابقات Games Challenges البطولات والمسابقات الرسمية اصنع امتحانك كود مشاركة تصحيح ترتيب create exam share code rankings", icon: PenLine, title: lang === "ar" ? "استوديو صناعة الامتحانات" : "Exam Studio", desc: lang === "ar" ? "اصنع امتحانك من بنك أي مادة أو بأسئلة تكتبها بنفسك وشاركه بكود واحد: صاحبك يمتحن نفس الأسئلة والمنصة تصحح وترتب النتائج، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «صانع الامتحانات»" : "Create your exam from any subject bank or your own questions and share one code: friends sit the same questions with auto-correction and rankings, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Exam Maker badge", open: () => setLegendaryOpen("exam-studio") },
@@ -4584,14 +4617,15 @@ export function App() {
       { id: "comp-quests", icon: Gift, title: lang === "ar" ? "المهام والمكافآت" : "Quests & Rewards", desc: lang === "ar" ? "مهام يومية ومكافآت ونقاط" : "Daily quests, rewards and points", cards: [
         { id: "quests", kw: "المهام Quests الألعاب والتحديات والمسابقات Games, Challenges & Contests المهام والمكافآت Quests & Rewards مهام مكافات هدايا quests rewards gifts daily", icon: Gift, title: t(lang, "questsTitle"), desc: t(lang, "questsDesc"), open: () => { setFeaturesOpen(false); setFeatureFolder(null); setFeatureSubfolder(null); setQuestsOpen(true); } },
       ] },
-    ] },
-    { id: "community", icon: Users, title: lang === "ar" ? "المجتمع وحسابي" : "Community & My Account", desc: lang === "ar" ? "مجتمع الأسئلة وملف إنجازك وتقرير تقدمك" : "Questions community, your achievements and progress report", subfolders: [
-      { id: "comm-people", icon: MessagesSquare, title: lang === "ar" ? "المجتمع والطلاب" : "Community & Students", desc: lang === "ar" ? "اسأل وجاوب مع طلاب زيك" : "Ask and answer with students like you", cards: [
-        { id: "community", kw: "مجتمع الأسئلة Questions Community المجتمع وحسابي Community & My Account المجتمع والطلاب Community & Students مجتمع اسئلة طلاب community questions students", icon: Users, title: t(lang, "commTitle"), desc: t(lang, "commDesc"), open: () => setCommunityOpen(true) },
+      { id: "life-money", icon: Wallet, title: lang === "ar" ? "الفلوس والأعمال" : "Money & Business", desc: lang === "ar" ? "الميزانية والبنك وسوق الأسهم وإدارة فلوسك بذكاء" : "Budgeting, banking, the stock market and managing your money wisely", cards: [
+        { id: "budget-bank", kw: "محاكاة الميزانية والبنك Budget & Bank Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business ميزانية بنك مرتب ادخار فائدة مركبة قرض بطاقة ائتمانية budget bank salary savings compound interest loan credit card", icon: Wallet, title: lang === "ar" ? "محاكاة الميزانية والبنك" : "Budget & Bank Simulation", desc: lang === "ar" ? "أول مرتب افتراضي في حياتك: وزّعه بمنزلقات على الإيجار والأكل والمواصلات والفواتير والخروجات والتسوق والادخار، وراقب قاعدة ٥٠/٣٠/٢٠ لحظة بلحظة — وبعدين محطة ادخار بمنحنى فائدة مركبة حقيقي قدام الفائدة البسيطة وقاعدة ٧٢، ومختبر قرض بيحسب القسط الشهري وإجمالي الفائدة بالمعادلة الحقيقية فتشوف تقصير المدة بيوفّر كام، ومحطة فخ البطاقة الائتمانية: الحد الأدنى بس قدام دفعة ثابتة، محاكاة شهر بشهر لحد آخر جنيه. و٦ بطاقات تعلّم (٥٠/٣٠/٢٠ وادفع لنفسك الأول والفائدة المركبة وصندوق الطوارئ وتكلفة القرض والبطاقة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مدير الميزانية»" : "Your first virtual salary: split it with sliders over rent, food, transport, bills, outings, shopping and savings while watching the 50/30/20 rule live — then a savings station with a real compound-interest curve against simple interest and the rule of 72, a loan lab computing the monthly payment and total interest by the true formula so you see what shortening the term saves, and the credit-card trap station: minimum-only versus a fixed payment, simulated month by month to the last pound. Plus 6 learn cards (50/30/20, pay yourself first, compound interest, the emergency fund, loan cost and the card), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the “Budget Manager” badge for finishing all six challenges", open: () => setBudgetOpen(true) },
+        { id: "stock-market", kw: "محاكاة سوق الأسهم Stock Market Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business أسهم بورصة محفظة استثمار تنويع توزيعات أرباح مخاطرة شراء بيع stock market shares portfolio investing diversification dividends risk buy sell", icon: TrendingUp, title: lang === "ar" ? "محاكاة سوق الأسهم" : "Stock Market Simulation", desc: lang === "ar" ? "محفظة افتراضية ١٠٠٬٠٠٠ جنيه و٨ شركات وهمية من قطاعات مختلفة (تقنية وأكل وطاقة وأدوية ونقل وتجارة وزراعة وبنوك) لكل واحدة تذبذبها وتوزيعاتها: اشتري وبيع برسوم سمسرة حقيقية ٠٫٢٥٪، وعدّي الأيام وشوف الأخبار بتحرّك الأسعار والرسوم البيانية، واقبض توزيعات الأرباح كل ٣٠ يوم، وراقب متوسط سعر شرائك ومكسبك وخسارتك لحظة بلحظة. ودرجة تنويع بتحكم على محفظتك (قطاعات وتركيز) ومختبر انهيار بيوريك سهم واحد وقع ٤٠٪ قدام سلة موزعة، و٦ بطاقات تعلّم (السهم حتة من الشركة وليه الأسعار بتتحرك والتنويع والمخاطرة والعائد والتوزيعات والرسوم والوقت) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، ومحفظتك وتقدّمك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «مستثمر ذكي»" : "A virtual 100,000 EGP portfolio and 8 fictional companies across different sectors (tech, food, energy, pharma, transport, retail, agriculture and banking), each with its own volatility and dividends: buy and sell with a real 0.25% brokerage fee, advance the days and watch news move prices and charts, collect dividends every 30 days, and track your average buy price and profit/loss live. Plus a diversification score judging your portfolio (sectors and concentration), a crash lab showing one share falling 40% against a diversified basket, 6 learn cards (a share is a piece of the company, why prices move, diversification, risk & return, dividends, fees & time), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your portfolio and progress saved on your device and the “Smart Investor” badge for finishing all six challenges", open: () => setStockMarketOpen(true) },
+        { id: "restaurant", kw: "محاكاة إدارة مطعم Restaurant Management Simulation مهارات الحياة والإبداع Life Skills & Creativity الفلوس والأعمال Money & Business مطعم منيو أسعار زباين رضا عمالة شيف ويتر مخزون هالك ربح تسويق نقطة تعادل restaurant menu prices customers satisfaction staff chef waiter inventory waste profit marketing break-even", icon: ChefHat, title: lang === "ar" ? "محاكاة إدارة مطعم" : "Restaurant Management Simulation", desc: lang === "ar" ? "افتح مطعمك المصري واديره يوم بيوم: منيو ٨ أطباق من الكشري والفول والطعمية للملوخية والمشويات والبيتزا والبرجر، كل طبق بتكلفة مكونات تقريبية وسعر مرجعي — ارفع ووطّي الأسعار وشوف الطلب ورضا الزباين بيتحركوا بمرونة كل طبق، وشيل أطباق من المنيو أو رجّعها. وظّف شيفات وويترز على قد الزحمة (طاقة مطبخ وسرعة خدمة قدام أجور)، اشتري مخزون المكونات بسعر الجملة وخلي بالك إن ٢٪ من اللي يفضل بيبوظ كل ليلة، وسوّق باعتدال لأن كل جنيه زيادة بيجيب أقل. كل يوم تقرير كامل: زباين وإيراد ومكونات وأجور وإيجار وتسويق وهالك ورضا، وأحداث حقيقية بتحرّك الطلب (يوم ماتش ومطرة ومطعم منافس وسعر مورّد)، وسمعتك بتتبني وبتجيب زباين بكرة، ونقطة تعادل محسوبة لحظة بلحظة. و٦ بطاقات تعلّم (تكلفة الأكل والتسعير والثابت والمتغير والمخزون والهالك والعمالة والسمعة) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، ومطعمك وتقدّمك محفوظين على جهازك وخلّص التحديات الستة واكسب شارة «مدير مطعم محترف»" : "Open your Egyptian restaurant and run it day by day: an 8-dish menu from koshary and foul & taameya to molokhia, mixed grill, pizza and burgers, each dish with an illustrative ingredient cost and a reference price — raise and lower prices and watch demand and satisfaction move with each dish's elasticity, and drop dishes from the menu or bring them back. Hire chefs and waiters to match the rush (kitchen capacity and service speed against wages), buy ingredient stock at wholesale prices knowing 2% of what's left spoils every night, and market in moderation because each extra pound brings less. Every day brings a full report — customers, revenue, ingredients, wages, rent, marketing, waste and satisfaction — with real events moving demand (match day, rain, a rival restaurant, supplier prices), a reputation that builds tomorrow's customers, and a live break-even calculation. Plus 6 learn cards (food cost, pricing, fixed vs variable costs, inventory & waste, staffing, reputation), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your restaurant and progress saved on your device and the “Master Restaurateur” badge for finishing all six challenges", open: () => setRestaurantOpen(true) },
+        { id: "real-stock", kw: "ميزات متقدمة advanced features جديدة new بورصة حقيقية افتراضية Real-Market Virtual Exchange مهارات الحياة والإبداع Life Skills Creativity الفلوس والأعمال Money Business بورصة أسهم استثمار أسعار حية محفظة منافسة stocks shares investing live prices portfolio", icon: TrendingUp, title: lang === "ar" ? "بورصة حقيقية افتراضية" : "Real-Market Virtual Exchange", desc: lang === "ar" ? "استثمر محفظة افتراضية بأسعار سوق حقيقية حية من البورصة المصرية والعالمية، اشترِ وبع وتابع ربحك، ونافس أصحابك بكود تحدي، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «ذئب البورصة»" : "Invest a virtual portfolio at live real prices from the Egyptian and world exchanges, buy and sell, track your profit, and challenge friends with a code, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Wolf of the Exchange badge", open: () => setLegendaryOpen("real-stock") },
+        { id: "entrepreneur", kw: "ميزات متقدمة advanced features جديدة new رائد أعمال Entrepreneur مهارات الحياة والإبداع Life Skills Creativity الفلوس والأعمال Money Business شركة مشروع ربح تسويق مستثمر تجارة company business profit marketing investor trade", icon: Briefcase, title: lang === "ar" ? "رائد أعمال" : "Entrepreneur", desc: lang === "ar" ? "أسّس شركتك من الصفر: فكرة وسعر وتكلفة وتسويق وجودة، وشغّل الشهور وشوف الربح والخسارة، ثم اعرض فكرتك على مستثمر ذكي، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «رائد الأعمال الصغير»" : "Found your company from scratch: idea, price, cost, marketing and quality, run the months to see profit and loss, then pitch to a smart investor, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Young Entrepreneur badge", open: () => setLegendaryOpen("entrepreneur") },
       ] },
-      { id: "comm-mine", icon: IdCard, title: lang === "ar" ? "حسابي وتقاريري" : "My Account & Reports", desc: lang === "ar" ? "ملف إنجازك وشهاداتك وتقرير تقدمك" : "Your achievement profile, certificates and progress report", cards: [
-        { id: "achievement", kw: "ملف إنجازي وشهاداتي My achievement profile & certificates المجتمع وحسابي Community & My Account حسابي وتقاريري My Account & Reports انجاز شهادات ملف achievement certificates profile", icon: IdCard, title: t(lang, "profileCardTitle"), desc: t(lang, "profileCardDesc"), open: () => setAchievementOpen(true) },
-        { id: "report", kw: "تقرير التقدم Progress report المجتمع وحسابي Community & My Account حسابي وتقاريري My Account & Reports تقرير تقدم pdf report progress", icon: FileDown, title: t(lang, "reportTitle"), desc: t(lang, "reportCardDesc"), open: () => (user ? setReportOpen(true) : setAuthOpen(true)) },
+      { id: "life-home", icon: Home, title: lang === "ar" ? "البيت والتصميم" : "Home & Design", desc: lang === "ar" ? "صمّم شقتك وفرّشها واحسب تكلفتها" : "Design your apartment, furnish it and price it", cards: [
+        { id: "home-design", kw: "ورشة تصميم منزل Home Design Workshop مهارات الحياة والإبداع Life Skills & Creativity البيت والتصميم Home & Design تصميم منزل شقة مخطط غرف أثاث فرش مساحة تكلفة متر تشطيب شمس اتجاهات home design apartment floor plan rooms furniture area cost finishing sunlight", icon: Home, title: lang === "ar" ? "ورشة تصميم منزل" : "Home Design Workshop", desc: lang === "ar" ? "صمّم شقتك زي المهندسين: مخطط بالمتر الحقيقي — عرض الشقة وعمقها بمنزلقات و٧ غرف تشغّلها وتغيّر مقاس كل واحدة فتترسم لحظة بلحظة بمساحاتها ونسبة الاستغلال وتنبيه لو الغرف خرجت بره الحدود — وبعدين صالة ٥×٤ متر تفرّشها بالضغط على الأرضية بأثاث بمقاسات حقيقية (كنبة مترين وكرسي ٨٠ سم) مع تدوير ومنع تراكب ونسبة تغطية تحكم على مساحة المشي، ومحطة مساحة وتكلفة: المساحة × سعر المتر بثلاثة مستويات تشطيب وتوزيع التكلفة على الهيكل والتشطيبات والسباكة والكهرباء والتراخيص والادخار الشهري اللي يوصّلك، ومحطة شمس واتجاهات توجّه فيها كل غرفة شمالًا وشرقًا وجنوبًا وغربًا وتاخد درجة راحة من ١٠٠. و٦ بطاقات تعلّم (مقياس الرسم والمساحة والتهوية والفراغات الرطبة وممرات الحركة والتكلفة بالمتر) و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مهندس التصميم»" : "Design your apartment like an architect: a floor plan in real metres — apartment width and depth on sliders and 7 rooms you switch on and resize, redrawn live with their areas, the used percentage and a warning if rooms spill outside the bounds — then a 5×4 m living room you furnish by tapping the floor with real-sized pieces (a 2 m sofa, an 80 cm armchair), with rotation, overlap checks and a coverage percentage judging your walking space, an area & cost station (area × price per metre at three finishing levels, the cost split over structure, finishing, plumbing & electric and permits, and the monthly saving that gets you there), and a sun & directions station where you face each room north, east, south or west for a comfort score out of 100. Plus 6 learn cards (drawing scale, area, ventilation, wet rooms, walking paths and cost per metre), 6 challenges and an 8-question final quiz, with 2 real account points per correct answer, your progress saved on your device and the “Design Engineer” badge for finishing all six challenges", open: () => setHomeDesignOpen(true) },
       ] },
     ] },
   ];
@@ -4640,18 +4674,77 @@ export function App() {
       .replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
       .replace(/ؤ/g, "و").replace(/ئ/g, "ي")
       .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ").trim();
+  // Synonyms (بحث بمرادفات): students type the word they know, not
+  // the tool's official name — «حساب» must find maths, «فلوس» the
+  // money tools, «انجليزي» the language tools. Each typed token
+  // expands to its synonym group; matching any member counts.
+  const SEARCH_SYNONYMS: Record<string, string[]> = {
+    "حساب": ["رياضيات", "كسور", "احتمالات", "هندسه"],
+    "انجليزي": ["انجليزيه", "english", "لغات"],
+    "فيديو": ["فيديوهات", "مراجعات", "شرح"],
+    "لعبه": ["العاب", "تحديات", "الغاز"],
+    "امتحان": ["اختبار", "امتحانات", "لجنه"],
+    "فلوس": ["مال", "بورصه", "ميزانيه", "اعمال", "بنك"],
+    "برمجه": ["كود", "حاسوب", "كمبيوتر", "coding"],
+    "فضاء": ["كون", "مريخ", "نجوم", "قمر"],
+    "جسم": ["قلب", "خليه", "مناعه", "طبيب"],
+    "تاريخ": ["فرعوني", "اثار", "هرم", "مصر"],
+    "جغرافيا": ["خرائط", "مصر", "نيل", "دول"],
+    "علوم": ["فيزياء", "كيمياء", "احياء", "مختبر"],
+    "عربي": ["نحو", "بلاغه", "اعراب", "شعر", "خط"],
+    "قران": ["تسميع", "حفظ", "تلاوه"],
+    "رياضه": ["لياقه", "كره", "تمارين"],
+    "موسيقي": ["اوركسترا", "الحان"],
+    "طب": ["طبيب", "جسم", "طواري", "اسعافات"],
+    "زراعه": ["مزارع", "نبات", "تربه", "محاصيل"],
+    "بحر": ["محيط", "غوص", "اعماق"],
+    "طيران": ["طائره", "طيار", "مطار"],
+    "سياره": ["سباق", "عربيه"],
+    "ترجمه": ["مترجم", "لغات"],
+    "قصه": ["قصص", "حكايه", "روايه"],
+    "رسم": ["تصميم", "الوان", "هندسي"],
+    "ذكاء": ["مساعد", "روبوت"],
+    "صوت": ["صوتي", "مسموع", "مكتبه صوتيه"],
+    "كاميرا": ["تصوير", "صوره"],
+    "math": ["maths", "fractions", "probability"],
+    "game": ["games", "puzzle", "challenge"],
+    "exam": ["test", "quiz"],
+    "money": ["stock", "budget", "bank", "business"],
+    "code": ["coding", "computer"],
+    "space": ["mars", "universe", "stars"],
+    "body": ["heart", "cell", "doctor"],
+    "sea": ["ocean", "dive"],
+    "fly": ["flight", "pilot", "plane"],
+    "car": ["race", "racing"],
+    "translate": ["translator", "languages"],
+    "story": ["stories", "tale"],
+    "music": ["orchestra", "songs"],
+    "doctor": ["medical", "body", "emergency"],
+    "video": ["videos", "lessons", "revisions"],
+  };
+  // Precomputed normalised index (title + keywords + description +
+  // section names) so every keystroke is a cheap scan of ready
+  // strings, never a re-normalisation of 183 long descriptions.
+  const searchIndex = useMemo(
+    () => new Map(allFeatureCards.map((c) => [c.id, {
+      title: normSearch(c.title),
+      hay: normSearch(`${c.kw} ${c.desc} ${c.group.title} ${c.sub.title}`),
+    }])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lang],
+  );
   const searchFeatures = (q: string): FlatFeatureCard[] => {
     const nq = normSearch(q);
     if (!nq) return [];
-    const tokens = nq.split(" ");
+    const groups = nq.split(" ").map((tok) => [tok, ...(SEARCH_SYNONYMS[tok] ?? [])]);
     return allFeatureCards
       .flatMap((c) => {
-        const title = normSearch(c.title);
-        const hay = normSearch(`${c.kw} ${c.desc}`);
-        let score = title.startsWith(nq) ? 5 : 0;
-        for (const tok of tokens) {
-          if (title.includes(tok)) score += 3;
-          else if (hay.includes(tok)) score += 1;
+        const idx = searchIndex.get(c.id);
+        if (!idx) return [];
+        let score = idx.title.startsWith(nq) ? 5 : 0;
+        for (const group of groups) {
+          if (group.some((tok) => idx.title.includes(tok))) score += 3;
+          else if (group.some((tok) => idx.hay.includes(tok))) score += 1;
           else return [];
         }
         return [{ c, score }];
@@ -4677,13 +4770,17 @@ export function App() {
       </button>
     );
   };
-  const featureCardGrid = (cards: FeatureCard[]) => (
+  const secStyle = (tint: string) => ({
+    background: `var(--sec-${tint}-bg, var(--accent-soft))`,
+    color: `var(--sec-${tint}-fg, var(--accent))`,
+  });
+  const featureCardGrid = (cards: FeatureCard[], tint = "study") => (
     <div className="grid grid-cols-2 gap-2.5">
       {cards.map((c) => (
-        <div key={c.id} className="relative flex flex-col rounded-3xl border border-line bg-surface shadow-sm">
+        <div key={c.id} className="lift-hover relative flex flex-col rounded-3xl border border-line bg-surface shadow-sm">
           <button type="button" onClick={() => openFeature(c)}
             className="flex flex-1 flex-col gap-2 p-4 pe-11 text-start transition active:scale-[0.99]">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accentsoft text-accent">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl" style={secStyle(tint)}>
               <c.icon className="h-5.5 w-5.5" />
             </span>
             <span className="font-display text-base font-bold leading-snug text-ink">{c.title}</span>
@@ -4695,10 +4792,10 @@ export function App() {
     </div>
   );
   const featureRow = (c: FlatFeatureCard) => (
-    <div key={c.id} className="flex items-center gap-1 rounded-3xl border border-line bg-surface pe-1.5 shadow-sm">
+    <div key={c.id} className="lift-hover flex items-center gap-1 rounded-3xl border border-line bg-surface pe-1.5 shadow-sm">
       <button type="button" onClick={() => openFeature(c)}
         className="flex min-w-0 flex-1 items-center gap-3 p-3.5 text-start transition active:scale-[0.99]">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accentsoft text-accent">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={secStyle(c.group.tint)}>
           <c.icon className="h-5.5 w-5.5" />
         </span>
         <span className="min-w-0 flex-1">
@@ -7628,6 +7725,12 @@ export function App() {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
+        <Suspense fallback={(
+          <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
+            <Loader2 className="h-8 w-8 animate-spin text-accent" />
+            <p className="text-sm font-bold text-dim">{lang === "ar" ? "جاري فتح الميزة…" : "Opening the feature…"}</p>
+          </main>
+        )}>
         {legendaryOpen === "voice-tutor" && <VoiceTutorScreen {...lp} />}
         {legendaryOpen === "exam-hall" && <ExamHallScreen {...lp} />}
         {legendaryOpen === "digital-twin" && <DigitalTwinScreen {...lp} />}
@@ -7658,6 +7761,7 @@ export function App() {
         {legendaryOpen === "theatre-director" && <TheatreDirectorScreen {...lp} />}
         {legendaryOpen === "entrepreneur" && <EntrepreneurScreen {...lp} />}
         {legendaryOpen === "nature-guardian" && <NatureGuardianScreen {...lp} />}
+        </Suspense>
       </div>
     );
   }
@@ -7669,12 +7773,8 @@ export function App() {
   // favourites/recents first. Rendered above the sections hub so
   // closing a feature opened from here returns to this page.
   if (advancedOpen) {
-    const advNorm = normSearch(advancedQuery);
-    const advShown = advNorm
-      ? advancedCards.filter((c) => {
-          const hay = normSearch(`${c.title} ${c.kw} ${c.desc}`);
-          return advNorm.split(" ").every((tok) => hay.includes(tok));
-        })
+    const advShown = advancedQuery
+      ? searchFeatures(advancedQuery).filter((c) => c.kw.includes("ميزات متقدمة"))
       : advancedCards;
     const advIds = new Set(advancedCards.map((c) => c.id));
     const favAdvanced = favCards.filter((c) => advIds.has(c.id));
@@ -7726,7 +7826,7 @@ export function App() {
                 <Star className="h-5 w-5" style={{ color: "var(--gold)" }} fill="currentColor" />
                 {lang === "ar" ? "المفضلة" : "Favourites"}
               </h2>
-              <div className="flex flex-col gap-2.5">{favAdvanced.map(featureRow)}</div>
+              <div className="flex flex-col gap-2.5">{favAdvanced.slice(0, 4).map(featureRow)}</div>
             </section>
           )}
           {!advancedQuery && recentAdvanced.length > 0 && (
@@ -7738,22 +7838,45 @@ export function App() {
               <div className="flex flex-col gap-2.5">{recentAdvanced.slice(0, 4).map(featureRow)}</div>
             </section>
           )}
-          {featureGroups.map((g) => {
-            const inGroup = advShown.filter((c) => c.group.id === g.id);
-            if (inGroup.length === 0) return null;
-            return (
-              <section key={g.id} className="mb-5" aria-label={g.title}>
-                <h2 className="mb-2.5 flex items-center gap-2 font-display text-base font-bold">
-                  <g.icon className="h-5 w-5 shrink-0 text-accent" />
-                  <span className="min-w-0 flex-1 truncate">{g.title}</span>
-                  <span className="shrink-0 rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
-                    {inGroup.length} {lang === "ar" ? "ميزات" : "features"}
-                  </span>
-                </h2>
-                <div className="flex flex-col gap-2.5">{inGroup.map(featureRow)}</div>
-              </section>
-            );
-          })}
+          {/* One section open at a time: eight tidy rows instead of
+              a 30-row wall; search shows its matches directly. */}
+          {advancedQuery ? (
+            <div className="flex flex-col gap-2.5">{advShown.map(featureRow)}</div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {featureGroups.map((g) => {
+                const inGroup = advancedCards.filter((c) => c.group.id === g.id);
+                if (inGroup.length === 0) return null;
+                const open = advancedGroup === g.id;
+                return (
+                  <section key={g.id} aria-label={g.title}>
+                    <button type="button" aria-expanded={open}
+                      onClick={() => setAdvancedGroup(open ? null : g.id)}
+                      className="lift-hover flex w-full items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.99]">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={secStyle(g.tint)}>
+                        <g.icon className="h-6 w-6" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-display text-base font-bold leading-snug text-ink">{g.title}</span>
+                        <span className="mt-0.5 block truncate text-xs leading-relaxed text-dim">
+                          {inGroup.map((c) => c.title).join(" · ")}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold" style={secStyle(g.tint)}>
+                        {inGroup.length} {lang === "ar" ? "ميزات" : "features"}
+                      </span>
+                      <ChevronDown className={`h-5 w-5 shrink-0 text-dim transition-transform ${open ? "rotate-180" : ""}`} />
+                    </button>
+                    {open && (
+                      <div className="screen-in mt-2.5 flex flex-col gap-2.5 ps-2">
+                        {inGroup.map(featureRow)}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
           {advShown.length === 0 && (
             <p className="rounded-3xl border border-line bg-surface p-5 text-center text-sm leading-relaxed text-dim">
               {lang === "ar"
@@ -7766,8 +7889,8 @@ export function App() {
     );
   }
 
-  // Sections hub (أقسام المنصة): ten balanced sections, each split
-  // into small sub-folders — no page lists more than 12 items, and
+  // Sections hub (أقسام المنصة): eight balanced sections, each split
+  // into small sub-folders — no page lists more than 8 choices, and
   // the search box sits at the top of every level. Sub-screens opened
   // from here keep featuresOpen set, so closing one returns to this
   // page; back steps back one level at a time (search → sub-folder →
@@ -7779,20 +7902,22 @@ export function App() {
     const activeSubfolder = activeGroup?.subfolders.find((s) => s.id === featureSubfolder) ?? null;
     const headerEntry = activeSubfolder ?? activeGroup;
     const folderRow = (
-      entry: { id: string; icon: typeof Bot; title: string; desc: string },
+      entry: { id: string; icon: typeof Bot; title: string; desc: string; tint?: string },
       count: number,
       onOpen: () => void,
     ) => (
       <button key={entry.id} type="button" onClick={onOpen}
-        className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.99]">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accentsoft text-accent">
+        className="lift-hover flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.99]">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
+          style={secStyle(entry.tint ?? activeGroup?.tint ?? "study")}>
           <entry.icon className="h-6 w-6" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-base font-bold leading-snug text-ink">{entry.title}</span>
           <span className="mt-0.5 block text-xs leading-relaxed text-dim">{entry.desc}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
+        <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold"
+          style={secStyle(entry.tint ?? activeGroup?.tint ?? "study")}>
           {count} {lang === "ar" ? "أدوات" : "tools"}
         </span>
         <FwdIcon className="h-5 w-5 shrink-0 text-dim" />
@@ -7855,7 +7980,7 @@ export function App() {
                 </p>
               )}
               {activeSubfolder ? (
-                featureCardGrid(activeSubfolder.cards)
+                featureCardGrid(activeSubfolder.cards, activeGroup?.tint ?? "study")
               ) : activeGroup ? (
                 <div className="flex flex-col gap-2.5">
                   {activeGroup.subfolders.map((s) => folderRow(s, s.cards.length, () => setFeatureSubfolder(s.id)))}
@@ -8260,309 +8385,296 @@ export function App() {
         )}
         {tab === "home" && (
           <div className="screen-in" key="home">
-            <div className="relative mt-2 overflow-hidden rounded-3xl shadow-sm">
-              <img src={bannerImg} alt="" className="h-40 w-full object-cover sm:h-48" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
-              <div className="absolute bottom-3 start-4 end-4 flex items-end gap-3">
-                <img src={logoImg} alt="" className="h-12 w-12 shrink-0 rounded-[24%] shadow ring-1 ring-white/40" />
-                <div className="min-w-0">
-                  <p className="font-display text-xl font-bold text-white">
+            {/* Legendary home (تنظيم المنصة الأسطوري — 2026-12-29):
+                one clear hierarchy instead of a wall of competing
+                cards — greeting + progress ring + continue, search,
+                four quick actions, continue-where-you-left-off,
+                today's plan from real state, then the eight balanced
+                sections. Stages live in Exams, stats/results in
+                Progress, placement in today's plan + Settings. */}
+            <div className="relative mt-2 overflow-hidden rounded-[2rem] shadow-sm">
+              <img src={bannerImg} alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/45 to-black/20" />
+              <div className="relative flex items-center gap-4 p-5">
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-2xl font-black leading-tight text-white">
                     {name ? t(lang, "helloName", { name }) : t(lang, "hello")}
                   </p>
-                  <p className="text-sm text-white/85">{t(lang, "appTagline")}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-white/85">{t(lang, "appTagline")}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs font-bold text-white">
+                    {gameStats && (
+                      <>
+                        <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 backdrop-blur">
+                          <Star className="h-3.5 w-3.5" /> {nf.format(gameStats.totalPoints)} {t(lang, "pointsUnit")}
+                        </span>
+                        <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 backdrop-blur">
+                          <Flame className="h-3.5 w-3.5" /> {nf.format(gameStats.streakDays)} {t(lang, "dayStreak")}
+                        </span>
+                        <span className="flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 backdrop-blur">
+                          <Medal className="h-3.5 w-3.5" /> {lang === "ar" ? "المستوى" : "Level"} {nf.format(gameStats.levelOverride ?? levelOf(gameStats.totalPoints).level)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <button type="button"
+                    onClick={() => (resumable ? resumeSaved() : setTab("exams"))}
+                    className="mt-4 flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 font-display text-sm font-black text-accent shadow transition active:scale-[0.98]">
+                    <Play className="h-4 w-4" />
+                    {resumable
+                      ? (lang === "ar" ? "أكمل امتحانك" : "Continue your exam")
+                      : (lang === "ar" ? "ابدأ امتحانًا" : "Start an exam")}
+                  </button>
                 </div>
+                {stats && stats.exams > 0 && (
+                  <div className="shrink-0 rounded-full bg-white/95 p-1.5 shadow">
+                    <ScoreRing pct={Math.round(stats.avgPct)} size={82}
+                      label={lang === "ar" ? `متوسط درجاتك ${Math.round(stats.avgPct)}٪` : `Your average score ${Math.round(stats.avgPct)}%`} />
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Global feature search (تنظيم المنصة, 2026-12-11): any of
-                the platform's tools is one typed word away from Home —
-                results open the tool directly, and favourites / recent
-                tools sit right under the box for one-tap returns. */}
             <div className="mt-4">{featureSearchBox}</div>
             {featureQuery ? (
               <div className="mt-3">{featureResultsList}</div>
             ) : (
               <>
-                {favCards.length > 0 && (
-                  <section className="mt-4" aria-label={lang === "ar" ? "المفضلة" : "Favourites"}>
-                    <h2 className="mb-2.5 flex items-center gap-2 font-display text-base font-bold">
-                      <Star className="h-5 w-5" style={{ color: "var(--gold)" }} fill="currentColor" />
-                      {lang === "ar" ? "المفضلة" : "Favourites"}
+                {/* Four quick actions: the things students open daily. */}
+                <nav className="mt-4 grid grid-cols-4 gap-2.5" aria-label={lang === "ar" ? "إجراءات سريعة" : "Quick actions"}>
+                  {[
+                    { id: "qa-exams", icon: ClipboardList, tint: "study", label: lang === "ar" ? "امتحان" : "Exam", go: () => setTab("exams") },
+                    { id: "qa-videos", icon: Clapperboard, tint: "egypt-society", label: lang === "ar" ? "فيديوهات" : "Videos", go: () => { const c = featureById.get("videos"); if (c) openFeature(c); } },
+                    { id: "qa-languages", icon: Languages, tint: "languages-world", label: lang === "ar" ? "لغات" : "Languages", go: () => { const c = featureById.get("languages-home"); if (c) openFeature(c); } },
+                    { id: "qa-assistant", icon: Bot, tint: "tech-creative", label: lang === "ar" ? "المساعد" : "Assistant", go: () => { const c = featureById.get("assistant"); if (c) openFeature(c); } },
+                  ].map((a) => (
+                    <button key={a.id} type="button" onClick={a.go}
+                      className="lift-hover flex flex-col items-center gap-2 rounded-3xl border border-line bg-surface px-1 py-3.5 shadow-sm transition active:scale-[0.98]">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl" style={secStyle(a.tint)}>
+                        <a.icon className="h-5.5 w-5.5" />
+                      </span>
+                      <span className="font-display text-sm font-bold leading-none text-ink">{a.label}</span>
+                    </button>
+                  ))}
+                </nav>
+
+                {/* Continue where you left off: resumable exam first,
+                    then recent tools, then favourites — capped so the
+                    home never becomes a wall again. */}
+                {(resumable || recentCards.length > 0 || favCards.length > 0) && (
+                  <section className="mt-6" aria-label={lang === "ar" ? "أكمل من حيث وقفت" : "Continue where you left off"}>
+                    <h2 className="mb-2.5 flex items-center gap-2 font-display text-lg font-bold">
+                      <Clock className="h-5 w-5 shrink-0 text-accent" />
+                      {lang === "ar" ? "أكمل من حيث وقفت" : "Continue where you left off"}
                     </h2>
-                    <div className="flex flex-col gap-2.5">{favCards.slice(0, 4).map(featureRow)}</div>
+                    <div className="flex flex-col gap-2.5">
+                      {resumable && (
+                        <div className="flex items-center gap-3 rounded-3xl border p-4" style={{ borderColor: "var(--gold)", background: "var(--gold-soft)" }}>
+                          <Clock className="h-6 w-6 shrink-0" style={{ color: "var(--gold)" }} />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-ink">{t(lang, "resumeTitle")}</p>
+                            <p className="truncate text-sm text-dim">
+                              {subjectName(resumable.subject, lang)} · {gradeName(resumable.grade, lang)} · {t(lang, "questionOf", { a: resumable.idx + 1, b: resumable.questions.length })}
+                            </p>
+                          </div>
+                          <button type="button" onClick={resumeSaved} className="shrink-0 rounded-xl bg-accent px-3.5 py-2 font-bold text-white">
+                            {t(lang, "resume")}
+                          </button>
+                          <button type="button" onClick={() => { setResumable(null); saveSession(null); }} aria-label={t(lang, "discard")}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-dim">
+                            <X className="h-4.5 w-4.5" />
+                          </button>
+                        </div>
+                      )}
+                      {recentCards.slice(0, resumable ? 2 : 3).map(featureRow)}
+                      {favCards
+                        .filter((c) => !recentCards.some((r) => r.id === c.id))
+                        .slice(0, 2)
+                        .map(featureRow)}
+                    </div>
                   </section>
                 )}
-                {recentCards.length > 0 && (
-                  <section className="mt-4" aria-label={lang === "ar" ? "آخر ما استخدمته" : "Recently used"}>
-                    <h2 className="mb-2.5 flex items-center gap-2 font-display text-base font-bold">
-                      <Clock className="h-5 w-5 text-accent" />
-                      {lang === "ar" ? "آخر ما استخدمته" : "Recently used"}
+
+                {/* Today's plan: three real-state items, each one tap
+                    from done. Nothing here is invented — placement,
+                    today's game and today's exam read live account
+                    state and tick themselves when finished. */}
+                <section className="mt-6" aria-label={lang === "ar" ? "خطة النهاردة" : "Today's plan"}>
+                  <h2 className="mb-2.5 flex items-center gap-2 font-display text-lg font-bold">
+                    <ListChecks className="h-5 w-5 shrink-0 text-accent" />
+                    {lang === "ar" ? "خطة النهاردة" : "Today's plan"}
+                  </h2>
+                  <div className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+                    {[
+                      {
+                        id: "plan-exam",
+                        done: attempts.some((a) => new Date(a.createdAt).toDateString() === new Date().toDateString()),
+                        icon: ClipboardList,
+                        label: lang === "ar" ? "امتحان النهاردة" : "Today's exam",
+                        desc: lang === "ar" ? "امتحان واحد يثبّت المعلومة ويرفع متوسطك" : "One exam locks in learning and lifts your average",
+                        go: () => setTab("exams"),
+                      },
+                      {
+                        id: "plan-game",
+                        done: Boolean(gameStats?.playedToday),
+                        icon: Gamepad2,
+                        label: lang === "ar" ? "لعبة النهاردة" : "Today's game",
+                        desc: lang === "ar" ? "العب واكسب نقاط وحافظ على سلسلة أيامك" : "Play, earn points and keep your streak alive",
+                        go: () => setGamesOpen(true),
+                      },
+                      {
+                        id: "plan-placement",
+                        done: placementAllDone,
+                        icon: Compass,
+                        label: t(lang, "placementTitle"),
+                        desc: placementAllDone ? t(lang, "placementDoneDesc") : t(lang, "placementBannerDesc"),
+                        go: () => (user ? setPlacementOpen(true) : setAuthOpen(true)),
+                      },
+                    ].map((item, i) => (
+                      <button key={item.id} type="button" onClick={item.go}
+                        className={`flex w-full items-center gap-3 p-4 text-start transition active:scale-[0.99] ${i > 0 ? "border-t border-line" : ""}`}>
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                          style={item.done
+                            ? { background: "var(--good-soft)", color: "var(--good)" }
+                            : { background: "var(--accent-soft)", color: "var(--accent)" }}>
+                          {item.done ? <Check className="h-5 w-5" /> : <item.icon className="h-5 w-5" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block font-display text-base font-bold leading-snug ${item.done ? "text-dim line-through" : "text-ink"}`}>
+                            {item.label}
+                          </span>
+                          <span className="mt-0.5 block truncate text-xs leading-relaxed text-dim">{item.desc}</span>
+                        </span>
+                        <FwdIcon className="h-5 w-5 shrink-0 text-dim" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                {/* The eight balanced sections — the whole platform
+                    on one screen, each with its colour and real count. */}
+                <section className="mt-6" aria-label={lang === "ar" ? "أقسام المنصة" : "Platform sections"}>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+                      <LayoutGrid className="h-5 w-5 shrink-0 text-accent" />
+                      {lang === "ar" ? "أقسام المنصة" : "Platform Sections"}
+                      <span className="rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
+                        {allFeatureCards.length} {lang === "ar" ? "أداة" : "tools"}
+                      </span>
                     </h2>
-                    <div className="flex flex-col gap-2.5">{recentCards.slice(0, 4).map(featureRow)}</div>
+                    <button type="button" onClick={() => openSection(null)} className="flex items-center gap-1 text-sm font-bold text-accent">
+                      {lang === "ar" ? "كل الأقسام" : "All sections"} <FwdIcon className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {featureGroups.map((g) => (
+                      <button key={g.id} type="button" onClick={() => openSection(g.id)}
+                        className="lift-hover flex flex-col gap-2 rounded-3xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.99]">
+                        <span className="flex items-center justify-between">
+                          <span className="flex h-11 w-11 items-center justify-center rounded-2xl" style={secStyle(g.tint)}>
+                            <g.icon className="h-5.5 w-5.5" />
+                          </span>
+                          <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={secStyle(g.tint)}>
+                            {groupToolCount(g)} {lang === "ar" ? "أدوات" : "tools"}
+                          </span>
+                        </span>
+                        <span className="font-display text-base font-bold leading-snug text-ink">{g.title}</span>
+                        <span className="line-clamp-2 text-xs leading-relaxed text-dim">{g.desc}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <button type="button"
+                  onClick={() => { setAdvancedQuery(""); setAdvancedOpen(true); }}
+                  className="lift-hover mt-4 flex w-full items-center gap-3 rounded-3xl border p-4 text-start shadow-sm transition active:scale-[0.99]"
+                  style={{ borderColor: "var(--gold)", background: "var(--gold-soft)" }}>
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface" style={{ color: "var(--gold)" }}>
+                    <Sparkles className="h-6 w-6" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-display text-base font-bold leading-snug text-ink">
+                      {lang === "ar" ? "ميزات متقدمة" : "Advanced Features"}
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-dim">
+                      {lang === "ar"
+                        ? `${advancedCards.length} ميزة قوية مرتبة في مجموعات: رحلة للمريخ، بورصة حقيقية، مدرب بالكاميرا، مصر عبر العصور، طبيب افتراضي، مدينة ٢٠٥٠ والمزيد — كل واحدة بنقاط وشارة`
+                        : `${advancedCards.length} powerful features in groups: Mars voyage, real exchange, camera coach, Egypt through the ages, virtual doctor, 2050 city and more — each with points and a badge`}
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 text-xs font-bold" style={{ color: "var(--gold)" }}>
+                    {advancedCards.length} {lang === "ar" ? "ميزة" : "features"}
+                  </span>
+                  <FwdIcon className="h-5 w-5 shrink-0 text-dim" />
+                </button>
+
+                {user && homeAnnouncements.length > 0 && (
+                  <section className="mt-5" aria-label={t(lang, "annTitle")}>
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+                        <Megaphone className="h-5 w-5 shrink-0" style={{ color: "var(--gold)" }} /> {t(lang, "annTitle")}
+                      </h2>
+                      <button type="button" onClick={() => setAnnouncementsOpen(true)} className="flex items-center gap-1 text-sm font-bold text-accent">
+                        {t(lang, "annViewAll")} <FwdIcon className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="flex flex-col gap-3">
+                      {homeAnnouncements.slice(0, 2).map((a) => (
+                        <AnnouncementCard key={a.id} lang={lang} a={a} token={token} compact />
+                      ))}
+                    </div>
                   </section>
+                )}
+
+                {user && gameStats && (
+                  <div className="mt-4">
+                    <CompanionCard lang={lang}
+                      level={gameStats.levelOverride ?? levelOf(gameStats.totalPoints).level}
+                      streakDays={gameStats.streakDays}
+                      playedToday={gameStats.playedToday}
+                      avatarPreset={user.avatarPreset}
+                      hat={user.companionHat}
+                      outfit={user.companionOutfit}
+                      accessory={user.companionAccessory}
+                      onCustomize={() => setCompanionStudioOpen(true)} />
+                  </div>
                 )}
               </>
-            )}
-
-            {!user && (
-              <button type="button" onClick={() => setAuthOpen(true)}
-                className="mt-4 flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.99]">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accentsoft text-accent">
-                  <UserRound className="h-5.5 w-5.5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-bold text-ink">{t(lang, "authWelcome")}</span>
-                  <span className="block text-sm leading-relaxed text-dim">{t(lang, "guestMode")}</span>
-                </span>
-                <span className="shrink-0 rounded-xl bg-accent px-3 py-2 text-sm font-bold text-white">{t(lang, "signIn")}</span>
-              </button>
-            )}
-
-            {resumable && (
-              <div className="mt-4 flex items-center gap-3 rounded-2xl border p-4" style={{ borderColor: "var(--gold)", background: "var(--gold-soft)" }}>
-                <Clock className="h-6 w-6 shrink-0" style={{ color: "var(--gold)" }} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold text-ink">{t(lang, "resumeTitle")}</p>
-                  <p className="truncate text-sm text-dim">
-                    {subjectName(resumable.subject, lang)} · {gradeName(resumable.grade, lang)} · {t(lang, "questionOf", { a: resumable.idx + 1, b: resumable.questions.length })}
-                  </p>
-                </div>
-                <button type="button" onClick={resumeSaved} className="shrink-0 rounded-xl bg-accent px-3.5 py-2 font-bold text-white">
-                  {t(lang, "resume")}
-                </button>
-                <button type="button" onClick={() => { setResumable(null); saveSession(null); }} aria-label={t(lang, "discard")}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-dim">
-                  <X className="h-4.5 w-4.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Home hierarchy (reorganised 2026-12-29, owner asked
-                again for visibly better organisation): search,
-                favourites and recents first, then the advanced
-                features hub and the platform sections with real
-                counts — games, placement and companion follow below
-                instead of competing at the top. */}
-            {/* Advanced features entry: one tap opens the sub-grouped
-                hub; every feature also lives in its natural taxonomy
-                sub-folder. */}
-            <button type="button"
-              onClick={() => { setAdvancedQuery(""); setAdvancedOpen(true); }}
-              className="mt-6 flex w-full items-center gap-3 rounded-3xl border p-4 text-start shadow-sm transition active:scale-[0.99]"
-              style={{ borderColor: "var(--gold)", background: "var(--gold-soft)" }}>
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface" style={{ color: "var(--gold)" }}>
-                <Sparkles className="h-6 w-6" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-base font-bold leading-snug text-ink">
-                  {lang === "ar" ? "ميزات متقدمة" : "Advanced Features"}
-                </span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-dim">
-                  {lang === "ar"
-                    ? `${advancedCards.length} ميزة قوية مرتبة في مجموعات: رحلة للمريخ، بورصة حقيقية، مدرب بالكاميرا، مصر عبر العصور، طبيب افتراضي، مدينة ٢٠٥٠ والمزيد — كل واحدة بنقاط وشارة`
-                    : `${advancedCards.length} powerful features in groups: Mars voyage, real exchange, camera coach, Egypt through the ages, virtual doctor, 2050 city and more — each with points and a badge`}
-                </span>
-              </span>
-              <span className="shrink-0 rounded-full bg-surface px-2.5 py-1 text-xs font-bold" style={{ color: "var(--gold)" }}>
-                {advancedCards.length} {lang === "ar" ? "ميزة" : "features"}
-              </span>
-              <FwdIcon className="h-5 w-5 shrink-0 text-dim" />
-            </button>
-
-            <section className="mt-6" aria-label={lang === "ar" ? "أقسام المنصة" : "Platform sections"}>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-                  <LayoutGrid className="h-5 w-5 shrink-0 text-accent" />
-                  {lang === "ar" ? "أقسام المنصة" : "Platform Sections"}
-                  <span className="rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
-                    {allFeatureCards.length} {lang === "ar" ? "أداة" : "tools"}
-                  </span>
-                </h2>
-                <button type="button" onClick={() => openSection(null)} className="flex items-center gap-1 text-sm font-bold text-accent">
-                  {lang === "ar" ? "كل الأقسام" : "All sections"} <FwdIcon className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {featureGroups.map((g) => (
-                  <button key={g.id} type="button" onClick={() => openSection(g.id)}
-                    className="flex flex-col gap-2 rounded-3xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.99]">
-                    <span className="flex items-center justify-between">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accentsoft text-accent">
-                        <g.icon className="h-5.5 w-5.5" />
-                      </span>
-                      <span className="rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
-                        {groupToolCount(g)} {lang === "ar" ? "أدوات" : "tools"}
-                      </span>
-                    </span>
-                    <span className="font-display text-base font-bold leading-snug text-ink">{g.title}</span>
-                    <span className="line-clamp-2 text-xs leading-relaxed text-dim">{g.desc}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <button type="button" onClick={() => setGamesOpen(true)}
-              className="mt-4 flex w-full items-center gap-3 rounded-3xl p-4 text-start shadow-sm transition active:scale-[0.99]"
-              style={{ background: "var(--gold-soft)", border: "1px solid var(--gold)" }}>
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface" style={{ color: "var(--gold)" }}>
-                <Gamepad2 className="h-6 w-6" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-base font-bold text-ink">{t(lang, "gamesCorner")}</span>
-                <span className="block text-sm leading-relaxed text-dim">{t(lang, "gamesCornerDesc")}</span>
-                {gameStats && gameStats.gamesPlayed > 0 && (
-                  <span className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-bold text-ink">
-                    <span className="flex items-center gap-1 rounded-full bg-surface px-2 py-0.5">
-                      <Star className="h-3.5 w-3.5" style={{ color: "var(--gold)" }} /> {nf.format(gameStats.totalPoints)} {t(lang, "pointsUnit")}
-                    </span>
-                    <span className="flex items-center gap-1 rounded-full bg-surface px-2 py-0.5">
-                      <Flame className="h-3.5 w-3.5 text-accent" /> {nf.format(gameStats.streakDays)} {t(lang, "dayStreak")}
-                    </span>
-                  </span>
-                )}
-              </span>
-              <span className="flex shrink-0 items-center gap-1 rounded-xl bg-accent px-3 py-2 text-sm font-bold text-white">
-                {t(lang, "playNow")} <FwdIcon className="h-4 w-4" />
-              </span>
-            </button>
-
-            {/* Study companion: evolves with the student's level and
-                cheers them on from the home screen. Shown to every
-                signed-in student (even before the first game) so the
-                customization studio is always reachable. */}
-            {user && gameStats && (
-              <CompanionCard lang={lang}
-                level={gameStats.levelOverride ?? levelOf(gameStats.totalPoints).level}
-                streakDays={gameStats.streakDays}
-                playedToday={gameStats.playedToday}
-                avatarPreset={user.avatarPreset}
-                hat={user.companionHat}
-                outfit={user.companionOutfit}
-                accessory={user.companionAccessory}
-                onCustomize={() => setCompanionStudioOpen(true)} />
-            )}
-
-            {/* No friends & teams card here (owner's call, 2026-12-02):
-                it lives in the people icon in the header shortcuts. */}
-
-            {/* Placement banner: always on Home, for guests too (it opens
-                sign-in for them) — never hidden by role, grade or
-                completion, so the test is always findable. */}
-            <button type="button" onClick={() => (user ? setPlacementOpen(true) : setAuthOpen(true))}
-              className="mt-4 flex w-full items-center gap-3 rounded-3xl border-2 p-4 text-start shadow-sm transition active:scale-[0.99]"
-              style={{ borderColor: "var(--accent)", background: "var(--accent-soft)" }}>
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-accent">
-                <Compass className="h-6 w-6" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-base font-bold text-ink">
-                  {placementAllDone ? t(lang, "placementDoneTitle") : t(lang, "placementBannerTitle")}
-                </span>
-                <span className="block text-sm leading-relaxed text-dim">
-                  {placementAllDone ? t(lang, "placementDoneDesc") : t(lang, "placementBannerDesc")}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1 rounded-xl bg-accent px-3 py-2 text-sm font-bold text-white">
-                {placementAllDone ? t(lang, "placementOpenBtn") : t(lang, "placementStartBtn")} <FwdIcon className="h-4 w-4" />
-              </span>
-            </button>
-
-            {/* Achievement profile (ملف الإنجاز): the student's record
-                page — stats plus every official certificate with its
-                serial number and verification QR. */}
-            <button type="button" onClick={() => setAchievementOpen(true)}
-              className="mt-4 flex w-full items-center gap-3 rounded-3xl border p-4 text-start shadow-sm transition active:scale-[0.99]"
-              style={{ borderColor: "var(--gold)", background: "var(--gold-soft)" }}>
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface" style={{ color: "var(--gold)" }}>
-                <IdCard className="h-6 w-6" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-base font-bold text-ink">{t(lang, "profileCardTitle")}</span>
-                <span className="block text-sm leading-relaxed text-dim">{t(lang, "profileCardDesc")}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-white" style={{ background: "var(--gold)" }}>
-                {lang === "ar" ? "افتح" : "Open"} <FwdIcon className="h-4 w-4" />
-              </span>
-            </button>
-
-            {/* Official announcements & contests from the admin,
-                targeted at this student (all students or their grade):
-                the newest two show here, the full list is one tap away. */}
-            {user && homeAnnouncements.length > 0 && (
-              <section className="mt-5" aria-label={t(lang, "annTitle")}>
-                <div className="mb-2.5 flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-                    <Megaphone className="h-5 w-5 shrink-0" style={{ color: "var(--gold)" }} /> {t(lang, "annTitle")}
-                  </h2>
-                  <button type="button" onClick={() => setAnnouncementsOpen(true)} className="flex items-center gap-1 text-sm font-bold text-accent">
-                    {t(lang, "annViewAll")} <FwdIcon className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="flex flex-col gap-3">
-                  {homeAnnouncements.slice(0, 2).map((a) => (
-                    <AnnouncementCard key={a.id} lang={lang} a={a} token={token} compact />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {stats && stats.exams > 0 && (
-              <section className="mt-5" aria-label={t(lang, "yourProgress")}>
-                <h2 className="mb-2.5 font-display text-lg font-bold">{t(lang, "yourProgress")}</h2>
-                <div className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
-                  <ScoreRing pct={Math.round(stats.avgPct)} size={84} />
-                  <div className="grid flex-1 grid-cols-2 gap-3">
-                    <div>
-                      <p className="font-display text-xl font-bold">{nf.format(stats.exams)}</p>
-                      <p className="text-xs text-dim">{t(lang, "statsExams")}</p>
-                    </div>
-                    <div>
-                      <p className="font-display text-xl font-bold">{nf.format(stats.questionsAnswered)}</p>
-                      <p className="text-xs text-dim">{t(lang, "statsQuestions")}</p>
-                    </div>
-                    <div>
-                      <p className="font-display text-xl font-bold">{Math.round(stats.bestPct)}%</p>
-                      <p className="text-xs text-dim">{t(lang, "statsBest")}</p>
-                    </div>
-                    <div>
-                      <p className="font-display text-xl font-bold">{nf.format(stats.correctTotal)}</p>
-                      <p className="text-xs text-dim">{t(lang, "correct")}</p>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            <section className="mt-6" aria-label={t(lang, "pickStage")}>
-              <h2 className="mb-3 font-display text-lg font-bold">{t(lang, "pickStage")}</h2>
-              <div className="flex flex-col gap-3.5">
-                {STAGES.map((s) => (
-                  <StageCard key={s.id} stage={s.id} lang={lang}
-                    onPick={() => { setTab("exams"); setFlow({ step: "grades", stage: s.id }); }} />
-                ))}
-              </div>
-            </section>
-
-            {attempts.length > 0 && (
-              <section className="mt-6" aria-label={t(lang, "recentResults")}>
-                <div className="mb-2.5 flex items-center justify-between">
-                  <h2 className="font-display text-lg font-bold">{t(lang, "recentResults")}</h2>
-                  <button type="button" onClick={() => setTab("progress")} className="flex items-center gap-1 text-sm font-bold text-accent">
-                    {t(lang, "viewAll")} <FwdIcon className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="flex flex-col gap-2.5">
-                  {attempts.slice(0, 3).map((a) => (
-                    <AttemptRow key={a.id} attempt={a} lang={lang} onOpen={() => setReviewAttemptId(a.id)} />
-                  ))}
-                </div>
-              </section>
             )}
           </div>
         )}
 
         {tab === "exams" && (
           <div className="screen-in" key={`exams-${flow.step}`}>
+            {/* Predictable path: stage → grade → subject → setup,
+                each finished step tappable to jump back. */}
+            <nav className="mt-3 flex items-center gap-1" aria-label={lang === "ar" ? "خطوات الامتحان" : "Exam steps"}>
+              {[
+                { id: "stages", label: lang === "ar" ? "المرحلة" : "Stage", go: () => setFlow({ step: "stages" }) },
+                { id: "grades", label: lang === "ar" ? "الصف" : "Grade", go: () => { if (flow.step !== "stages") setFlow({ step: "grades", stage: flow.stage }); } },
+                { id: "subjects", label: lang === "ar" ? "المادة" : "Subject", go: () => { if (flow.step === "setup") setFlow({ step: "subjects", stage: flow.stage, grade: flow.grade }); } },
+                { id: "setup", label: lang === "ar" ? "الإعداد" : "Setup", go: () => { /* current step */ } },
+              ].map((step, i, arr) => {
+                const order = ["stages", "grades", "subjects", "setup"];
+                const cur = order.indexOf(flow.step);
+                const mine = order.indexOf(step.id);
+                return (
+                  <span key={step.id} className="flex flex-1 items-center gap-1 last:flex-none">
+                    <button type="button" onClick={step.go} disabled={mine > cur}
+                      aria-current={mine === cur ? "step" : undefined}
+                      className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-bold transition active:scale-95 disabled:opacity-50"
+                      style={mine === cur
+                        ? { background: "var(--accent)", color: "var(--on-accent)" }
+                        : mine < cur
+                          ? { background: "var(--accent-soft)", color: "var(--accent)" }
+                          : { background: "var(--surface-2)", color: "var(--dim)" }}>
+                      {mine < cur ? <Check className="h-3.5 w-3.5" /> : <span>{nf.format(i + 1)}</span>}
+                      {step.label}
+                    </button>
+                    {i < arr.length - 1 && <span className="h-px flex-1 bg-line" aria-hidden="true" />}
+                  </span>
+                );
+              })}
+            </nav>
             {flow.step === "stages" && (
               <>
                 <h1 className="mb-3 mt-2 font-display text-xl font-bold">{t(lang, "pickStage")}</h1>
@@ -8700,6 +8812,15 @@ export function App() {
                 </div>
 
                 <h2 className="mb-2 mt-5 font-display text-base font-bold">{t(lang, "examScope")}</h2>
+                {bankTopics.length > 8 && (
+                  <div className="relative mb-2.5">
+                    <Search className="pointer-events-none absolute start-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-dim" />
+                    <input type="text" inputMode="search" value={topicQuery} onChange={(e) => setTopicQuery(e.target.value)}
+                      aria-label={lang === "ar" ? "ابحث في موضوعات المادة" : "Search subject topics"}
+                      placeholder={lang === "ar" ? "ابحث في الموضوعات…" : "Search topics…"}
+                      className="w-full rounded-2xl border border-line bg-surface py-2.5 pe-4 ps-11 text-base text-ink shadow-sm outline-none placeholder:text-dim focus:border-accent" />
+                  </div>
+                )}
                 <div className="flex flex-col gap-2" role="radiogroup" aria-label={t(lang, "examScope")}>
                   <button type="button" role="radio" aria-checked={setupTopic === null}
                     onClick={() => setSetupTopic(null)}
@@ -8717,7 +8838,9 @@ export function App() {
                       <Loader2 className="h-4 w-4 animate-spin" /> {t(lang, "loadingQuestions")}
                     </p>
                   )}
-                  {bankTopics.map((topic) => (
+                  {bankTopics
+                    .filter((topic) => !topicQuery.trim() || normSearch(topic.name).includes(normSearch(topicQuery)))
+                    .map((topic) => (
                     <button key={topic.name} type="button" role="radio" aria-checked={setupTopic === topic.name}
                       onClick={() => setSetupTopic(topic.name)}
                       className="rounded-2xl border-2 p-3.5 text-start transition"
@@ -8807,6 +8930,30 @@ export function App() {
             {user && user.role !== "student" && token && (
               <LinkedStudentsSection lang={lang} token={token} onOpenAttempt={(id) => setReviewAttemptId(id)} />
             )}
+            {/* Progress in four tidy views instead of one long wall:
+                overview, games & leaderboard, certificates &
+                analytics, and exam history. */}
+            <nav className="mb-4 grid grid-cols-4 gap-1.5 rounded-3xl border border-line bg-surface p-1.5 shadow-sm"
+              aria-label={lang === "ar" ? "أقسام التقدم" : "Progress sections"}>
+              {[
+                { id: "overview" as const, icon: TrendingUp, label: lang === "ar" ? "نظرة عامة" : "Overview" },
+                { id: "games" as const, icon: Gamepad2, label: lang === "ar" ? "الألعاب" : "Games" },
+                { id: "certs" as const, icon: Medal, label: lang === "ar" ? "الشهادات" : "Certificates" },
+                { id: "history" as const, icon: ClipboardList, label: lang === "ar" ? "السجل" : "History" },
+              ].map((v) => (
+                <button key={v.id} type="button" onClick={() => setProgressView(v.id)}
+                  aria-pressed={progressView === v.id}
+                  className="flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-xs font-bold transition active:scale-[0.98]"
+                  style={progressView === v.id
+                    ? { background: "var(--accent)", color: "var(--on-accent)" }
+                    : { color: "var(--dim)" }}>
+                  <v.icon className="h-5 w-5" />
+                  {v.label}
+                </button>
+              ))}
+            </nav>
+            {progressView === "overview" && (
+              <>
             <div className="grid grid-cols-2 gap-2.5">
               {[
                 { icon: ClipboardList, label: t(lang, "statsExams"), value: stats ? nf.format(stats.exams) : "0" },
@@ -8855,6 +9002,22 @@ export function App() {
               </div>
             )}
 
+            <button type="button" onClick={() => setAchievementOpen(true)}
+              className="lift-hover mt-4 flex w-full items-center gap-3 rounded-3xl border p-4 text-start shadow-sm transition active:scale-[0.99]"
+              style={{ borderColor: "var(--gold)", background: "var(--gold-soft)" }}>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface" style={{ color: "var(--gold)" }}>
+                <IdCard className="h-6 w-6" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-base font-bold text-ink">{t(lang, "profileCardTitle")}</span>
+                <span className="block text-sm leading-relaxed text-dim">{t(lang, "profileCardDesc")}</span>
+              </span>
+              <FwdIcon className="h-5 w-5 shrink-0 text-dim" />
+            </button>
+              </>
+            )}
+            {progressView === "games" && (
+              <>
             <section className="mt-6" aria-label={t(lang, "gamesCorner")}>
               <div className="mb-2.5 flex items-center justify-between">
                 <h2 className="flex items-center gap-2 font-display text-lg font-bold">
@@ -8924,6 +9087,10 @@ export function App() {
               <LeaderboardSection lang={lang} token={token} />
             </div>
 
+              </>
+            )}
+            {progressView === "certs" && (
+              <>
             <div className="mt-6">
               <AnalyticsSection lang={lang} token={token} />
             </div>
@@ -8932,6 +9099,10 @@ export function App() {
               <CertificatesSection lang={lang} token={token} studentName={user?.name ?? name} />
             </div>
 
+              </>
+            )}
+            {progressView === "history" && (
+              <>
             <h2 className="mb-2.5 mt-6 font-display text-lg font-bold">{t(lang, "history")}</h2>
             {attemptsQ.isPending && <p className="py-8 text-center text-dim">{t(lang, "loadingQuestions")}</p>}
             {!attemptsQ.isPending && attempts.length === 0 && (
@@ -8971,15 +9142,30 @@ export function App() {
                 </div>
               ))}
             </div>
+              </>
+            )}
           </div>
         )}
 
         {tab === "settings" && (
           <div className="screen-in" key="settings">
             <h1 className="mb-3 mt-2 font-display text-xl font-bold">{t(lang, "settings")}</h1>
+            <nav className="mb-4 flex flex-wrap gap-2" aria-label={lang === "ar" ? "أقسام الإعدادات" : "Settings sections"}>
+              {[
+                { id: "settings-profile", label: t(lang, "profile") },
+                { id: "settings-appearance", label: t(lang, "appearance") },
+                { id: "settings-data", label: t(lang, "dataSync") },
+              ].map((chip) => (
+                <button key={chip.id} type="button"
+                  onClick={() => document.getElementById(chip.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold text-accent shadow-sm transition active:scale-95">
+                  {chip.label}
+                </button>
+              ))}
+            </nav>
 
             {user ? (
-              <section className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm" aria-label={t(lang, "profile")}>
+              <section id="settings-profile" className="scroll-mt-4 overflow-hidden rounded-3xl border border-line bg-surface shadow-sm" aria-label={t(lang, "profile")}>
                 {profileStyleOf(user.profileStyle) && (
                   <div className="h-3.5 w-full" style={{ background: profileStyleOf(user.profileStyle)!.gradient }} aria-hidden="true" />
                 )}
@@ -9279,7 +9465,7 @@ export function App() {
               </button>
             </section>
 
-            <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-label={t(lang, "appearance")}>
+            <section id="settings-appearance" className="mt-4 scroll-mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-label={t(lang, "appearance")}>
               <h2 className="mb-2.5 font-display text-base font-bold">{t(lang, "appearance")}</h2>
               <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label={t(lang, "appearance")}>
                 {([
@@ -9314,7 +9500,7 @@ export function App() {
               </div>
             </section>
 
-            <section className="mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-label={t(lang, "dataSync")}>
+            <section id="settings-data" className="mt-4 scroll-mt-4 rounded-3xl border border-line bg-surface p-4 shadow-sm" aria-label={t(lang, "dataSync")}>
               <h2 className="mb-1.5 font-display text-base font-bold">{t(lang, "dataSync")}</h2>
               <p className="text-sm leading-relaxed text-dim">{t(lang, "dataSyncDesc")}</p>
               <div className="mt-3 flex flex-col gap-2.5">
@@ -9385,16 +9571,16 @@ export function App() {
       )}
 
       {/* Bottom navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-safe backdrop-blur" aria-label="main">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-safe backdrop-blur" aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
         <div className={`mx-auto grid w-full max-w-2xl ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}>
           {navItems.map((item) => {
             const active = tab === item.id;
             return (
               <button key={item.id} type="button" onClick={() => setTab(item.id)}
                 aria-current={active ? "page" : undefined}
-                className="flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-bold"
+                className="flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-bold transition active:scale-95"
                 style={{ color: active ? "var(--accent)" : "var(--dim)" }}>
-                <span className="flex h-7 items-center justify-center rounded-full px-3.5"
+                <span className="flex h-7 items-center justify-center rounded-full px-3.5 transition-all"
                   style={active ? { background: "var(--accent-soft)" } : undefined}>
                   <item.icon className="h-5 w-5" />
                 </span>

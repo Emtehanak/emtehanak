@@ -59,6 +59,17 @@
   --bad: #c93a3a;
   --bad-soft: #fbe7e4;
   --radius: 14px;
+  /* Section colour identities (تنظيم المنصة الأسطوري): one hue per
+     platform section, used identically on Home, the sections hub,
+     search rows and the advanced hub. */
+  --sec-study-bg: #e2f1ec; --sec-study-fg: #0e6b5c;
+  --sec-languages-world-bg: #efe7fb; --sec-languages-world-fg: #6d3fc0;
+  --sec-sciences-bg: #e1edfb; --sec-sciences-fg: #1d5fb8;
+  --sec-body-nature-bg: #e4f4e2; --sec-body-nature-fg: #2e7d32;
+  --sec-earth-space-bg: #e6e9fb; --sec-earth-space-fg: #3f4bb8;
+  --sec-egypt-society-bg: #f7ecd2; --sec-egypt-society-fg: #9a6a0a;
+  --sec-tech-creative-bg: #e0f2f4; --sec-tech-creative-fg: #0e7490;
+  --sec-games-life-bg: #fbe7ee; --sec-games-life-fg: #b83a5e;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface-2);
   --space-muted: var(--dim);
@@ -83,6 +94,14 @@
   --good-soft: #143527;
   --bad: #ff7a6e;
   --bad-soft: #3d1d1a;
+  --sec-study-bg: #173a31; --sec-study-fg: #4fd8bd;
+  --sec-languages-world-bg: #2c2145; --sec-languages-world-fg: #c4a8f5;
+  --sec-sciences-bg: #1a2c47; --sec-sciences-fg: #8ab8f5;
+  --sec-body-nature-bg: #1d3520; --sec-body-nature-fg: #8fd694;
+  --sec-earth-space-bg: #232647; --sec-earth-space-fg: #a8b0f5;
+  --sec-egypt-society-bg: #3a2f14; --sec-egypt-society-fg: #e8c26a;
+  --sec-tech-creative-bg: #14333d; --sec-tech-creative-fg: #6fd3e7;
+  --sec-games-life-bg: #3d1e29; --sec-games-life-fg: #f59ab8;
 }
 
 html {
@@ -729,3 +748,17 @@ body {
 .answer-table-scroll { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 .answer-table-scroll::-webkit-scrollbar { height: 6px; }
 .answer-table-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+
+/* ---- legendary organisation: one design language everywhere ----
+   Consistent focus ring for keyboard/switch users, and cards that
+   lift only on devices that truly hover (phones keep the tap
+   scale). Reduced-motion already disables the screen transitions. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+@media (hover: hover) {
+  .lift-hover { transition: transform 160ms ease, box-shadow 160ms ease; }
+  .lift-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.10); }
+}

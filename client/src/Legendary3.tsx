@@ -6,13 +6,11 @@
 // Same contract as waves 1–2: bilingual, six learn cards, six
 // challenges, 8-question final quiz paying real points (own kind,
 // both editions), no key required, real models throughout.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Activity, Award, Bird, Briefcase, Bug, Building2, Camera, Check, CloudRain,
-  Coins, Drama, Droplets, Factory, Fingerprint, Flame, Gauge, HeartPulse,
-  Leaf, Loader2, Microscope, Music, Pause, Pickaxe, Pill, Plane, Play,
-  Plus, RotateCcw, Search, ShieldCheck, Sparkles, Sprout, Stethoscope,
-  Thermometer, Timer, TreePine, Trophy, Volume2, Wheat, Wind, X, Zap,
+  Activity, Bird, Briefcase, Bug, Building2, Camera, Check, CloudRain,
+  Coins, Drama, Droplets, Fingerprint, Flame, HeartPulse,
+  Leaf, Loader2, Microscope, Music, Pause, Pickaxe, Plane, Play, RotateCcw, Search, ShieldCheck, Sparkles, Sprout, Stethoscope, TreePine, Trophy, Wheat, Wind, Zap
 } from "lucide-react";
 import { AnswerText } from "./AnswerText";
 import {

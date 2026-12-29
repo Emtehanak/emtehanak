@@ -12,12 +12,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Anchor, Award, Battery, Camera, Check, Clapperboard, Cog, Copy, Dumbbell,
-  Fan, Fish, Fuel, Gavel, Globe, Hammer, Lamp, Landmark, Languages, Lightbulb,
-  Loader2, Mic, Orbit, Package, Pause, Play, Plus, RefreshCw, Rocket,
-  RotateCcw, Satellite, Scale, ShieldCheck, Sparkles, Star, Sun, Timer,
-  Trash2, TrendingUp, Trophy, Volume2, Waves, Wrench, X, Zap,
+  Fan, Fish, Gavel, Globe, Hammer, Lamp, Landmark, Languages, Lightbulb,
+  Loader2, Mic, Orbit, Pause, Play, Plus, RefreshCw, Rocket,
+  RotateCcw, Satellite, Scale, Sparkles, Star, Sun, Timer, TrendingUp, Trophy, Volume2, Waves, Wrench, X, Zap
 } from "lucide-react";
-import { AnswerText } from "./AnswerText";
 import robotWave from "./assets/robot-wave.webp";
 import { LESSONS } from "./lessonsData";
 import { neuralSynthesize } from "./neuralTts";
