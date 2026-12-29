@@ -1,11 +1,11 @@
 # منصة امتحانك — Emtehanak
 
 منصة اختبارات تفاعلية لطلاب مصر في كل المراحل (ابتدائي، إعدادي، ثانوي):
-**88 بنك أسئلة × 1,000 سؤال = 88,000 سؤال** مع الشرح، بواجهة عربية/إنجليزية
+**88 بنك أسئلة × 2,000 سؤال = 176,000 سؤال** مع الشرح، بواجهة عربية/إنجليزية
 كاملة (RTL/LTR)، وثيم فاتح وداكن، وتدفّق مصمّم للموبايل أولاً مع شريط تنقّل سفلي ثابت.
 
 An interactive exam platform for Egyptian school students (primary, preparatory
-and secondary): **88 question banks × 1,000 questions = 88,000 questions** with
+and secondary): **88 question banks × 2,000 questions = 176,000 questions** with
 explanations, a full Arabic/English UI (RTL/LTR), light/dark themes, and a
 mobile-first flow with a fixed bottom navigation bar.
 

@@ -166,6 +166,7 @@ function mathBranch(text: string, grade: string): string | null {
       /جمع|طرح|ضرب|قسمه|كسور|كسر|اعداد|العدد|قيمه مكانيه|تقريب|تقدير|عد|ترتيب|مقارنه|وقت|ساعه|نقود|بيانات|رسم بياني|انماط|نمط/.test(t)) {
     return "الحساب";
   }
+  if (grade.startsWith("prim")) return "الحساب";
   if (/(^|\s)(ال)?جبر(\s|:|$)|تحليل|معادله|معادلات|متباينه|متباينات|داله|دوال|حدود|مصفوفات|محددات|اعداد مركبه|متتابعات|متسلسلات|لوغاريتم|كسور جبريه|تعبيرات نسبيه|كسور جزئيه|مقدار جبري|تناسب|مجموعات|اعداد حقيقيه|جذور|اسس|قوي|نسبه|معدل/.test(t)) {
     return "الجبر";
   }
@@ -184,9 +185,9 @@ function classifyLesson(l: {
     if (!raw) continue;
     const t = normAr(raw);
     const m = t.match(new RegExp(
-      `(الوحده|unit|الباب|الفصل)\\s*[:\\-]?\\s*(\\d+|${ORDINAL_RE})(?=$|[\\s:،,.()\\-])`));
-    if (m && !(m[1] === "الفصل" && /الفصل الدراسي/.test(t.slice(m.index ?? 0, (m.index ?? 0) + 14)))) {
-      groupType = m[1] === "الوحده" || m[1] === "unit" ? "unit" : "chapter";
+      `(الوحده|وحده|المحور|محور|unit|chapter|الباب|باب|الفصل|فصل)\\s*(?:رقم\\s*)?[:\\-]?\\s*(\\d+|${ORDINAL_RE})(?=$|[\\s:،,.()\\-])`));
+    if (m && !((m[1] === "الفصل" || m[1] === "فصل") && /الفصل الدراسي|فصل دراسي/.test(t.slice(m.index ?? 0, (m.index ?? 0) + 14)))) {
+      groupType = ["الوحده", "وحده", "المحور", "محور", "unit"].includes(m[1] ?? "") ? "unit" : "chapter";
       groupNum = numOf(m[2] ?? "");
       if (groupNum > 0) break;
       groupType = null;
@@ -197,7 +198,7 @@ function classifyLesson(l: {
   const t = normAr(`${l.lesson} ${l.title}`);
   let lessonNum = 0;
   const lm = t.match(new RegExp(
-    `(?:الدرس|درس|المحاضره|محاضره|الحصه|حصه|الجزء|lesson)\\s*[:\\-]?\\s*(\\d+|${ORDINAL_RE})(?=$|[\\s:،,.()\\-])`));
+    `(?:الدرس|درس|المحاضره|محاضره|الحصه|حصه|الجزء|جزء|الفيديو|فيديو|lesson|part)\\s*(?:رقم\\s*)?[:\\-]?\\s*(\\d+|${ORDINAL_RE})(?=$|[\\s:،,.()\\-])`));
   if (lm) lessonNum = numOf(lm[1] ?? "");
   if (lessonNum === 99) lessonNum = 0; // المحاضرة الأخيرة: no sequence number
   if (!lessonNum) {

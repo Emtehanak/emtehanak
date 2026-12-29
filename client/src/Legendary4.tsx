@@ -29,9 +29,9 @@ import {
   fmtNum, useWowStore, type WowKind, type WowStore,
 } from "./WowKit";
 import {
-  BigBtn, GRADES, GradeSubjectPick, askAI, cards, challengesOf, loadJson,
+  BigBtn, GRADES, askAI, cards, challengesOf, loadJson,
   makeQuiz, saveJson, shellProps, useSpeaker, type LegendaryProps,
-  type QuizRow,
+  type QuizRow
 } from "./legendaryShared";
 
 // ---------- shared bits ----------

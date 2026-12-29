@@ -1,6 +1,6 @@
 // Privileged host handlers: read the converted question banks from disk.
 //
-// The 88 banks (88,000 questions, ~35MB of JSON) live in `server/data/` as
+// The 88 banks (176,000 questions, ~58MB of JSON) live in `server/data/` as
 // one file per subject, converted at build time from the user's original
 // standalone platform. They are read lazily — one file per exam start — and
 // sampled on the host so the client only ever receives the questions it

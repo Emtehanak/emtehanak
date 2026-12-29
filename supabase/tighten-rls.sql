@@ -1,7 +1,20 @@
 -- ============================================================================
 -- Emtehanak × Supabase — RLS TIGHTENING for the public launch (PREPARED)
 -- ============================================================================
--- STATUS: prepared in the repo on 2026-12-03 as part of the GitHub Pages
+-- STATUS: prepared 2026-12-03; REVISED 2026-12-29 after a full audit of
+-- what the client actually reads. The first draft's own-row-only reads
+-- would have broken the leaderboard (cross-student aggregates), the
+-- admin panel (all accounts + dossiers) and friend lookup. This
+-- revision keeps those working safely: profiles stay readable by
+-- signed-in students (names/avatars for boards & friends; anon gets
+-- NO read), attempts/game_results/usage become own-row-or-admin, the
+-- leaderboard aggregates move behind a security-definer RPC that
+-- returns totals only (client tries the RPC first, falls back to the
+-- old direct reads until this script runs), daily_reward_claims is
+-- covered, and a trigger stops any non-admin from changing a role
+-- (self-promotion to admin). It has NOT been run yet — running it is
+-- one of the owner's launch steps (see below).
+-- Original status note: prepared in the repo on 2026-12-03 as part of the GitHub Pages
 -- public launch prep. It has NOT been run yet — running it is one of the
 -- owner's launch steps (Supabase dashboard → project "Emtehanak" → SQL
 -- Editor → New query → paste this file → Run), to be done when the
@@ -43,7 +56,7 @@ begin
     select policyname, tablename
     from pg_policies
     where schemaname = 'public'
-      and tablename in ('profiles', 'attempts', 'game_results', 'usage_minutes')
+      and tablename in ('profiles', 'attempts', 'game_results', 'usage_minutes', 'daily_reward_claims', 'daily_reward_claims')
   loop
     execute format('drop policy if exists %I on public.%I', pol.policyname, pol.tablename);
   end loop;
@@ -57,10 +70,54 @@ alter table public.game_results  enable row level security;
 -- table may not exist in every environment, so it cannot be altered
 -- unconditionally here).
 
--- 3) profiles — a student owns exactly one row: their own --------------------
-create policy "profiles: own row read"
+-- 2b) Admin helper + role-escalation guard -----------------------------------
+-- is_admin(): true only when the caller's own profile row says admin.
+-- security definer so policies can consult profiles without recursion.
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select exists (
+  select 1 from public.profiles
+  where id = auth.uid() and role = 'admin'
+) $$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to authenticated;
+
+-- Nobody but an admin may change a role: a signed-in student inserting
+-- their first profile row is forced to 'student', and role updates by
+-- non-admins (including the anon server mirror, which has no uid) are
+-- frozen. The owner's existing admin row is untouched.
+create or replace function public.guard_profile_role()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null and not public.is_admin() then
+      new.role := 'student';
+    end if;
+  elsif new.role is distinct from old.role and not public.is_admin() then
+    new.role := old.role;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_profile_role on public.profiles;
+create trigger guard_profile_role
+  before insert or update on public.profiles
+  for each row execute function public.guard_profile_role();
+
+-- 3) profiles — signed-in read (leaderboard/friends/admin lists show
+--    names and avatars cross-student by design); writes stay own-row,
+--    except admins who manage accounts. Anon gets NO select. ----------
+create policy "profiles: signed-in read"
   on public.profiles for select to authenticated
-  using (auth.uid() = id);
+  using (true);
+create policy "profiles: admin update"
+  on public.profiles for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+create policy "profiles: admin delete"
+  on public.profiles for delete to authenticated
+  using (public.is_admin());
 create policy "profiles: own row insert"
   on public.profiles for insert to authenticated
   with check (auth.uid() = id);
@@ -77,9 +134,12 @@ create policy "profiles: server mirror update"
   using (true) with check (true);
 
 -- 4) attempts — own rows only -------------------------------------------------
-create policy "attempts: own rows read"
+create policy "attempts: own or admin read"
   on public.attempts for select to authenticated
-  using (auth.uid() = user_id);
+  using (auth.uid() = user_id or public.is_admin());
+create policy "attempts: admin delete"
+  on public.attempts for delete to authenticated
+  using (public.is_admin());
 create policy "attempts: own rows insert"
   on public.attempts for insert to authenticated
   with check (auth.uid() = user_id);
@@ -88,9 +148,12 @@ create policy "attempts: server mirror insert"
   with check (true);
 
 -- 5) game_results — own rows only ----------------------------------------------
-create policy "game_results: own rows read"
+create policy "game_results: own or admin read"
   on public.game_results for select to authenticated
-  using (auth.uid() = user_id);
+  using (auth.uid() = user_id or public.is_admin());
+create policy "game_results: admin delete"
+  on public.game_results for delete to authenticated
+  using (public.is_admin());
 create policy "game_results: own rows insert"
   on public.game_results for insert to authenticated
   with check (auth.uid() = user_id);
@@ -103,9 +166,12 @@ do $$
 begin
   if to_regclass('public.usage_minutes') is not null then
     execute 'alter table public.usage_minutes enable row level security';
-    execute 'create policy "usage_minutes: own rows read"
+    execute 'create policy "usage_minutes: own or admin read"
       on public.usage_minutes for select to authenticated
-      using (auth.uid() = user_id)';
+      using (auth.uid() = user_id or public.is_admin())';
+    execute 'create policy "usage_minutes: admin delete"
+      on public.usage_minutes for delete to authenticated
+      using (public.is_admin())';
     execute 'create policy "usage_minutes: own rows insert"
       on public.usage_minutes for insert to authenticated
       with check (auth.uid() = user_id)';
@@ -120,6 +186,54 @@ begin
       using (true) with check (true)';
   end if;
 end $$;
+
+-- 6b) daily_reward_claims — own rows only (guarded) --------------------------
+do $$
+begin
+  if to_regclass('public.daily_reward_claims') is not null then
+    execute 'alter table public.daily_reward_claims enable row level security';
+    execute 'create policy "daily_reward_claims: own rows read"
+      on public.daily_reward_claims for select to authenticated
+      using (auth.uid() = user_id)';
+    execute 'create policy "daily_reward_claims: own rows insert"
+      on public.daily_reward_claims for insert to authenticated
+      with check (auth.uid() = user_id)';
+    execute 'create policy "daily_reward_claims: admin delete"
+      on public.daily_reward_claims for delete to authenticated
+      using (public.is_admin())';
+    execute 'grant select, insert, delete on public.daily_reward_claims to authenticated';
+  end if;
+end $$;
+
+-- 6c) Leaderboard totals RPC --------------------------------------------------
+-- The boards need every account's TOTALS, not their rows. This
+-- security-definer function returns aggregates only, so attempts /
+-- game_results / usage_minutes can stay own-row-or-admin above.
+-- The client calls this first and falls back to direct reads while
+-- the function does not exist yet (before this script runs).
+create or replace function public.leaderboard_totals()
+returns table (
+  user_id uuid, exams integer, questions_answered integer,
+  correct_answers integer, game_points integer, games_played integer,
+  usage_minutes integer
+)
+language sql stable security definer set search_path = public
+as $$
+  select p.id,
+    coalesce(a.exams, 0)::integer, coalesce(a.answered, 0)::integer,
+    coalesce(a.correct, 0)::integer, coalesce(g.points, 0)::integer,
+    coalesce(g.played, 0)::integer, coalesce(u.minutes, 0)::integer
+  from public.profiles p
+  left join (select user_id, count(*) exams, sum(total) answered,
+                    sum(score) correct
+             from public.attempts group by user_id) a on a.user_id = p.id
+  left join (select user_id, sum(points) points, count(*) played
+             from public.game_results group by user_id) g on g.user_id = p.id
+  left join (select user_id, sum(minutes) minutes
+             from public.usage_minutes group by user_id) u on u.user_id = p.id
+$$;
+revoke all on function public.leaderboard_totals() from public;
+grant execute on function public.leaderboard_totals() to authenticated;
 
 -- 7) Social tables — friends, challenges, teams, battles, exam challenges,
 --    community (guarded: skipped for any table that does not exist yet;
@@ -338,7 +452,7 @@ grant usage, select on all sequences in schema public to authenticated;
 --   select tablename, policyname, roles, cmd
 --   from pg_policies
 --   where schemaname = 'public'
---     and tablename in ('profiles', 'attempts', 'game_results', 'usage_minutes',
+--     and tablename in ('profiles', 'attempts', 'game_results', 'usage_minutes', 'daily_reward_claims',
 --       'friend_requests', 'friendships', 'game_challenges', 'teams',
 --       'team_members', 'team_battles', 'team_battle_plays', 'exam_challenges',
 --       'exam_challenge_answers', 'community_questions', 'community_answers')

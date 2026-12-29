@@ -113,6 +113,26 @@ export function ProgressReportScreen({ lang, theme, onToggleTheme, token, user, 
   const certs = certsQ.data?.certificates ?? [];
   const subjectRows = useMemo(() => subjectRowsOf(attempts), [attempts]);
   const recent = attempts.slice(0, 12);
+  // Parent/teacher summary, derived only from the student's own
+  // attempts: strongest & weakest subject (by accuracy, min. 10
+  // questions so one lucky exam cannot crown a subject), the trend
+  // of the latest exams vs the ones before them, and recent
+  // activity. No invented numbers — empty when there is no data.
+  const insights = useMemo(() => {
+    const solid = subjectRows.filter((r) => r.questions >= 10);
+    const byAvg = [...solid].sort((x, y) => y.avgPct - x.avgPct);
+    const strongest = byAvg[0] ?? null;
+    const weakest = byAvg.length > 1 ? byAvg[byAvg.length - 1]! : null;
+    const avgOf = (list: Attempt[]) =>
+      list.length ? Math.round(list.reduce((sum, a) => sum + a.scorePct, 0) / list.length) : null;
+    const latestAvg = avgOf(attempts.slice(0, 5));
+    const beforeAvg = avgOf(attempts.slice(5, 10));
+    const trend = latestAvg !== null && beforeAvg !== null ? latestAvg - beforeAvg : null;
+    const now = Date.now();
+    const inDays = (days: number) =>
+      attempts.filter((a) => now - new Date(a.createdAt).getTime() <= days * 86_400_000).length;
+    return { strongest, weakest, trend, last7: inDays(7), last30: inDays(30) };
+  }, [attempts, subjectRows]);
   const level = gameStats ? (gameStats.levelOverride ?? levelOf(gameStats.totalPoints).level) : null;
   const accuracy = stats && stats.questionsAnswered > 0
     ? Math.round((stats.correctTotal / stats.questionsAnswered) * 100)
@@ -216,6 +236,65 @@ export function ProgressReportScreen({ lang, theme, onToggleTheme, token, user, 
               style={{ borderColor: "#e2dbc9", color: "#5d7169" }}>
               {t(lang, "reportNoData")}
             </p>
+          )}
+
+          {/* parent / teacher summary */}
+          {ready && attempts.length > 0 && (
+            <>
+              <h2 className="mb-2 mt-5 font-display text-base font-black">
+                {lang === "ar" ? "ملخص لولي الأمر والمدرس" : "Parent & teacher summary"}
+              </h2>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl px-3 py-2.5" style={{ background: "#e0f3e7" }}>
+                  <p className="text-[11px] font-bold" style={{ color: "#5d7169" }}>
+                    {lang === "ar" ? "أقوى مادة" : "Strongest subject"}
+                  </p>
+                  <p className="font-display text-sm font-black" style={{ color: "#178a50" }}>
+                    {insights.strongest
+                      ? `${subjectName(insights.strongest.subject, lang)} · ${nf.format(insights.strongest.avgPct)}%`
+                      : "—"}
+                  </p>
+                </div>
+                <div className="rounded-xl px-3 py-2.5" style={{ background: "#fbe7e4" }}>
+                  <p className="text-[11px] font-bold" style={{ color: "#5d7169" }}>
+                    {lang === "ar" ? "مادة تحتاج تركيزًا" : "Needs focus"}
+                  </p>
+                  <p className="font-display text-sm font-black" style={{ color: "#c93a3a" }}>
+                    {insights.weakest
+                      ? `${subjectName(insights.weakest.subject, lang)} · ${nf.format(insights.weakest.avgPct)}%`
+                      : "—"}
+                  </p>
+                </div>
+                <div className="rounded-xl px-3 py-2.5" style={{ background: "#f7f5ef" }}>
+                  <p className="text-[11px] font-bold" style={{ color: "#5d7169" }}>
+                    {lang === "ar" ? "اتجاه آخر الامتحانات" : "Recent trend"}
+                  </p>
+                  <p className="font-display text-sm font-black" style={{ color: "#0e6b5c" }}>
+                    {insights.trend === null ? "—"
+                      : insights.trend > 0 ? (lang === "ar" ? `تحسّن +${nf.format(insights.trend)}%` : `Improving +${nf.format(insights.trend)}%`)
+                      : insights.trend < 0 ? (lang === "ar" ? `تراجع ${nf.format(insights.trend)}%` : `Declining ${nf.format(insights.trend)}%`)
+                      : (lang === "ar" ? "ثابت" : "Steady")}
+                  </p>
+                </div>
+                <div className="rounded-xl px-3 py-2.5" style={{ background: "#f7f5ef" }}>
+                  <p className="text-[11px] font-bold" style={{ color: "#5d7169" }}>
+                    {lang === "ar" ? "نشاط المذاكرة" : "Study activity"}
+                  </p>
+                  <p className="font-display text-sm font-black" style={{ color: "#0e6b5c" }}>
+                    {lang === "ar"
+                      ? `${nf.format(insights.last7)} امتحانًا في ٧ أيام · ${nf.format(insights.last30)} في ٣٠ يومًا`
+                      : `${nf.format(insights.last7)} exams in 7 days · ${nf.format(insights.last30)} in 30 days`}
+                  </p>
+                </div>
+              </div>
+              {insights.weakest && (
+                <p className="mt-2.5 rounded-xl px-3 py-2.5 text-sm leading-relaxed" style={{ background: "#fff8e6", color: "#7a5b12" }}>
+                  {lang === "ar"
+                    ? `توصية: ركّزوا الفترة الجاية على مادة ${subjectName(insights.weakest.subject, lang)} بتدريب قصير يومي ومراجعة أخطاء الامتحانات السابقة، مع الحفاظ على تفوقه في ${insights.strongest ? subjectName(insights.strongest.subject, lang) : "باقي المواد"}.`
+                    : `Recommendation: focus next on ${subjectName(insights.weakest.subject, lang)} with short daily practice and reviewing past mistakes, while keeping up the strength in ${insights.strongest ? subjectName(insights.strongest.subject, lang) : "other subjects"}.`}
+                </p>
+              )}
+            </>
           )}
 
           {/* per-subject grades */}

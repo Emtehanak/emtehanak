@@ -4876,6 +4876,21 @@ export function App() {
     "ذكاء": ["مساعد", "روبوت"],
     "صوت": ["صوتي", "مسموع", "مكتبه صوتيه"],
     "كاميرا": ["تصوير", "صوره"],
+    "مذاكره": ["دراسه", "مراجعه", "دروس", "خطه"],
+    "واجب": ["واجبات", "مساعد", "حل"],
+    "نتيجه": ["درجات", "تقدم", "تقرير"],
+    "شهاده": ["شهادات", "انجاز", "تفوق"],
+    "اصدقاء": ["صديق", "مبارزه", "تحدي", "فرق"],
+    "نقاط": ["نقط", "مكافات", "متجر", "هدايا"],
+    "دين": ["قران", "تسميع", "دينيه"],
+    "فرنساوي": ["فرنسيه", "francais", "لغات"],
+    "كلمات": ["قاموس", "مفردات", "لغات"],
+    "نطق": ["صوت", "تحدث", "محادثه"],
+    "خريطه": ["خرائط", "جغرافيا", "مصر"],
+    "تجربه": ["مختبر", "معمل", "علوم"],
+    "مساله": ["مسائل", "رياضيات", "حل"],
+    "سوال": ["اسئله", "مساعد", "اجابه"],
+    "شرح": ["درس", "فيديو", "مراجعه"],
     "math": ["maths", "fractions", "probability"],
     "game": ["games", "puzzle", "challenge"],
     "exam": ["test", "quiz"],
@@ -4906,7 +4921,13 @@ export function App() {
   const searchFeatures = (q: string): FlatFeatureCard[] => {
     const nq = normSearch(q);
     if (!nq) return [];
-    const groups = nq.split(" ").map((tok) => [tok, ...(SEARCH_SYNONYMS[tok] ?? [])]);
+    // Each token also matches with/without the definite article, so
+    // «شطرنج» and «الشطرنج» (and «لعبة»/«اللعبة») find the same tool.
+    const groups = nq.split(" ").map((tok) => {
+      const bare = tok.startsWith("ال") && tok.length > 3 ? tok.slice(2) : tok;
+      return [...new Set([tok, bare, `ال${bare}`,
+        ...(SEARCH_SYNONYMS[tok] ?? []), ...(SEARCH_SYNONYMS[bare] ?? [])])];
+    });
     return allFeatureCards
       .flatMap((c) => {
         const idx = searchIndex.get(c.id);

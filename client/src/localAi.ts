@@ -543,7 +543,7 @@ function searchBanksMemo(args: AskArgs): Promise<BankSearchResult> {
 /** Bank grounding for the AI engines: never blocks the answer. */
 async function searchBanksFor(args: AskArgs): Promise<BankSearchResult> {
   if (bankSearchSkippable(args)) return EMPTY_BANK_SEARCH;
-  const capMs = args.subjectId ? 1500 : 900;
+  const capMs = args.subjectId ? 1000 : 600;
   return Promise.race([
     searchBanksMemo(args),
     new Promise<BankSearchResult>((resolve) => setTimeout(() => resolve(EMPTY_BANK_SEARCH), capMs)),
@@ -1331,13 +1331,13 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
   // Explicit offline choice: the local engine only.
   if (pref === "local") return tryLocal();
   if (pref === "gemini") {
-    return remember(await race(settings.geminiKey ? [geminiEngine(0), freeEngine(4000)] : [freeEngine(0)]));
+    return remember(await race(settings.geminiKey ? [geminiEngine(0), freeEngine(2500)] : [freeEngine(0)]));
   }
   if (pref === "server") {
     // Hosted: the platform server (with its natural voice) first,
     // free endpoint hedged behind it. Pages: no server exists, so
     // the free endpoint is the primary engine — still a real AI answer.
-    return remember(await (staticEd ? race([freeEngine(0)]) : race([serverEngine(0), freeEngine(6000)])));
+    return remember(await (staticEd ? race([freeEngine(0)]) : race([serverEngine(0), freeEngine(3000)])));
   }
   // auto — the recommended chain, hedged in parallel so no single
   // slow engine serialises the wait (owner: «بطئ جدا»):
@@ -1348,12 +1348,12 @@ export async function askAssistantSmart(args: AskArgs): Promise<AiAnswer> {
   //    free streaming endpoint races it, and the student's Gemini
   //    key joins at 7s. First valid answer wins.
   if (staticEd) {
-    return remember(await race(settings.geminiKey ? [geminiEngine(0), freeEngine(4000)] : [freeEngine(0)]));
+    return remember(await race(settings.geminiKey ? [geminiEngine(0), freeEngine(2500)] : [freeEngine(0)]));
   }
   return remember(await race([
     serverEngine(0),
-    freeEngine(3500),
-    ...(settings.geminiKey ? [geminiEngine(7000)] : []),
+    freeEngine(1800),
+    ...(settings.geminiKey ? [geminiEngine(3500)] : []),
   ]));
 }
 

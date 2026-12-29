@@ -4154,6 +4154,28 @@ interface AccountTotals {
 }
 
 async function fetchAccountTotals(session: SbSession): Promise<Map<string, AccountTotals>> {
+  // Preferred path once supabase/tighten-rls.sql has run: the
+  // leaderboard_totals RPC returns per-account aggregates only, so
+  // attempts/game_results/usage rows stay own-row-or-admin. Until
+  // then the RPC does not exist and we fall back to the direct
+  // cross-student reads below (boards keep working either way).
+  try {
+    const rpc = await sbFetch("/rest/v1/rpc/leaderboard_totals", {
+      method: "POST", body: JSON.stringify({}),
+    }, session.accessToken);
+    if (rpc.status >= 200 && rpc.status < 300 && Array.isArray(rpc.body) && rpc.body.length > 0) {
+      const map = new Map<string, AccountTotals>();
+      for (const r of rpc.body as Record<string, unknown>[]) {
+        if (typeof r.user_id !== "string" || !r.user_id) continue;
+        map.set(r.user_id, {
+          exams: num(r.exams), questionsAnswered: num(r.questions_answered),
+          correctAnswers: num(r.correct_answers), gamePoints: num(r.game_points),
+          gamesPlayed: num(r.games_played), usageMinutes: num(r.usage_minutes),
+        });
+      }
+      if (map.size > 0) return map;
+    }
+  } catch { /* RPC not installed yet — direct reads below */ }
   const [attemptRows, gameRows, usageRows] = await Promise.all([
     fetchAllRows(session, "attempts", "user_id,score,total"),
     fetchAllRows(session, "game_results", "user_id,points"),

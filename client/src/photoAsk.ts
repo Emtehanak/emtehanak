@@ -21,7 +21,7 @@ export async function prepareQuestionPhoto(
 ): Promise<PreparedPhoto> {
   const previewUrl = URL.createObjectURL(file);
   const bitmap = await loadBitmap(file);
-  const maxEdge = opts?.maxEdge ?? 1280;
+  const maxEdge = opts?.maxEdge ?? 1152;
   const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   const w = Math.max(1, Math.round(bitmap.width * scale));
   const h = Math.max(1, Math.round(bitmap.height * scale));
@@ -34,7 +34,7 @@ export async function prepareQuestionPhoto(
   cx.fillRect(0, 0, w, h);
   cx.drawImage(bitmap.source, 0, 0, w, h);
   bitmap.close();
-  const dataUrl = canvas.toDataURL("image/jpeg", opts?.quality ?? 0.8);
+  const dataUrl = canvas.toDataURL("image/jpeg", opts?.quality ?? 0.76);
   const dataBase64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
   if (!dataBase64 || dataBase64 === dataUrl) throw new Error("encode_failed");
   return { dataBase64, mimeType: "image/jpeg", previewUrl };
