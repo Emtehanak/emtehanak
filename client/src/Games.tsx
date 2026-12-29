@@ -1897,7 +1897,7 @@ export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, 
 
       {view.kind === "hub" && (
         <div>
-          <section className="interior-hero mb-3.5">
+          <section className="interior-hero world-hero mb-4 min-h-56">
             <div className="hero-aurora absolute inset-0" aria-hidden="true" />
             <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,150,190,.35)" }} aria-hidden="true" />
             {[18, 50, 82].map((x, i) => (

@@ -394,7 +394,7 @@ export function VideosScreen({ lang, theme, onToggleTheme, onClose }: {
       </header>
 
       <div className="flex flex-col gap-4">
-        <section className="interior-hero">
+        <section className="interior-hero world-hero min-h-56">
           <div className="hero-aurora absolute inset-0" aria-hidden="true" />
           <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
           <div className="relative p-5">

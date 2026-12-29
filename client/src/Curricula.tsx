@@ -203,7 +203,7 @@ export function CurriculaSection({ lang }: { lang: Lang }) {
 
       {flow.step === "stages" && (
         <>
-          <section className="interior-hero mb-4">
+          <section className="interior-hero world-hero mb-4 min-h-52">
             <div className="hero-aurora absolute inset-0" aria-hidden="true" />
             <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(140,220,255,.35)" }} aria-hidden="true" />
             <div className="relative flex items-center gap-3 p-5">
@@ -221,8 +221,8 @@ export function CurriculaSection({ lang }: { lang: Lang }) {
               return (
                 <button key={s.id} type="button" onClick={() => setFlow({ step: "grades", stage: s.id })}
                   aria-label={stageName(s.id, lang)}
-                  className="group block w-full overflow-hidden rounded-2xl border border-line bg-surface text-start shadow-sm transition active:scale-[0.99]">
-                  <div className="relative h-32 w-full overflow-hidden sm:h-40">
+                  className="world-tile group block w-full overflow-hidden rounded-[2.2rem] border border-white/40 bg-surface text-start shadow-2xl transition active:scale-[0.99]">
+                  <div className="relative h-52 w-full overflow-hidden sm:h-60">
                     <img src={STAGE_IMAGES[s.id]} alt="" className="h-full w-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
                     <div className="absolute bottom-2 start-4 end-4 flex items-end justify-between">
@@ -247,10 +247,10 @@ export function CurriculaSection({ lang }: { lang: Lang }) {
       )}
 
       {flow.step === "grades" && (
-        <div className="flex flex-col gap-2.5">
+        <div className="journey-path grid grid-cols-2 gap-3 ps-1">
           {(STAGES.find((s) => s.id === flow.stage)?.grades ?? []).map((g) => (
             <button key={g} type="button" onClick={() => setFlow({ step: "subjects", stage: flow.stage, grade: g })}
-              className="flex min-h-13 w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3.5 text-start shadow-sm transition active:scale-[0.99]">
+              className="level-node flex min-h-32 w-full flex-col items-start justify-between gap-3 rounded-[2rem] border border-line bg-surface p-4 text-start shadow-xl transition active:scale-[0.98]">
               <span className="font-display font-bold text-ink">{gradeName(g, lang)}</span>
               <span className="flex items-center gap-2 text-sm text-dim">
                 {t(lang, "subjectsCount", { n: GRADE_SUBJECTS[g]?.length ?? 0 })}
@@ -262,11 +262,11 @@ export function CurriculaSection({ lang }: { lang: Lang }) {
       )}
 
       {flow.step === "subjects" && (
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-3">
           {(GRADE_SUBJECTS[flow.grade] ?? []).map((sub) => (
             <button key={sub} type="button"
               onClick={() => setFlow({ step: "detail", stage: flow.stage, grade: flow.grade, subject: sub })}
-              className="flex min-h-14 items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3.5 text-start shadow-sm transition active:scale-[0.99]">
+              className="level-node flex min-h-32 items-end justify-between gap-2 rounded-[2rem] border border-line bg-surface p-4 text-start shadow-xl transition active:scale-[0.98]">
               <span className="font-display font-bold text-ink">{subjectName(sub, lang)}</span>
               <FwdIcon className="h-5 w-5 shrink-0 text-accent" />
             </button>

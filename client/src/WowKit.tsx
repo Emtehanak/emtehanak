@@ -14,6 +14,7 @@ import {
 import { api } from "./api";
 import { localToday } from "./Games";
 import { t, type Lang } from "./i18n";
+import worldMapImg from "./assets/world-map.webp";
 
 export const L = (lang: Lang, ar: string, en: string) => (lang === "ar" ? ar : en);
 export const arDigits = (s: string) =>
@@ -109,9 +110,9 @@ export function StationShell({ icon, title, children }: {
   icon: ReactNode; title: string; children: ReactNode;
 }) {
   return (
-    <section className="card-premium mt-4 rounded-[1.75rem] border border-line bg-surface p-4">
+    <section className="level-node exam-arena mt-5 rounded-[2.2rem] p-5">
       <h2 className="flex items-center gap-2.5 font-display text-base font-black text-ink">
-        <span className="icon-medallion h-10 w-10 shrink-0" style={{ background: "linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--gold)))" }}>{icon}</span>{title}
+        <span className="island-orb icon-medallion h-12 w-12 shrink-0 rounded-full border-2 border-white" style={{ background: "linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--gold)))" }}>{icon}</span>{title}
       </h2>
       {children}
     </section>
@@ -385,8 +386,9 @@ export function WowScreenShell({ lang, theme, onToggleTheme, token, onClose,
       </header>
 
       <div className="flex flex-col">
-        <section className="interior-hero">
-          <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+        <section className="interior-hero world-hero min-h-64">
+          <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" style={{objectPosition:"50% 52%"}} />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#071331]/95 via-[#071331]/38 to-transparent" aria-hidden="true" />
           <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
           {[18, 46, 78].map((x, i) => (
             <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${16 + i * 26}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.5}s` }} aria-hidden="true" />
@@ -435,11 +437,24 @@ export function WowScreenShell({ lang, theme, onToggleTheme, token, onClose,
           )}
         </section>
 
+        <nav className="journey-path mt-5 grid grid-cols-4 gap-2" aria-label={L(lang,"مراحل الميزة","Feature stages")}>
+          {[
+            {n:1,label:L(lang,"المحطة","Station"),done:true},
+            {n:2,label:L(lang,"التعلّم","Learn"),done:store.cardsRead.length>=6},
+            {n:3,label:L(lang,"الاختبار","Quiz"),done:store.quizBest>=6},
+            {n:4,label:L(lang,"الشارة","Badge"),done:allDone},
+          ].map((st)=>(
+            <span key={st.n} className="relative z-10 flex flex-col items-center gap-1 text-center">
+              <span className="island-orb flex h-12 w-12 items-center justify-center rounded-full border-2 border-white font-display text-base font-black text-white shadow-xl" style={{background:st.done?"linear-gradient(145deg,#2fe0bd,#047857)":"linear-gradient(145deg,#818cf8,#312e81)"}}>{st.done?<Check className="h-6 w-6"/>:fmtNum(lang,st.n)}</span>
+              <span className="text-xs font-black text-ink">{st.label}</span>
+            </span>
+          ))}
+        </nav>
         {children}
 
         <StationShell icon={<BookOpen className="h-5 w-5" />}
           title={L(lang, "بطاقات التعلّم", "Learn Cards")}>
-          <div className="mt-3 grid gap-2.5">
+          <div className="journey-path mt-3 grid gap-3 ps-2">
             {learnCards.map((c, i) => {
               const read = store.cardsRead.includes(i);
               const open = openCard === i;
@@ -478,9 +493,9 @@ export function WowScreenShell({ lang, theme, onToggleTheme, token, onClose,
           introAr={quizIntroAr} introEn={quizIntroEn} icon={icon}
           onScore={(sc) => update((s) => ({ ...s, quizBest: Math.max(s.quizBest, sc) }))} />
 
-        <section className="card-premium mt-4 rounded-[1.75rem] border border-line bg-surface p-4">
+        <section className="level-node exam-arena mt-5 rounded-[2.2rem] p-5">
           <h2 className="flex items-center gap-2.5 font-display text-base font-black text-ink">
-            <span className="icon-medallion h-10 w-10 shrink-0" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))" }}><Trophy className="h-5 w-5" /></span>
+            <span className="island-orb icon-medallion h-12 w-12 shrink-0 rounded-full border-2 border-white" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))" }}><Trophy className="h-5 w-5" /></span>
             {L(lang, "التحديات", "Challenges")}
           </h2>
           <ul className="mt-3 flex flex-col gap-2">

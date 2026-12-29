@@ -274,7 +274,7 @@ export function AssistantScreen({ lang, theme, onToggleTheme, token, user, onClo
         </button>
       </header>
 
-      <section className="interior-hero mb-3">
+      <section className="interior-hero world-hero mb-4 min-h-56">
         <div className="hero-aurora absolute inset-0" aria-hidden="true" />
         <span className="hero-orb" style={{ width: 100, height: 100, top: -40, insetInlineEnd: -25, background: "rgba(140,220,255,.35)" }} aria-hidden="true" />
         <div className="relative flex items-center gap-3 p-4">

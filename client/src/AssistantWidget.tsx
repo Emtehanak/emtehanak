@@ -373,7 +373,7 @@ export function AssistantWidget({ lang, token, user }: {
         dir={lang === "ar" ? "rtl" : "ltr"}
         role="dialog"
         aria-label={t(lang, "assistantTitle")}
-        className="anim-chat-panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-[1.75rem] border border-line shadow-2xl sm:w-[400px] sm:flex-none"
+        className="assistant-world anim-chat-panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-[2.2rem] sm:w-[430px] sm:flex-none"
         style={{
           height: "min(680px, calc(100dvh - 9rem))",
           background: "color-mix(in srgb, var(--surface) 94%, transparent)",
@@ -670,7 +670,7 @@ export function AssistantWidget({ lang, token, user }: {
             dir={lang === "ar" ? "rtl" : "ltr"}
             role="menu"
             aria-label={t(lang, "assistantTools")}
-            className="anim-chat-panel absolute inset-0 flex flex-col justify-center gap-2 rounded-[1.75rem] border border-line p-2.5 shadow-2xl"
+            className="assistant-world anim-chat-panel absolute inset-0 flex flex-col justify-center gap-2 rounded-[2.2rem] p-3"
             style={{ background: "var(--surface)" }}
           >
             <button

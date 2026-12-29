@@ -227,6 +227,11 @@ GRADE_SUBJECTS, STAGES, bankSizeOf, gradeName, stageName, stageQuestionCount,
 subjectName, t, type Lang, type StageId,
 } from "./i18n";
 import bannerImg from "./assets/banner.jpg";
+import worldMapImg from "./assets/world-map.webp";
+import egyptAtlasImg from "./assets/egypt-atlas.webp";
+import humanBodyImg from "./assets/human-body.webp";
+import tripSpaceImg from "./assets/trip-space.webp";
+import tripGizaImg from "./assets/trip-giza.webp";
 import logoImg from "./assets/logo.webp";
 import robotWaveImg from "./assets/robot-wave.webp";
 import primImg from "./assets/prim.jpg";
@@ -543,9 +548,9 @@ function StageCard({ stage, lang, onPick }: { stage: StageId; lang: Lang; onPick
       type="button"
       onClick={onPick}
       aria-label={stageName(stage, lang)}
-      className="card-premium pressable group block w-full overflow-hidden rounded-[1.75rem] border border-line bg-surface text-start"
+      className="world-tile pressable group block w-full overflow-hidden rounded-[2.2rem] border border-white/40 bg-surface text-start shadow-2xl"
     >
-      <div className="relative h-36 w-full overflow-hidden sm:h-44">
+      <div className="relative h-52 w-full overflow-hidden sm:h-60">
         <img src={STAGE_IMAGES[stage]} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
         <div className="absolute bottom-2 start-4 end-4 flex items-end justify-between">
@@ -619,7 +624,7 @@ function ReviewList({ items, grade, lang, onAskAssistant }: {
         const isRight = item.chosen === item.answer;
         const illus = illusFor(item, grade, lang);
         return (
-          <article key={i} className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+          <article key={i} className="exam-arena question-stage rounded-[2rem] p-5">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-dim">{t(lang, "questionOf", { a: i + 1, b: items.length })}</span>
               <span
@@ -732,7 +737,7 @@ function ExamScreen({
   const isLast = idx === questions.length - 1;
 
   return (
-    <div className="screen-in mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-6 pt-safe">
+    <div className="screen-in mx-auto flex min-h-dvh w-full max-w-4xl flex-col px-4 pb-6 pt-safe">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 py-3">
         <div className="min-w-0">
@@ -820,14 +825,14 @@ function ExamScreen({
       </div>
 
       {/* Question card */}
-      <article key={idx} className="card-premium screen-in mt-3 rounded-[1.75rem] border border-line bg-surface p-5">
+      <article key={idx} className="exam-arena question-stage mt-4 rounded-[2.4rem] p-5 sm:p-7">
         {current.unit && (
           <p className="mb-2 inline-block rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
             {t(lang, "unit")}: {current.unit}
           </p>
         )}
         {illus && <img src={illus.src} alt={illus.alt} className="mb-4 h-44 w-full rounded-2xl object-cover" />}
-        <h2 className="text-lg font-bold leading-relaxed text-ink sm:text-xl">{current.q}</h2>
+        <h2 className="font-display text-2xl font-black leading-relaxed text-ink sm:text-3xl">{current.q}</h2>
         {/* Read-aloud: the platform reads this question and its choices
             in its natural voice — a lifeline for young readers. Shown
             only when the sitting's seed is known (server re-derives the
@@ -863,7 +868,7 @@ function ExamScreen({
                 disabled={locked}
                 onClick={() => onAnswer(oi)}
                 aria-pressed={isChosen}
-                className="flex min-h-12 items-center gap-3 rounded-2xl border-2 px-4 py-3 text-start text-base transition active:scale-[0.99]"
+                className="level-node flex min-h-16 items-center gap-3 rounded-[1.6rem] border-2 px-4 py-3.5 text-start text-base font-bold shadow-lg transition active:scale-[0.98]"
                 style={style}
               >
                 <span
@@ -1384,20 +1389,17 @@ function AuthScreen({
         <h1 className="min-w-0 flex-1 truncate font-display text-lg font-bold">{t(lang, "authWelcome")}</h1>
         <ThemeToggleButton theme={theme} lang={lang} onToggle={onToggleTheme} />
       </header>
-      <section className="interior-hero mb-4">
-        <div className="hero-aurora absolute inset-0" aria-hidden="true" />
-        <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
-        {[16, 48, 80].map((x, i) => (
-          <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${18 + i * 28}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.5}s` }} aria-hidden="true" />
-        ))}
-        <div className="relative flex items-center gap-3 p-5">
-          <img src={robotWaveImg} alt="" className="anim-mascot h-24 w-auto shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-2xl font-black leading-tight">{t(lang, "authWelcome")}</p>
-            <p className="mt-1 flex items-start gap-1.5 text-sm leading-relaxed text-white/85">
-              <ShieldCheck className="mt-0.5 h-4.5 w-4.5 shrink-0" />
-              {t(lang, "authWelcomeDesc")}
-            </p>
+      <section className="world-hero relative mb-5 min-h-[25rem] overflow-hidden rounded-[2.4rem] text-white">
+        <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050b2b]/95 via-[#071331]/28 to-transparent" aria-hidden="true" />
+        <div className="relative flex min-h-[25rem] flex-col justify-end p-5">
+          <span className="glass-chip mb-3 w-fit rounded-full px-3 py-1.5 text-xs font-black">{lang === "ar" ? "٨ عوالم · ١٨٣ أداة · رحلة واحدة" : "8 worlds · 183 tools · one journey"}</span>
+          <p className="font-display text-4xl font-black leading-[1.15]" style={{textShadow:"0 4px 24px rgba(0,0,0,.55)"}}>{lang === "ar" ? "ادخل عالم امتحانك" : "Enter the Emtehanak World"}</p>
+          <p className="mt-2 flex max-w-md items-start gap-1.5 text-base font-bold leading-relaxed text-white/92">
+            <ShieldCheck className="mt-1 h-5 w-5 shrink-0" />{t(lang, "authWelcomeDesc")}
+          </p>
+          <div className="mt-4 flex items-center gap-2" aria-hidden="true">
+            {["#2fe0bd","#a78bfa","#38bdf8","#4ade80","#818cf8","#fbbf24","#22d3ee","#fb7185"].map((c,i)=><span key={c} className="island-orb flex h-9 w-9 items-center justify-center rounded-full border border-white/50 font-display text-xs font-black shadow-lg" style={{background:`linear-gradient(145deg,${c},#071331)`,transform:`translateY(${i%2?5:-3}px)`}}>{i+1}</span>)}
           </div>
         </div>
       </section>
@@ -4935,15 +4937,14 @@ export function App() {
     color: `var(--sec-${tint}-fg, var(--accent))`,
   });
   const featureCardGrid = (cards: FeatureCard[], tint = "study") => (
-    <div className="grid grid-cols-2 gap-2.5">
-      {cards.map((c) => (
-        <div key={c.id} className="card-premium pressable relative flex flex-col overflow-hidden rounded-3xl border border-line"
-          style={{ background: `linear-gradient(150deg, var(--sec-${tint}-bg, var(--accent-soft)) 0%, var(--surface) 58%)` }}>
+    <div className="journey-path grid grid-cols-2 gap-3 ps-1">
+      {cards.map((c, ci) => (
+        <div key={c.id} className="level-node card-premium pressable relative flex flex-col overflow-hidden rounded-[2rem] border border-line" style={{transform:`translateY(${ci%2?10:0}px)`, background: `linear-gradient(150deg, var(--sec-${tint}-bg, var(--accent-soft)) 0%, var(--surface) 58%)` }}>
           <c.icon aria-hidden="true" className="tile-watermark h-20 w-20" style={{ color: `var(--sec-${tint}-fg, var(--accent))` }} />
           <button type="button" onClick={() => openFeature(c)}
             className={`relative flex flex-1 flex-col gap-2 text-start ${density === "compact" ? "p-3 pe-16" : "p-4 pe-16"}`}>
-            <span className="icon-medallion h-12 w-12" style={{ background: `linear-gradient(135deg, var(--sec-${tint}-fg, var(--accent)), color-mix(in srgb, var(--sec-${tint}-fg, var(--accent)) 55%, var(--gold)))` }}>
-              <c.icon className="h-6 w-6" />
+            <span className="island-orb icon-medallion h-14 w-14 rounded-full border-2 border-white" style={{ background: `linear-gradient(145deg, var(--sec-${tint}-fg, var(--accent)), #071331)` }}>
+              <c.icon className="h-7 w-7" />
             </span>
             <span className="font-display text-base font-black leading-snug text-ink">{c.title}</span>
             <span className="line-clamp-3 text-xs leading-relaxed text-dim">{c.desc}</span>
@@ -4964,11 +4965,11 @@ export function App() {
     </div>
   );
   const featureRow = (c: FlatFeatureCard) => (
-    <div key={c.id} className="card-premium pressable flex items-center gap-0.5 rounded-3xl border border-line bg-surface pe-1">
+    <div key={c.id} className="level-node card-premium pressable flex items-center gap-0.5 overflow-hidden rounded-[1.8rem] border border-line bg-surface pe-1">
       <button type="button" onClick={() => openFeature(c)}
         className="flex min-w-0 flex-1 items-center gap-3 p-3.5 text-start transition active:scale-[0.99]">
-        <span className="icon-medallion h-12 w-12 shrink-0" style={{ background: `linear-gradient(135deg, var(--sec-${c.group.tint}-fg, var(--accent)), color-mix(in srgb, var(--sec-${c.group.tint}-fg, var(--accent)) 55%, var(--gold)))` }}>
-          <c.icon className="h-6 w-6" />
+        <span className="island-orb icon-medallion h-14 w-14 shrink-0 rounded-full border-2 border-white" style={{ background: `linear-gradient(145deg, var(--sec-${c.group.tint}-fg, var(--accent)), #071331)` }}>
+          <c.icon className="h-7 w-7" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
@@ -5020,9 +5021,11 @@ export function App() {
 
   if (token && meQ.isPending) {
     return (
-      <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg font-sans text-ink">
-        <img src={logoImg} alt={t(lang, "appName")} className="h-16 w-16 rounded-[24%] shadow-sm ring-1 ring-black/10" />
-        <p className="flex items-center gap-2 text-sm font-bold text-dim">
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="relative flex min-h-dvh flex-col items-center justify-center gap-4 overflow-hidden bg-bg font-sans text-ink">
+        <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover opacity-70" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#050b2b]/90 to-transparent" aria-hidden="true" />
+        <img src={logoImg} alt={t(lang, "appName")} className="anim-mascot relative h-20 w-20 rounded-[24%] shadow-2xl ring-2 ring-white/60" />
+        <p className="world-glass relative flex items-center gap-2 rounded-full px-4 py-2 text-sm font-black text-white">
           <Loader2 className="h-4.5 w-4.5 animate-spin" /> {t(lang, "restoringSession")}
         </p>
       </div>
@@ -7985,8 +7988,9 @@ export function App() {
             </h1>
             <ThemeToggleButton theme={theme} lang={lang} onToggle={toggleTheme} />
           </header>
-          <section className="interior-hero mb-5">
-            <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+          <section className="interior-hero world-hero mb-5 min-h-56">
+            <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" style={{objectPosition:"50% 58%"}} />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#071331]/92 via-[#071331]/35 to-transparent" aria-hidden="true" />
             <span className="hero-orb" style={{ width: 120, height: 120, top: -50, insetInlineStart: -30, background: "rgba(255,214,120,.4)" }} aria-hidden="true" />
             {[20, 52, 82].map((x, i) => (
               <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${16 + i * 30}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.45}s` }} aria-hidden="true" />
@@ -8111,10 +8115,10 @@ export function App() {
       onOpen: () => void,
     ) => (
       <button key={entry.id} type="button" onClick={onOpen}
-        className="card-premium pressable relative flex items-center gap-3 overflow-hidden rounded-3xl border border-line p-4 text-start"
+        className="level-node card-premium pressable relative flex min-h-24 items-center gap-3 overflow-hidden rounded-[2rem] border border-line p-4 text-start"
         style={{ background: `linear-gradient(120deg, var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-bg, var(--accent-soft)), var(--surface) 55%)` }}>
         <entry.icon aria-hidden="true" className="tile-watermark h-20 w-20" style={{ color: `var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-fg, var(--accent))` }} />
-        <span className="icon-medallion relative h-13 w-13 shrink-0" style={{ height: 52, width: 52, background: `linear-gradient(135deg, var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-fg, var(--accent)), color-mix(in srgb, var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-fg, var(--accent)) 55%, var(--gold)))` }}>
+        <span className="island-orb icon-medallion relative shrink-0 rounded-full border-2 border-white" style={{ height: 60, width: 60, background: `linear-gradient(145deg, var(--sec-${entry.tint ?? activeGroup?.tint ?? "study"}-fg, var(--accent)), #071331)` }}>
           <entry.icon className="h-6.5 w-6.5" />
         </span>
         <span className="min-w-0 flex-1">
@@ -8185,16 +8189,17 @@ export function App() {
                 </p>
               )}
               {activeGroup && (
-                <section className="relative mb-4 overflow-hidden rounded-[1.75rem] border border-line p-4"
-                  style={{ background: `linear-gradient(140deg, var(--sec-${activeGroup.tint}-bg, var(--accent-soft)), var(--surface) 72%)` }}>
+                <section className="world-hero relative mb-4 min-h-44 overflow-hidden rounded-[2.2rem] border border-white/40 p-5 text-white">
+                  <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" style={{objectPosition:"50% 45%"}} />
+                  <span className="absolute inset-0" style={{background:`linear-gradient(115deg,color-mix(in srgb,var(--sec-${activeGroup.tint}-fg) 84%,#071331),rgba(7,19,49,.25) 70%)`}} aria-hidden="true" />
                   <activeGroup.icon aria-hidden="true" className="tile-watermark h-24 w-24" style={{ color: `var(--sec-${activeGroup.tint}-fg, var(--accent))` }} />
                   <div className="relative flex items-center gap-3">
                     <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: `linear-gradient(135deg, var(--sec-${activeGroup.tint}-fg, var(--accent)), color-mix(in srgb, var(--sec-${activeGroup.tint}-fg, var(--accent)) 55%, var(--gold)))` }}>
                       <activeGroup.icon className="h-7 w-7" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="font-display text-lg font-black leading-snug text-ink">{(activeSubfolder ?? activeGroup).title}</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-dim">{(activeSubfolder ?? activeGroup).desc}</p>
+                      <p className="font-display text-2xl font-black leading-snug">{(activeSubfolder ?? activeGroup).title}</p>
+                      <p className="mt-1 text-sm font-bold leading-relaxed text-white/88">{(activeSubfolder ?? activeGroup).desc}</p>
                     </div>
                     <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-black" style={secStyle(activeGroup.tint)}>
                       {activeSubfolder ? activeSubfolder.cards.length : groupToolCount(activeGroup)} {lang === "ar" ? "أدوات" : "tools"}
@@ -8210,8 +8215,9 @@ export function App() {
                 </div>
               ) : (
                 <>
-                  <section className="interior-hero mb-5">
-                    <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+                  <section className="interior-hero world-hero mb-5 min-h-64">
+                    <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#071331]/94 via-[#071331]/32 to-transparent" aria-hidden="true" />
                     <span className="hero-orb" style={{ width: 120, height: 120, top: -50, insetInlineEnd: -30, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
                     {[14, 42, 72].map((x, i) => (
                       <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${18 + i * 28}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.5}s` }} aria-hidden="true" />
@@ -8335,14 +8341,14 @@ export function App() {
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
-        <main className="screen-in mx-auto flex w-full max-w-2xl flex-col items-center px-4 pb-10 pt-safe">
+        <main className="celebration screen-in mx-auto flex w-full max-w-3xl flex-col items-center px-4 pb-10 pt-safe">
           <div className="flex w-full items-center justify-end py-3">
             <ThemeToggleButton theme={theme} lang={lang} onToggle={toggleTheme} />
           </div>
-          <div className="icon-medallion anim-mascot mt-2 h-20 w-20" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))", borderRadius: "9999px" }}>
-            <Trophy className="h-10 w-10" />
+          <div className="icon-medallion anim-mascot mt-8 h-28 w-28 border-4 border-white shadow-2xl" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))", borderRadius: "9999px" }}>
+            <Trophy className="h-14 w-14" />
           </div>
-          <h1 className="mt-3 font-display text-2xl font-bold">
+          <h1 className="mt-4 font-display text-4xl font-black">
             {result.mode === "exam" ? t(lang, "resultTitle") : t(lang, "practiceResultTitle")}
           </h1>
           <p className="mt-1 text-sm text-dim">{subjectName(result.subject, lang)} · {gradeName(result.grade, lang)}</p>
@@ -8534,25 +8540,28 @@ export function App() {
     <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-dvh bg-bg font-sans text-ink">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
       <main className="mx-auto w-full max-w-2xl px-4 pb-28 pt-safe">
-        <header className="pb-1 pt-3">
-          <div className="flex items-start justify-between gap-2.5">
+        <header className="sticky top-2 z-30 mb-3 rounded-[1.8rem] border border-white/35 bg-[rgba(7,19,49,.78)] px-3 py-2.5 text-white shadow-2xl backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-2.5">
           <ThemeToggleButton theme={theme} lang={lang} onToggle={toggleTheme} />
           {/* Platform branding (owner's layout, 2026-12-02): the
               tagline text that used to sit squeezed in this top row
               is removed; the platform image sits in the center of
               the row in its place, with the platform name directly
               under the image. */}
-          <div className="flex flex-1 flex-col items-center pt-0.5 text-center">
-            <img src={logoImg} alt={t(lang, "appName")} className="h-14 w-14 shrink-0 rounded-[24%] shadow-sm ring-1 ring-black/10" />
-            <p className="mt-1.5 font-display text-lg font-black leading-tight">{t(lang, "appName")}</p>
+          <div className="flex min-w-0 shrink items-center gap-2">
+            <img src={logoImg} alt={t(lang, "appName")} className="h-11 w-11 shrink-0 rounded-[28%] shadow-xl ring-2 ring-white/45" />
+            <span className="min-w-0">
+              <span className="block truncate font-display text-lg font-black leading-tight">{t(lang, "appName")}</span>
+              <span className="hidden truncate text-[11px] font-black text-cyan-100/85 sm:block">{lang === "ar" ? "عالم التعلم والمغامرة" : "Learning adventure world"}</span>
+            </span>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             {user ? (
               <button type="button" onClick={() => setTab("settings")} aria-label={t(lang, "profile")}
-                className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface py-1.5 pe-3 ps-1.5 shadow-sm"
+                className="flex max-w-[9rem] shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface py-1 pe-2.5 ps-1 shadow-sm"
                 style={profileStyleOf(user.profileStyle) ? { background: profileStyleOf(user.profileStyle)!.gradient, borderColor: "transparent" } : undefined}>
                 <UserAvatar source={user} size={32} />
-                <span className="max-w-24 truncate text-sm font-bold" style={profileStyleOf(user.profileStyle) ? { color: "#fff" } : undefined}>{user.name}</span>
+                <span className="max-w-16 truncate text-sm font-bold" style={profileStyleOf(user.profileStyle) ? { color: "#fff" } : undefined}>{user.name}</span>
                 {user.role === "admin" && <AdminBadge lang={lang} />}
                 {myRank && <RankBadge tier={myRank.tier} lang={lang} withLabel={false} />}
               </button>
@@ -8571,17 +8580,17 @@ export function App() {
                 the people icon beside them. */}
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => setSocialOpen(true)} aria-label={t(lang, "socialTitle")}
-                className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accentsoft text-accent shadow-sm transition active:scale-95">
+                className="island-orb flex h-10 w-10 items-center justify-center rounded-full border border-white/35 text-white shadow-lg transition active:scale-95" style={{background:"linear-gradient(145deg,#38bdf8,#1d4ed8)"}}>
                 <Users className="h-5.5 w-5.5" />
               </button>
               <button type="button" onClick={() => { setTournamentPage("tournament"); setTournamentOpen(true); }} aria-label={t(lang, "socialTabTournament")}
-                className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-surface shadow-sm transition active:scale-95"
-                style={{ color: "var(--gold)" }}>
+                className="island-orb flex h-10 w-10 items-center justify-center rounded-full border border-white/35 text-white shadow-lg transition active:scale-95"
+                style={{ background:"linear-gradient(145deg,#fbbf24,#b45309)" }}>
                 <Trophy className="h-5.5 w-5.5" />
               </button>
               <button type="button" onClick={() => setQuestsOpen(true)} aria-label={t(lang, "questsTitle")}
-                className="flex h-11 w-11 items-center justify-center rounded-2xl shadow-sm transition active:scale-95"
-                style={{ background: "var(--gold-soft)", border: "1px solid var(--gold)", color: "var(--gold)" }}>
+                className="island-orb flex h-10 w-10 items-center justify-center rounded-full border border-white/35 text-white shadow-lg transition active:scale-95"
+                style={{ background:"linear-gradient(145deg,#fb7185,#be123c)" }}>
                 <Gift className="h-5.5 w-5.5" />
               </button>
               {/* Notification bell (owner's placement, 2026-12-02): in
@@ -8589,7 +8598,7 @@ export function App() {
                   icons, with the unread count as a badge. Guests get
                   the sign-in prompt inside the center. */}
               <button type="button" onClick={() => (user ? setNotificationsOpen(true) : setAuthOpen(true))} aria-label={t(lang, "notifTitle")}
-                className="relative flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-surface text-accent shadow-sm transition active:scale-95">
+                className="island-orb relative flex h-10 w-10 items-center justify-center rounded-full border border-white/35 text-white shadow-lg transition active:scale-95" style={{background:"linear-gradient(145deg,#a78bfa,#6d28d9)"}}>
                 <Bell className="h-5.5 w-5.5" />
                 {notifUnread > 0 && (
                   <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-black text-white"
@@ -8603,7 +8612,7 @@ export function App() {
                   name or a question from any tab and land on it at
                   once. Guests get the sign-in prompt first. */}
               <button type="button" onClick={() => (user ? setVoiceSearchOpen(true) : setAuthOpen(true))} aria-label={t(lang, "vsTitle")}
-                className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-white shadow-sm transition active:scale-95">
+                className="island-orb flex h-10 w-10 items-center justify-center rounded-full border border-white/35 text-white shadow-lg transition active:scale-95" style={{background:"linear-gradient(145deg,#2fe0bd,#047857)"}}>
                 <Mic className="h-5.5 w-5.5" />
               </button>
             </div>
@@ -8622,91 +8631,76 @@ export function App() {
         )}
         {tab === "home" && (
           <div className="screen-in" key="home">
-            {/* LEGENDARY home (2026-12-29): animated aurora hero with
-                the robot mascot, a smart dashboard from real account
-                state (level progress, streak, weak subjects, exam
-                countdown), one-tap continue, command search, then
-                reorderable widgets. */}
-            <div className="card-premium relative mt-2 overflow-hidden rounded-[2rem]">
-              <img src={bannerImg} alt="" className="absolute inset-0 h-full w-full object-cover" />
-              <div className="hero-aurora absolute inset-0 opacity-95" aria-hidden="true" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20" aria-hidden="true" />
-              <span className="hero-orb" style={{ width: 130, height: 130, top: -50, insetInlineStart: -30, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
-              <span className="hero-orb" style={{ width: 90, height: 90, bottom: -40, insetInlineEnd: 60, background: "rgba(140,220,255,.35)", animationDelay: "-3s" }} aria-hidden="true" />
-              {[12, 30, 55, 74, 88].map((x, i) => (
-                <span key={x} className="hero-sparkle" style={{ width: 5, height: 5, top: `${14 + i * 15}%`, insetInlineStart: `${x}%`, animationDelay: `${i * 0.45}s` }} aria-hidden="true" />
-              ))}
-              <div className="relative flex items-end gap-3 p-5 pb-4">
-                <div className="min-w-0 flex-1">
-                  <p className="rise-in font-display text-[1.7rem] font-black leading-tight text-white" style={{ textShadow: "0 2px 14px rgba(0,0,0,.35)" }}>
-                    {name ? t(lang, "helloName", { name }) : t(lang, "hello")}
-                  </p>
-                  <p className="rise-in mt-1 text-sm leading-relaxed text-white/90" style={{ animationDelay: "60ms" }}>
-                    {user?.grade
-                      ? `${gradeName(user.grade, lang)} · ${t(lang, "appTagline")}`
-                      : t(lang, "appTagline")}
-                  </p>
-                  {gameStats && levelInfo && (
-                    <div className="rise-in mt-3.5" style={{ animationDelay: "120ms" }}>
-                      <div className="mb-1.5 flex items-center justify-between text-xs font-black text-white">
-                        <span className="flex items-center gap-1"><Medal className="h-4 w-4" /> {lang === "ar" ? "المستوى" : "Level"} {nf.format(gameStats.levelOverride ?? levelInfo.level)}</span>
-                        <span>{levelInfo.span ? `${nf.format(levelInfo.into)} / ${nf.format(levelInfo.span)}` : (lang === "ar" ? "أعلى مستوى" : "Max level")}</span>
-                      </div>
-                      <div className="h-2.5 overflow-hidden rounded-full bg-black/35 ring-1 ring-white/30" role="progressbar" aria-valuenow={levelPct} aria-valuemin={0} aria-valuemax={100}
-                        aria-label={lang === "ar" ? "تقدم المستوى" : "Level progress"}>
-                        <div className="progress-shine h-full rounded-full transition-all duration-700" style={{ width: `${levelPct}%`, background: "linear-gradient(90deg,#ffd678,#ffb340)" }} />
+            {/* WORLD home: immersive floating-islands map, glass HUD,
+                today's journey nodes and the eight section islands. */}
+            <section className="world-hero relative -mx-4 -mt-2 min-h-[42rem] overflow-hidden text-white sm:mx-0 sm:rounded-[2.6rem]">
+              <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#040927]/97 via-[#071331]/30 to-[#071331]/10" aria-hidden="true" />
+              <div className="relative flex min-h-[42rem] flex-col justify-end px-5 pb-6 pt-24">
+                <span className="glass-chip mb-3 w-fit rounded-full px-3 py-1.5 text-xs font-black">
+                  {lang === "ar" ? "خريطة رحلتك التعليمية" : "Your learning journey map"}
+                </span>
+                <h1 className="max-w-xl font-display text-[2.65rem] font-black leading-[1.12]" style={{textShadow:"0 5px 28px rgba(0,0,0,.65)"}}>
+                  {name ? t(lang, "helloName", { name }) : t(lang, "hello")}
+                </h1>
+                <p className="mt-2 max-w-lg text-base font-bold leading-relaxed text-white/92">
+                  {user?.grade ? `${gradeName(user.grade, lang)} · ` : ""}{lang === "ar" ? "اختار جزيرة، كمّل مهمة النهاردة، واجمع النجوم لحد ما توصل لقمة العالم." : "Choose an island, finish today's mission, and collect stars to the top of the world."}
+                </p>
+
+                <div className="world-glass mt-5 rounded-[1.8rem] p-4">
+                  <div className="flex items-center gap-3">
+                    <img src={robotWaveImg} alt="" className="anim-mascot h-20 w-auto shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-lg font-black">{lang === "ar" ? "لوحة قيادة البطل" : "Hero dashboard"}</p>
+                      {gameStats && levelInfo ? (
+                        <>
+                          <div className="mt-2 flex items-center justify-between text-xs font-black">
+                            <span className="flex items-center gap-1"><Medal className="h-4 w-4" /> {lang === "ar" ? "المستوى" : "Level"} {nf.format(gameStats.levelOverride ?? levelInfo.level)}</span>
+                            <span>{levelInfo.span ? `${nf.format(levelInfo.into)} / ${nf.format(levelInfo.span)}` : (lang === "ar" ? "أعلى مستوى" : "Max level")}</span>
+                          </div>
+                          <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-black/40 ring-1 ring-white/35" role="progressbar" aria-valuenow={levelPct} aria-valuemin={0} aria-valuemax={100} aria-label={lang === "ar" ? "تقدم المستوى" : "Level progress"}>
+                            <div className="progress-shine h-full rounded-full transition-all duration-700" style={{ width: `${levelPct}%`, background: "linear-gradient(90deg,#2fe0bd,#ffd678,#fb7185)" }} />
+                          </div>
+                        </>
+                      ) : <p className="mt-1 text-sm font-bold text-white/85">{t(lang, "appTagline")}</p>}
+                      <div className="mt-3 flex flex-wrap gap-1.5 text-xs font-black">
+                        {gameStats && <><span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1"><Star className="h-3.5 w-3.5" />{nf.format(gameStats.totalPoints)} {t(lang, "pointsUnit")}</span><span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1"><Flame className="h-3.5 w-3.5" />{nf.format(gameStats.streakDays)} {t(lang, "dayStreak")}</span></>}
+                        {stats && stats.exams > 0 && <span className="glass-chip rounded-full px-2.5 py-1">{lang === "ar" ? "متوسطك" : "Average"} {nf.format(Math.round(stats.avgPct))}٪</span>}
+                        {examDaysLeft !== null && examDaysLeft >= 0 && <span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1"><CalendarClock className="h-3.5 w-3.5" />{examDaysLeft === 0 ? (lang === "ar" ? "الامتحان النهاردة!" : "Exam day!") : (lang === "ar" ? `باقي ${nf.format(examDaysLeft)} يوم` : `${examDaysLeft} days left`)}</span>}
                       </div>
                     </div>
-                  )}
-                  <div className="rise-in mt-3 flex flex-wrap items-center gap-1.5 text-xs font-bold text-white" style={{ animationDelay: "180ms" }}>
-                    {gameStats && (
-                      <>
-                        <span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1">
-                          <Star className="h-3.5 w-3.5" /> {nf.format(gameStats.totalPoints)} {t(lang, "pointsUnit")}
-                        </span>
-                        <span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1">
-                          <Flame className="h-3.5 w-3.5" /> {nf.format(gameStats.streakDays)} {t(lang, "dayStreak")}
-                        </span>
-                      </>
-                    )}
-                    {examDaysLeft !== null && examDaysLeft >= 0 && (
-                      <span className="glass-chip flex items-center gap-1 rounded-full px-2.5 py-1">
-                        <CalendarClock className="h-3.5 w-3.5" />
-                        {examDaysLeft === 0
-                          ? (lang === "ar" ? "الامتحان النهاردة!" : "Exam day is today!")
-                          : (lang === "ar" ? `باقي ${nf.format(examDaysLeft)} يوم على الامتحان` : `${examDaysLeft} days to your exam`)}
-                      </span>
-                    )}
                   </div>
-                  <div className="rise-in mt-4 flex flex-wrap gap-2" style={{ animationDelay: "240ms" }}>
-                    <button type="button"
-                      onClick={() => (resumable ? resumeSaved() : recentCards[0] ? openFeature(recentCards[0]) : setTab("exams"))}
-                      className="pressable flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 font-display text-sm font-black shadow"
-                      style={{ color: "var(--accent)" }}>
-                      <Play className="h-4 w-4" />
-                      {resumable
-                        ? (lang === "ar" ? "أكمل امتحانك" : "Continue your exam")
-                        : recentCards[0]
-                          ? (lang === "ar" ? `أكمل: ${recentCards[0].title}` : `Continue: ${recentCards[0].title}`)
-                          : (lang === "ar" ? "ابدأ امتحانًا" : "Start an exam")}
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => (resumable ? resumeSaved() : recentCards[0] ? openFeature(recentCards[0]) : setTab("exams"))}
+                      className="pressable flex min-h-12 items-center justify-center gap-1.5 rounded-2xl bg-white px-3 font-display text-sm font-black shadow-xl" style={{color:"#075e50"}}>
+                      <Play className="h-5 w-5" />{resumable ? (lang === "ar" ? "أكمل امتحانك" : "Continue exam") : recentCards[0] ? (lang === "ar" ? "أكمل رحلتك" : "Continue journey") : (lang === "ar" ? "ابدأ المغامرة" : "Start adventure")}
                     </button>
                     <button type="button" onClick={() => { setCmdQuery(""); setCommandOpen(true); }}
-                      className="glass-chip pressable flex items-center gap-1.5 rounded-2xl px-4 py-2.5 font-display text-sm font-black text-white">
-                      <Command className="h-4 w-4" /> {lang === "ar" ? "بحث سريع" : "Quick search"}
+                      className="glass-chip pressable flex min-h-12 items-center justify-center gap-1.5 rounded-2xl px-3 font-display text-sm font-black text-white">
+                      <Command className="h-5 w-5" />{lang === "ar" ? "بحث سريع" : "Quick search"}
                     </button>
                   </div>
                 </div>
-                <div className="relative shrink-0 self-center">
-                  <img src={robotWaveImg} alt="" className="anim-mascot h-32 w-auto sm:h-36" />
-                  {stats && stats.exams > 0 && (
-                    <div className="absolute -bottom-2 -start-3 rounded-full bg-white/95 p-1 shadow">
-                      <ScoreRing pct={Math.round(stats.avgPct)} size={56}
-                        label={lang === "ar" ? `متوسط درجاتك ${Math.round(stats.avgPct)}٪` : `Your average score ${Math.round(stats.avgPct)}%`} />
-                    </div>
-                  )}
-                </div>
+
+                <nav className="mt-5" aria-label={lang === "ar" ? "جزر أقسام المنصة" : "Platform section islands"}>
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="font-display text-base font-black">{lang === "ar" ? "اختر جزيرتك" : "Choose your island"}</p>
+                    <span className="glass-chip rounded-full px-2.5 py-1 text-[11px] font-black">{allFeatureCards.length} {lang === "ar" ? "أداة" : "tools"}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2.5">
+                    {featureGroups.map((g, i) => (
+                      <button key={g.id} type="button" onClick={() => openSection(g.id)}
+                        className="island-orb flex min-h-[5.4rem] flex-col items-center justify-center gap-1 rounded-[1.5rem] border border-white/45 px-1 py-2 text-center shadow-xl backdrop-blur-md"
+                        style={{background:`linear-gradient(155deg,var(--sec-${g.tint}-fg),rgba(7,19,49,.88))`,transform:`translateY(${i%2?6:0}px)`}}>
+                        <g.icon className="h-6 w-6" />
+                        <span className="line-clamp-2 font-display text-[11px] font-black leading-tight">{g.title}</span>
+                        <span className="text-[10px] font-black text-white/80">{groupToolCount(g)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </nav>
               </div>
-            </div>
+            </section>
 
             {(attemptsQ.isPending || gameStatsQ.isPending) && (
               <div className="mt-4 grid grid-cols-4 gap-2.5" aria-hidden="true">
@@ -8849,7 +8843,7 @@ export function App() {
                       {nf.format([attempts.some((a) => new Date(a.createdAt).toDateString() === new Date().toDateString()), Boolean(gameStats?.playedToday), placementAllDone].filter(Boolean).length)} / {nf.format(3)}
                     </span>
                   </h2>
-                  <div className="card-premium overflow-hidden rounded-3xl border border-line bg-surface">
+                  <div className="journey-path card-premium overflow-hidden rounded-[2rem] border border-line bg-surface ps-3">
                     {[
                       {
                         id: "plan-exam",
@@ -8877,8 +8871,8 @@ export function App() {
                       },
                     ].map((item, i) => (
                       <button key={item.id} type="button" onClick={item.go}
-                        className={`flex w-full items-center gap-3 p-4 text-start transition active:scale-[0.99] ${i > 0 ? "border-t border-line" : ""}`}>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                        className={`relative flex w-full items-center gap-3 p-4 ps-12 text-start transition active:scale-[0.99] ${i > 0 ? "border-t border-line" : ""}`}>
+                        <span className="island-orb absolute start-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white shadow-lg"
                           style={item.done
                             ? { background: "var(--good-soft)", color: "var(--good)" }
                             : { background: "var(--accent-soft)", color: "var(--accent)" }}>
@@ -8913,10 +8907,10 @@ export function App() {
                       <Wand2 className="h-5 w-5 shrink-0" style={{ color: "var(--gold)" }} />
                       {lang === "ar" ? "مقترح لك النهاردة" : "Recommended for you today"}
                     </h2>
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
                       {recommendations.map(({ card: c, reason }) => (
                         <button key={c.id} type="button" onClick={() => openFeature(c)}
-                          className="card-premium pressable relative flex flex-col gap-1.5 overflow-hidden rounded-3xl border border-line p-4 text-start"
+                          className="level-node card-premium pressable relative flex min-h-44 w-[72%] shrink-0 snap-center flex-col gap-2 overflow-hidden rounded-[2rem] border border-line p-5 text-start sm:w-[46%]"
                           style={{ background: `linear-gradient(150deg, var(--sec-${c.group.tint}-bg, var(--accent-soft)), var(--surface) 62%)` }}>
                           <c.icon aria-hidden="true" className="tile-watermark h-16 w-16" style={{ color: `var(--sec-${c.group.tint}-fg, var(--accent))` }} />
                           <span className="relative flex h-10 w-10 items-center justify-center rounded-2xl" style={secStyle(c.group.tint)}>
@@ -8930,44 +8924,35 @@ export function App() {
                   </section>
                 )}
 
-                {/* The eight balanced sections — the whole platform
-                    on one screen, each with its colour and real count. */}
-                <section className="mt-6" style={widgetStyle("sections")} aria-label={lang === "ar" ? "أقسام المنصة" : "Platform sections"}>
+                {/* Eight illustrated section worlds. */}
+                <section className="mt-8" style={widgetStyle("sections")} aria-label={lang === "ar" ? "عوالم المنصة" : "Platform worlds"}>
                   <div className="mb-3 flex items-center justify-between">
-                    <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-                      <LayoutGrid className="h-5 w-5 shrink-0 text-accent" />
-                      {lang === "ar" ? "أقسام المنصة" : "Platform Sections"}
-                      <span className="rounded-full bg-accentsoft px-2.5 py-1 text-xs font-bold text-accent">
-                        {allFeatureCards.length} {lang === "ar" ? "أداة" : "tools"}
-                      </span>
+                    <h2 className="flex items-center gap-2 font-display text-2xl font-black">
+                      <LayoutGrid className="h-6 w-6 shrink-0 text-accent" />
+                      {lang === "ar" ? "عوالم المنصة" : "Platform Worlds"}
+                      <span className="rounded-full bg-accentsoft px-2.5 py-1 text-xs font-black text-accent">{allFeatureCards.length} {lang === "ar" ? "أداة" : "tools"}</span>
                     </h2>
-                    <button type="button" onClick={() => openSection(null)} className="flex items-center gap-1 text-sm font-bold text-accent">
-                      {lang === "ar" ? "كل الأقسام" : "All sections"} <FwdIcon className="h-4 w-4" />
-                    </button>
+                    <button type="button" onClick={() => openSection(null)} className="flex items-center gap-1 text-sm font-black text-accent">{lang === "ar" ? "الخريطة كاملة" : "Full map"}<FwdIcon className="h-4 w-4" /></button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {featureGroups.map((g) => (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {featureGroups.map((g, i) => (
                       <button key={g.id} type="button" onClick={() => openSection(g.id)}
-                        className={`card-premium pressable relative flex flex-col gap-2 overflow-hidden rounded-3xl border border-line text-start ${density === "compact" ? "p-3" : "p-4"}`}
-                        style={{ background: `linear-gradient(145deg, var(--sec-${g.tint}-bg, var(--accent-soft)) 0%, var(--surface) 64%)` }}>
-                        <g.icon aria-hidden="true" className="tile-watermark h-24 w-24" style={{ color: `var(--sec-${g.tint}-fg, var(--accent))` }} />
-                        <span className="flex items-center justify-between">
-                          <span className="icon-medallion relative h-12 w-12" style={{ background: `linear-gradient(135deg, var(--sec-${g.tint}-fg, var(--accent)), color-mix(in srgb, var(--sec-${g.tint}-fg, var(--accent)) 55%, var(--gold)))` }}>
-                            <g.icon className="h-6 w-6" />
+                        className="world-tile pressable relative overflow-hidden rounded-[2rem] border border-white/40 text-start text-white shadow-2xl"
+                        style={{transform:`translateY(${i%2?8:0}px)`}}>
+                        <img src={worldMapImg} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover"
+                          style={{objectPosition:["18% 8%","82% 8%","15% 42%","84% 42%","50% 28%","84% 88%","16% 86%","84% 66%"][i] ?? "50% 50%"}} />
+                        <span className="absolute inset-0" style={{background:`linear-gradient(115deg,color-mix(in srgb,var(--sec-${g.tint}-fg) 82%,#071331),rgba(7,19,49,.18) 68%,rgba(7,19,49,.55))`}} aria-hidden="true" />
+                        <span className="relative flex min-h-[10.5rem] flex-col p-4">
+                          <span className="flex items-start justify-between gap-2">
+                            <span className="island-orb icon-medallion h-14 w-14 rounded-full border border-white/50" style={{background:`linear-gradient(145deg,var(--sec-${g.tint}-fg),#071331)`}}><g.icon className="h-7 w-7" /></span>
+                            <span className="glass-chip rounded-full px-2.5 py-1 text-xs font-black">{groupToolCount(g)} {lang === "ar" ? "أدوات" : "tools"}</span>
                           </span>
-                          <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={secStyle(g.tint)}>
-                            {groupToolCount(g)} {lang === "ar" ? "أدوات" : "tools"}
+                          <span className="mt-auto font-display text-xl font-black leading-snug" style={{textShadow:"0 3px 16px rgba(0,0,0,.6)"}}>{g.title}</span>
+                          <span className="mt-1 line-clamp-2 text-xs font-bold leading-relaxed text-white/88">{g.desc}</span>
+                          <span className="mt-2 flex flex-wrap gap-1">
+                            {g.subfolders.slice(0,2).map((sf)=><span key={sf.id} className="glass-chip rounded-full px-2 py-0.5 text-[11px] font-black">{sf.title}</span>)}
+                            <span className="ms-auto flex items-center gap-0.5 text-xs font-black">{lang === "ar" ? "ادخل العالم" : "Enter world"}<FwdIcon className="h-4 w-4" /></span>
                           </span>
-                        </span>
-                        <span className="relative font-display text-base font-black leading-snug text-ink">{g.title}</span>
-                        <span className="relative line-clamp-2 text-xs leading-relaxed text-dim">{g.desc}</span>
-                        <span className="relative mt-0.5 flex flex-wrap gap-1">
-                          {g.subfolders.slice(0, 2).map((sf) => (
-                            <span key={sf.id} className="rounded-full bg-surface/80 px-2 py-0.5 text-[11px] font-bold" style={{ color: `var(--sec-${g.tint}-fg, var(--accent))` }}>{sf.title}</span>
-                          ))}
-                        </span>
-                        <span className="relative mt-auto flex items-center gap-0.5 pt-1 text-xs font-black" style={{ color: `var(--sec-${g.tint}-fg, var(--accent))` }}>
-                          {lang === "ar" ? "ادخل القسم" : "Enter section"}<FwdIcon className="h-3.5 w-3.5" />
                         </span>
                       </button>
                     ))}
@@ -9099,8 +9084,9 @@ export function App() {
             </nav>
             {flow.step === "stages" && (
               <>
-                <section className="interior-hero mb-4 mt-2">
-                  <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+                <section className="interior-hero world-hero mb-4 mt-2 min-h-52">
+                  <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" style={{objectPosition:"50% 62%"}} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#071331]/94 via-[#071331]/35 to-transparent" aria-hidden="true" />
                   <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
                   <div className="relative flex items-center gap-3 p-5">
                     <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><ClipboardList className="h-7 w-7" /></span>
@@ -9131,13 +9117,13 @@ export function App() {
                     <p className="text-xs text-dim">{t(lang, "pickGrade")}</p>
                   </div>
                 </header>
-                <div className="flex flex-col gap-2.5">
+                <div className="journey-path grid grid-cols-2 gap-3 ps-1">
                   {(STAGES.find((s) => s.id === flow.stage)?.grades ?? []).map((g) => (
                     <button key={g} type="button"
                       onClick={() => setFlow({ step: "subjects", stage: flow.stage, grade: g })}
-                      className="flex min-h-14 items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3.5 text-start shadow-sm transition active:scale-[0.99]">
-                      <span className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accentsoft font-display font-bold text-accent">
+                      className="level-node flex min-h-32 flex-col items-start justify-between rounded-[2rem] border border-line bg-surface p-4 text-start shadow-xl transition active:scale-[0.98]">
+                      <span className="flex flex-col items-start gap-3">
+                        <span className="island-orb flex h-14 w-14 items-center justify-center rounded-full border-2 border-white font-display text-xl font-black text-white shadow-xl" style={{background:"linear-gradient(145deg,#2fe0bd,#123a8f)"}}>
                           {g.replace(/^(prim|prep|sec)/, "")}
                         </span>
                         <span className="font-bold">{gradeName(g, lang)}</span>
@@ -9170,9 +9156,9 @@ export function App() {
                     return (
                       <button key={sub} type="button"
                         onClick={() => setFlow({ step: "setup", stage: flow.stage, grade: flow.grade, subject: sub })}
-                        className="flex min-h-24 flex-col items-start justify-between gap-2 rounded-2xl border border-line bg-surface p-4 text-start shadow-sm transition active:scale-[0.98]">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accentsoft text-accent">
-                          <Icon className="h-5.5 w-5.5" />
+                        className="level-node flex min-h-40 flex-col items-start justify-between gap-3 overflow-hidden rounded-[2rem] border border-line bg-surface p-5 text-start shadow-xl transition active:scale-[0.98]">
+                        <span className="island-orb flex h-16 w-16 items-center justify-center rounded-full border-2 border-white text-white shadow-xl" style={{background:"linear-gradient(145deg,var(--accent),#5b21b6)"}}>
+                          <Icon className="h-8 w-8" />
                         </span>
                         <span>
                           <span className="block font-bold leading-snug">{subjectName(sub, lang)}</span>
@@ -9358,8 +9344,9 @@ export function App() {
 
         {tab === "progress" && (
           <div className="screen-in" key="progress">
-            <section className="interior-hero mb-4 mt-2">
-              <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+            <section className="interior-hero world-hero mb-4 mt-2 min-h-52">
+              <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" style={{objectPosition:"50% 62%"}} />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#071331]/94 via-[#071331]/35 to-transparent" aria-hidden="true" />
               <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(140,220,255,.35)" }} aria-hidden="true" />
               <div className="relative flex items-center gap-3 p-5">
                 <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><TrendingUp className="h-7 w-7" /></span>
@@ -9370,13 +9357,32 @@ export function App() {
                 {stats && <span className="glass-chip shrink-0 rounded-full px-3 py-1.5 text-xs font-black">{nf.format(stats.exams)} {lang === "ar" ? "امتحان" : "exams"}</span>}
               </div>
             </section>
+            <section className="trophy-hall mb-4 rounded-[2.2rem] p-5 text-white shadow-2xl" aria-label={lang === "ar" ? "قاعة الكؤوس" : "Trophy hall"}>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 font-display text-xl font-black"><Trophy className="h-6 w-6" style={{color:"#ffc94d"}} />{lang === "ar" ? "قاعة الكؤوس" : "Trophy Hall"}</h2>
+                <span className="glass-chip rounded-full px-3 py-1 text-xs font-black">{earnedBadges.length} {lang === "ar" ? "شارة" : "badges"}</span>
+              </div>
+              <div className="journey-path mt-5 grid grid-cols-4 gap-2">
+                {[
+                  {icon:ClipboardList,label:lang==="ar"?"أول امتحان":"First exam",done:(stats?.exams??0)>0},
+                  {icon:Flame,label:lang==="ar"?"سلسلة أيام":"Streak",done:(gameStats?.streakDays??0)>0},
+                  {icon:Medal,label:lang==="ar"?"أول شارة":"First badge",done:earnedBadges.length>0},
+                  {icon:Trophy,label:lang==="ar"?"نتيجة ٩٠٪+":"90%+ score",done:(stats?.bestPct??0)>=90},
+                ].map((m)=>(
+                  <span key={m.label} className="relative z-10 flex flex-col items-center gap-1.5 text-center">
+                    <span className="island-orb flex h-14 w-14 items-center justify-center rounded-full border-2 border-white shadow-xl" style={{background:m.done?"linear-gradient(145deg,#fbbf24,#b45309)":"linear-gradient(145deg,#475569,#0f172a)",opacity:m.done?1:.72}}><m.icon className="h-7 w-7" /></span>
+                    <span className="text-[11px] font-black leading-tight">{m.label}</span>
+                  </span>
+                ))}
+              </div>
+            </section>
             {user && user.role !== "student" && token && (
               <LinkedStudentsSection lang={lang} token={token} onOpenAttempt={(id) => setReviewAttemptId(id)} />
             )}
             {/* Progress in four tidy views instead of one long wall:
                 overview, games & leaderboard, certificates &
                 analytics, and exam history. */}
-            <nav className="mb-4 grid grid-cols-4 gap-1.5 rounded-3xl border border-line bg-surface p-1.5 shadow-sm"
+            <nav className="game-dock mb-4 grid grid-cols-4 gap-1.5 rounded-[2rem] p-1.5"
               aria-label={lang === "ar" ? "أقسام التقدم" : "Progress sections"}>
               {[
                 { id: "overview" as const, icon: TrendingUp, label: lang === "ar" ? "نظرة عامة" : "Overview" },
@@ -9592,8 +9598,9 @@ export function App() {
 
         {tab === "settings" && (
           <div className="screen-in" key="settings">
-            <section className="interior-hero mb-4 mt-2">
-              <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+            <section className="interior-hero world-hero mb-4 mt-2 min-h-52">
+              <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" style={{objectPosition:"50% 50%"}} />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#071331]/94 via-[#071331]/35 to-transparent" aria-hidden="true" />
               <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineStart: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
               <div className="relative flex items-center gap-3 p-5">
                 <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><SettingsIcon className="h-7 w-7" /></span>
@@ -10121,8 +10128,9 @@ export function App() {
 
         {tab === "admin" && user?.role === "admin" && token && (
           <div className="screen-in" key="admin">
-            <section className="interior-hero mb-4 mt-2">
-              <div className="hero-aurora absolute inset-0" aria-hidden="true" />
+            <section className="interior-hero world-hero mb-4 mt-2 min-h-52">
+              <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" style={{objectPosition:"18% 12%"}} />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#071331]/94 via-[#071331]/35 to-transparent" aria-hidden="true" />
               <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(255,214,120,.35)" }} aria-hidden="true" />
               <div className="relative flex items-center gap-3 p-5">
                 <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg,#f3c95c,var(--gold))" }}><ShieldCheck className="h-7 w-7" /></span>
@@ -10150,7 +10158,7 @@ export function App() {
         <div className="fixed inset-0 z-[60] bg-black/50 p-3 pt-safe backdrop-blur-sm" role="dialog" aria-modal="true"
           aria-label={lang === "ar" ? "بحث سريع" : "Quick search"}
           onClick={() => setCommandOpen(false)}>
-          <div className="anim-command card-premium mx-auto mt-6 flex max-h-[82dvh] w-full max-w-xl flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface"
+          <div className="anim-command assistant-world mx-auto mt-6 flex max-h-[82dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[2.2rem]"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2 border-b border-line p-3">
               <Search className="h-5 w-5 shrink-0 text-accent" />
@@ -10240,16 +10248,16 @@ export function App() {
 
       {/* Bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-safe" aria-label={lang === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
-        <div className={`mx-auto mb-2.5 grid w-full max-w-2xl rounded-[1.75rem] border border-line p-1 ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`} style={{ background: "color-mix(in srgb, var(--surface) 88%, transparent)", backdropFilter: "blur(16px) saturate(1.4)", WebkitBackdropFilter: "blur(16px) saturate(1.4)", boxShadow: "var(--shadow-pop)" }}>
+        <div className={`game-dock mx-auto mb-2.5 grid w-full max-w-3xl rounded-[2rem] p-1.5 ${navItems.length > 5 ? "grid-cols-6" : "grid-cols-5"}`} style={{}}>
           {navItems.map((item) => {
             const active = tab === item.id;
             return (
               <button key={item.id} type="button" onClick={() => setTab(item.id)}
                 aria-current={active ? "page" : undefined}
-                className="flex min-h-14 flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-bold transition active:scale-95"
-                style={{ color: active ? "var(--accent)" : "var(--dim)" }}>
-                <span className="flex h-7 items-center justify-center rounded-full px-3.5 transition-all"
-                  style={active ? { background: "linear-gradient(135deg, var(--accent), var(--gold))", color: "#fff", boxShadow: "0 8px 18px -8px var(--accent)" } : undefined}>
+                className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[1.5rem] py-1.5 text-xs font-black transition active:scale-95"
+                style={active ? { background:"linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.06))", boxShadow:"inset 0 1px 0 rgba(255,255,255,.4)" } : undefined}>
+                <span className="flex h-8 items-center justify-center rounded-full px-3.5 transition-all"
+                  style={active ? { background: "linear-gradient(135deg,#2fe0bd,#fbbf24,#fb7185)", color: "#071331", boxShadow: "0 12px 24px -10px rgba(251,191,36,.9)" } : undefined}>
                   <item.icon className="h-5 w-5" />
                 </span>
                 {item.label}

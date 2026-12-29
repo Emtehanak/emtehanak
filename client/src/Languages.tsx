@@ -1565,7 +1565,7 @@ export function LanguagesScreen({ lang, theme, onToggleTheme, token, onClose, in
       <main className="screen-in mx-auto w-full max-w-2xl px-4 pb-10 pt-safe">
         {header(L(lang, "تعليم اللغات", "Learn Languages"), onClose)}
         <div className="flex flex-col gap-4">
-          <section className="interior-hero">
+          <section className="interior-hero world-hero min-h-56">
             <div className="hero-aurora absolute inset-0" aria-hidden="true" />
             <span className="hero-orb" style={{ width: 110, height: 110, top: -45, insetInlineEnd: -25, background: "rgba(200,170,255,.4)" }} aria-hidden="true" />
             {[16, 48, 80].map((x, i) => (

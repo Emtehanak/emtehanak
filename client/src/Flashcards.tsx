@@ -83,7 +83,7 @@ export function FlashcardsScreen({ lang, token, user }: {
 
   return (
     <div>
-      <div className="mb-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+      <div className="exam-arena mb-4 rounded-[2.2rem] p-5">
         <p className="flex items-center gap-2 font-display text-lg font-bold">
           <Layers className="h-5 w-5 text-accent" /> {t(lang, "flashTitle")}
         </p>

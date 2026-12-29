@@ -144,7 +144,7 @@ export function StoreScreen({ lang, token, userName }: {
 
   return (
     <div>
-      <div className="mb-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+      <div className="trophy-hall mb-4 rounded-[2.2rem] p-5 text-white shadow-2xl">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: "var(--gold-soft)", color: "var(--gold)" }}>
             <ShoppingBag className="h-5.5 w-5.5" />
