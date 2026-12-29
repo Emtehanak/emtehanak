@@ -18,6 +18,7 @@ import {
   ThermometerSun, TrafficCone, TrainFront, Fish, FerrisWheel, Flag, Snowflake, Ship, Dam, Wind, Trash2, TrendingUp, Triangle, Trophy, Type, Upload, UserRound, Users, Volume2, Vote, Wallet, Waves, X, Zap, Volleyball, Ambulance, Shirt, PawPrint, Orbit, Pyramid, TreePalm, Biohazard, Drama, Car, Briefcase, Gavel, Music, Stethoscope, Tractor,
 } from "lucide-react";
 import { BADGE_DEFS, GamesScreen, LeaderboardSection, levelOf, localToday, recentGameDisplay } from "./Games";
+import { ARCADE_META } from "./Arcade";
 import { QuestsScreen, SocialScreen, TournamentScreen } from "./Social";
 import { NotificationsScreen } from "./Notifications";
 import { PUBLISH_AVATAR_SQL, PUBLISH_DAILY_SQL, PUBLISH_GUIDE_MD, PUBLISH_RLS_SQL } from "./publishKit";
@@ -1417,7 +1418,7 @@ function AuthScreen({
         <img src={worldMapImg} alt="" className="world-hero-img absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#050b2b]/95 via-[#071331]/28 to-transparent" aria-hidden="true" />
         <div className="relative flex min-h-[25rem] flex-col justify-end p-5">
-          <span className="glass-chip mb-3 w-fit rounded-full px-3 py-1.5 text-xs font-black">{lang === "ar" ? "٨ عوالم · ١٨٣ أداة · رحلة واحدة" : "8 worlds · 183 tools · one journey"}</span>
+          <span className="glass-chip mb-3 w-fit rounded-full px-3 py-1.5 text-xs font-black">{lang === "ar" ? "٨ عوالم · ١٩٥ أداة · رحلة واحدة" : "8 worlds · 195 tools · one journey"}</span>
           <p className="font-display text-4xl font-black leading-[1.15]" style={{textShadow:"0 4px 24px rgba(0,0,0,.55)"}}>{lang === "ar" ? "ادخل عالم امتحانك" : "Enter the Emtehanak World"}</p>
           <p className="mt-2 flex max-w-md items-start gap-1.5 text-base font-bold leading-relaxed text-white/92">
             <ShieldCheck className="mt-1 h-5 w-5 shrink-0" />{t(lang, "authWelcomeDesc")}
@@ -3579,7 +3580,7 @@ export function App() {
   const [tournamentOpen, setTournamentOpen] = useState(false);
   const [tournamentPage, setTournamentPage] = useState<"tournament" | "season">("tournament");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [gamesLaunch, setGamesLaunch] = useState<{ duelId?: number; raceId?: number; matchId?: number; matchGame?: BoardGameKind } | null>(null);
+  const [gamesLaunch, setGamesLaunch] = useState<{ duelId?: number; raceId?: number; matchId?: number; matchGame?: BoardGameKind; arcadeGame?: BoardGameKind } | null>(null);
   const [placementOpen, setPlacementOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantSeed, setAssistantSeed] = useState<AssistantSeed | null>(null);
@@ -4418,7 +4419,7 @@ export function App() {
   // ===== Platform sections (تنظيم المنصة الأسطوري — 2026-12-29) =====
   // Owner: organising means the WHOLE site, legendary not just nice.
   // One mental model everywhere: 5 bottom destinations, and every
-  // one of the 183 tools lives exactly once in one of EIGHT balanced
+  // one of the 195 tools lives exactly once in one of EIGHT balanced
   // sections (18–28 tools each — the old 11 sections ran 3 to 35),
   // each split into ≤7 sub-folders of ≤8 cards, so no page ever
   // lists more than 8 choices and any tool is ≤3 taps from Home
@@ -4435,6 +4436,21 @@ export function App() {
   type FeatureCard = { id: string; icon: typeof Bot; title: string; desc: string; kw: string; open: () => void };
   type FeatureSubfolder = { id: string; icon: typeof Bot; title: string; desc: string; cards: FeatureCard[] };
   type FeatureGroup = { id: string; icon: typeof Bot; tint: string; title: string; desc: string; subfolders: FeatureSubfolder[] };
+  // Board games (ألعاب لوحية): one searchable card per real board game,
+  // generated from ARCADE_META so the folder, global search and the
+  // games hub can never disagree on a game's name. Each card opens
+  // straight into that game's lobby (vs computer / online / same device).
+  const boardGameCard = (game: BoardGameKind, kwExtra: string): FeatureCard => {
+    const meta = ARCADE_META[game];
+    return {
+      id: `board-${game}`,
+      icon: meta.icon,
+      title: t(lang, meta.nameKey),
+      desc: t(lang, meta.descKey),
+      kw: `ألعاب لوحية العاب لوحية لعبة لوحية board games الألعاب والمنافسات ومهارات الحياة Games Contests ركن الترفيه ${t("ar", meta.nameKey)} ${t("en", meta.nameKey)} ${kwExtra}`,
+      open: () => { setFeaturesOpen(false); setFeatureFolder(null); setFeatureSubfolder(null); setGamesLaunch({ arcadeGame: game }); setGamesOpen(true); },
+    };
+  };
   const featureGroups: FeatureGroup[] = [
     { id: "study", icon: Bot, tint: "study", title: lang === "ar" ? "المذاكرة والمساعد" : "Study & Assistant", desc: lang === "ar" ? "المساعد الذكي وخطتك وملخصاتك ومساعدة الواجب وحسابك" : "The smart assistant, your plan, summaries, homework help and your account", subfolders: [
       { id: "study-videos", icon: Clapperboard, title: lang === "ar" ? "المراجعات والفيديوهات" : "Revisions & Videos", desc: lang === "ar" ? "فيديوهات شرح ومراجعات نهائية لكل الصفوف واللغات والبرمجة ومدارس اللغات" : "Explanation videos and final revisions for every grade, languages, programming and language schools", cards: [
@@ -4679,7 +4695,21 @@ export function App() {
         { id: "fashion", kw: "ورشة تصميم أزياء وخياطة Fashion Design Sewing مهارات الحياة والإبداع Life Skills & Creativity الحرف والإبداع اليدوي Crafts قماش قطن كتان حرير فستان قميص مقاسات باترون تكلفة fashion fabric cotton linen silk dress shirt sizes pattern cost", icon: Shirt, title: lang === "ar" ? "ورشة تصميم أزياء وخياطة" : "Fashion Design & Sewing", desc: lang === "ar" ? "أتيليه كامل: قطعة وقماش (قطن مصري وكتان وحرير وجينز وصوف) ولونان ونقشة وقصّة ومقاس على مانيكان حي، وحساب كمية القماش بالمتر مع هالك القص والتكلفة الكاملة وسعر بيع مقترح ومجموعة تصاميم و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي من ٨ أسئلة، وكل إجابة صح بنقطتين حقيقيتين على حسابك، وتقدّمك محفوظ على جهازك وخلّص التحديات الستة واكسب شارة «مصمّم الأزياء»" : "A full atelier: garment, fabric (Egyptian cotton, linen, silk, denim, wool), two colours, pattern, cut and size on a live dress-form, with fabric-metres, full cost and suggested price calculations and a design collection. Plus 6 learn cards, 6 challenges and an 8-question final quiz with 2 real account points per correct answer and progress saved on your device and the Fashion Designer badge", open: () => setFashionOpen(true) },
       ] },
     ] },
-    { id: "games-life", icon: Trophy, tint: "games-life", title: lang === "ar" ? "الألعاب والمنافسة ومهارات الحياة" : "Games, Contests & Life Skills", desc: lang === "ar" ? "البطولات والألغاز والمهام والفلوس والأعمال والبيت" : "Tournaments, puzzles, quests, money, business and home", subfolders: [
+    { id: "games-life", icon: Trophy, tint: "games-life", title: lang === "ar" ? "الألعاب والمنافسات ومهارات الحياة" : "Games, Contests & Life Skills", desc: lang === "ar" ? "الألعاب اللوحية والبطولات والألغاز والمهام والفلوس والأعمال والبيت" : "Board games, tournaments, puzzles, quests, money, business and home", subfolders: [
+      { id: "comp-board", icon: Crown, title: lang === "ar" ? "ألعاب لوحية" : "Board Games", desc: lang === "ar" ? "١٢ لعبة لوحية كاملة: الشطرنج وإكس أو والسلم والتعبان والداما وأربع على التوالي وأوثيلو وخمسة على التوالي والمنقلة والنقاط والمربعات والاختراق وإكس أو الكبيرة وكوريدور — ضد الكمبيوتر أو أونلاين أو لاعبين على نفس الجهاز" : "All 12 board games: chess, tic-tac-toe, snakes & ladders, checkers, Connect Four, Othello, Five in a Row, Mancala, Dots & Boxes, Breakthrough, Ultimate Tic-Tac-Toe and Quoridor — vs computer, online, or two players on one device", cards: [
+        boardGameCard("chess", "شطرنج chess كش ملك"),
+        boardGameCard("tictactoe", "اكس او إكس أو xo tic tac toe"),
+        boardGameCard("snakes", "السلم والتعبان السلم والثعبان سلم تعبان ثعبان زهر snakes ladders"),
+        boardGameCard("checkers", "داما checkers draughts"),
+        boardGameCard("connect4", "اربع على التوالي connect four"),
+        boardGameCard("othello", "اوثيلو othello reversi"),
+        boardGameCard("gomoku", "خمسة على التوالي gomoku five in a row"),
+        boardGameCard("mancala", "منقلة mancala حصوات"),
+        boardGameCard("dots", "النقاط والمربعات dots boxes"),
+        boardGameCard("breakthrough", "الاختراق breakthrough بيادق"),
+        boardGameCard("ultimate", "اكس او الكبيرة إكس أو الكبيرة ultimate tic tac toe"),
+        boardGameCard("quoridor", "كوريدور quoridor حوائط"),
+      ] },
       { id: "comp-official", icon: Trophy, title: lang === "ar" ? "البطولات والمسابقات الرسمية" : "Tournaments & Official Contests", desc: lang === "ar" ? "البطولة الأسبوعية والموسمية والإعلانات وتحدي صديق" : "Weekly and seasonal tournaments, announcements and friend challenges", cards: [
         { id: "exam-hall", kw: "ميزات متقدمة advanced features جديدة new لجنة امتحان حقيقية Real Exam Hall الألعاب والتحديات والمسابقات Games Challenges البطولات والمسابقات الرسمية رقم جلوس مراقب ورقة إجابة تظليل شهادة seat number invigilator answer sheet certificate", icon: ClipboardList, title: lang === "ar" ? "لجنة امتحان حقيقية" : "Real Exam Hall", desc: lang === "ar" ? "محاكاة لجنة كاملة: رقم جلوس ووقت رسمي بعدّاد ومراقب ينبّهك وورقة إجابة بالتظليل وتصحيح فوري وشهادة بنتيجتك، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «ابن اللجنة»" : "A full exam-hall simulation: seat number, official countdown, a warning invigilator, a bubble answer sheet, instant correction and a result certificate, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Exam Hall Veteran badge", open: () => setLegendaryOpen("exam-hall") },
         { id: "exam-studio", kw: "ميزات متقدمة advanced features جديدة new استوديو صناعة الامتحانات Exam Studio الألعاب والتحديات والمسابقات Games Challenges البطولات والمسابقات الرسمية اصنع امتحانك كود مشاركة تصحيح ترتيب create exam share code rankings", icon: PenLine, title: lang === "ar" ? "استوديو صناعة الامتحانات" : "Exam Studio", desc: lang === "ar" ? "اصنع امتحانك من بنك أي مادة أو بأسئلة تكتبها بنفسك وشاركه بكود واحد: صاحبك يمتحن نفس الأسئلة والمنصة تصحح وترتب النتائج، و٦ بطاقات تعلّم و٦ تحديات واختبار ختامي ٨ أسئلة بنقطتين لكل إجابة صح وشارة «صانع الامتحانات»" : "Create your exam from any subject bank or your own questions and share one code: friends sit the same questions with auto-correction and rankings, plus 6 learn cards, 6 challenges and an 8-question final quiz at 2 points per correct answer and the Exam Maker badge", open: () => setLegendaryOpen("exam-studio") },
@@ -4688,7 +4718,7 @@ export function App() {
         { id: "announcements", kw: "الإعلانات والمسابقات الرسمية Official announcements & contests الألعاب والتحديات والمسابقات Games, Challenges & Contests البطولات والمسابقات الرسمية Tournaments & Official Contests اعلانات مسابقات رسمية announcements contests official", icon: Megaphone, title: t(lang, "annTitle"), desc: t(lang, "annDesc"), open: () => { setFeaturesOpen(false); setFeatureFolder(null); setFeatureSubfolder(null); if (user) setAnnouncementsOpen(true); else setAuthOpen(true); } },
         { id: "exam-challenge", kw: "تحدي صديق في امتحان Challenge a Friend to an Exam الألعاب والتحديات والمسابقات Games, Challenges & Contests البطولات والمسابقات الرسمية Tournaments & Official Contests تحدي صديق امتحان challenge friend exam", icon: ClipboardList, title: t(lang, "ecTitle"), desc: t(lang, "ecCardDesc"), open: () => setExamChallengeOpen(true) },
       ] },
-      { id: "comp-quick", icon: Gamepad2, title: lang === "ar" ? "تحديات سرعة وحساب" : "Speed & Number Challenges", desc: lang === "ar" ? "سباقات وكسور وشطرنج وكلمات متقاطعة وألغاز منطق" : "Races, fractions, chess, crosswords and logic puzzles", cards: [
+      { id: "comp-quick", icon: Gamepad2, title: lang === "ar" ? "تحديات سرعة وحساب" : "Speed & Number Challenges", desc: lang === "ar" ? "سباقات جداول ضرب وكسور وأعداد أولية وتحديات سرعة" : "Multiplication races, fractions, prime numbers and speed challenges", cards: [
         { id: "speed", kw: "تحديات سريعة Quick Challenges الألعاب والتحديات والمسابقات Games, Challenges & Contests تحديات سرعة وحساب Speed & Number Challenges تحديات سريعة سرعة speed quick challenges", icon: Timer, title: lang === "ar" ? "تحديات سريعة" : "Quick Challenges", desc: lang === "ar" ? "حساب ذهني وإملاء عربي وإنجليزي بمؤقّت — السرعة والدقة بنقاط حقيقية" : "Timed mental math and Arabic/English dictation — speed and accuracy earn real points", open: () => setSpeedOpen(true) },
         { id: "mult-race", kw: "سباق جداول الضرب Multiplication Tables Race الألعاب والتحديات والمسابقات Games, Challenges & Contests تحديات سرعة وحساب Speed & Number Challenges جداول ضرب سباق multiplication tables race", icon: Rocket, title: lang === "ar" ? "سباق جداول الضرب" : "Multiplication Tables Race", desc: lang === "ar" ? "سباق ٦٠ ثانية على مضمار مرسوم: كل إجابة صحيحة بتقرّب صاروخك من خط النهاية وبتعدّي نجوم المضمار الثلاثة عند أعدادهم الحقيقية — ٥ مستويات متدرجة بتوسّع الجداول من ٢–٥ وبعدين ٤–٧ وبعدين ٦–٩، وبعدها أسئلة العامل المفقود (؟ × ٨ = ٥٦) على جداول ٧–١٢، ومستوى أسطورة أخير على جداول ١١–١٥ مع ضرب عدد من رقمين × رقم واحد. سلسلة الإجابات الصح المتتالية بتولّع شارة اللهب، والغلط بيوريك الناتج الصح قبل السؤال اللي بعده، وكل إجابة صح بنقطتين حقيقيتين على حسابك، والنجمة الأولى في أي مستوى بتفتح اللي بعده — ونجومك وأحسن نتائجك محفوظة على جهازك" : "A 60-second race on a drawn track: every correct answer drives your rocket toward the finish line past the track's three stars at their real counts — 5 graduated levels widening the tables from 2–5 to 4–7 to 6–9, then missing-factor questions (? × 8 = 56) over tables 7–12, and a final legend level over tables 11–15 with two-digit × one-digit sprints. A correct streak lights the flame badge, a miss shows the right product before the next question, every correct answer earns 2 real account points, and the first star in a level unlocks the next — with your stars and best scores saved on your device", open: () => setMultRaceOpen(true) },
         { id: "fractions", kw: "لعبة الكسور البصرية Visual Fractions Game الألعاب والتحديات والمسابقات Games, Challenges & Contests تحديات سرعة وحساب Speed & Number Challenges كسور fractions", icon: Pizza, title: lang === "ar" ? "لعبة الكسور البصرية" : "Visual Fractions Game", desc: lang === "ar" ? "الكسور في صورتين بتلمسهم بعينك: بيتزا بتتقطع شرائح حقيقية وشريط بيتقسّم خلايا — ملعب حر بتصنع فيه كسرك بالبسط والمقام وتشاهد التكافؤ بيحصل قدامك (٤/٨ هي ١/٢ بنفس المساحة المظللة) والصورة المبسطة والنسبة المئوية والعدد الكسري لما تعدّي الواحد الصحيح وبيتزا تانية بتظهر، وبعده ٥ مستويات تحديات بتتفتح ورا بعض وأسئلتها بتتولّد لحظتها من حساب كسور حقيقي: قراءة الصورة، والكسور المتكافئة، والمقارنة (والمساواة في صورة مختلفة من ضمنها)، والجمع والطرح بمقامات مختلفة بخطوات المضاعف المشترك الأصغر الحقيقية، ومستوى أبطال بمقامات لحد ١٢ — و٧ بطاقات تعلّم (البسط والمقام، التكافؤ، التبسيط، المقارنة، الجمع بنفس المقام، توحيد المقامات، الكسور الأكبر من الواحد) و٦ تحديات واختبار ختامي من ٦ أسئلة بنقطتين حقيقيتين لكل إجابة صح، وتقدّمك ونجومك محفوظين على جهازك وخلّص المحطات واكسب شارة «بطل الكسور»" : "Fractions in two pictures you can see: a pizza sliced into real wedges and a bar divided into cells — a free playground where you build your own fraction with the numerator and denominator and watch equivalence happen in front of you (4/8 IS 1/2 with the very same shaded area), plus the simplified form, the percentage, the mixed number past one whole and a second pizza appearing — then 5 challenge levels unlocking in turn, their questions generated on the spot from real fraction arithmetic: reading the picture, equivalent fractions, comparing (equality in disguise included), adding and subtracting with unlike denominators through the real least-common-multiple steps, and a champions' level with denominators to 12 — with 7 learn cards (numerator & denominator, equivalence, simplifying, comparing, adding with one denominator, unifying denominators, fractions past one whole), 6 challenges and a 6-question final quiz paying 2 real points per correct answer, with your progress and stars saved on your device and the “Fraction Champion” badge for finishing the stations", open: () => setFractionsOpen(true) },
@@ -4844,7 +4874,7 @@ export function App() {
   };
   // Precomputed normalised index (title + keywords + description +
   // section names) so every keystroke is a cheap scan of ready
-  // strings, never a re-normalisation of 183 long descriptions.
+  // strings, never a re-normalisation of 195 long descriptions.
   const searchIndex = useMemo(
     () => new Map(allFeatureCards.map((c) => [c.id, {
       title: normSearch(c.title),
@@ -4861,7 +4891,14 @@ export function App() {
       .flatMap((c) => {
         const idx = searchIndex.get(c.id);
         if (!idx) return [];
-        let score = idx.title.startsWith(nq) ? 5 : 0;
+        // The thing itself outranks things about it: an exact title
+        // («إكس أو»), the same with «ال» («الشطرنج» for شطرنج), or a
+        // title starting with the query («السلم والتعبان» for سلم)
+        // beats a longer title merely containing the word («ألغاز
+        // شطرنج تعليمية»), so searching a board game's name lands on
+        // the game first, not on puzzles about it.
+        let score = idx.title === nq || idx.title === `ال${nq}` ? 8
+          : idx.title.startsWith(nq) || idx.title.startsWith(`ال${nq} `) ? 5 : 0;
         // Fuzzy subsequence: «كمياء» (a typo) still lands on كيمياء.
         const fuzzy = (tok: string, text: string) => {
           if (tok.length < 3) return false;
@@ -8519,6 +8556,7 @@ export function App() {
           initialRaceId={gamesLaunch?.raceId}
           initialMatchId={gamesLaunch?.matchId}
           initialMatchGame={gamesLaunch?.matchGame}
+          initialArcadeGame={gamesLaunch?.arcadeGame}
           onOpenSocial={() => { setGamesOpen(false); setSocialOpen(true); }}
           onClose={() => { setGamesOpen(false); setGamesLaunch(null); }} />
       </div>
@@ -8882,7 +8920,7 @@ export function App() {
                         done: Boolean(gameStats?.playedToday),
                         icon: Gamepad2,
                         label: lang === "ar" ? "لعبة النهاردة" : "Today's game",
-                        desc: lang === "ar" ? "العب واكسب نقاط وحافظ على سلسلة أيامك" : "Play, earn points and keep your streak alive",
+                        desc: lang === "ar" ? "شطرنج وإكس أو والسلم والتعبان وكل الألعاب اللوحية — العب واكسب نقاط" : "Chess, tic-tac-toe, snakes & ladders and all the board games — play and earn points",
                         go: () => setGamesOpen(true),
                       },
                       {

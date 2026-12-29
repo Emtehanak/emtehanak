@@ -1773,7 +1773,7 @@ type View =
   | { kind: "play"; game: GameType; stage: StageId; grade: string; subject: string; difficulty: Difficulty; round: number }
   | { kind: "done"; game: GameType; stage: StageId; grade: string; subject: string; difficulty: Difficulty; outcome: GameOutcome; awarded: number; bonus: number; boosted: boolean };
 
-export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, initialDuelId, initialRaceId, initialMatchId, initialMatchGame, onOpenSocial }: {
+export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, initialDuelId, initialRaceId, initialMatchId, initialMatchGame, initialArcadeGame, onOpenSocial }: {
   lang: Lang;
   theme: "light" | "dark";
   onToggleTheme: () => void;
@@ -1785,6 +1785,8 @@ export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, 
   initialRaceId?: number;
   initialMatchId?: number;
   initialMatchGame?: BoardGameKind;
+  /** Board-games deep link (feature search / folders): open straight into that game's lobby. */
+  initialArcadeGame?: BoardGameKind;
   /** Opens the quests/friends/tournament/teams hub (owned by App). */
   onOpenSocial?: () => void;
 }) {
@@ -1796,7 +1798,9 @@ export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, 
         ? { kind: "wordrace" }
         : initialMatchId
         ? { kind: "arcade", game: initialMatchGame }
-        : { kind: "hub" },
+        : initialArcadeGame
+          ? { kind: "arcade", game: initialArcadeGame }
+          : { kind: "hub" },
   );
   const [sound, setSound] = useState(soundOn);
   const today = localToday();
@@ -1907,7 +1911,7 @@ export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, 
               <span className="icon-medallion h-14 w-14 shrink-0" style={{ background: "linear-gradient(135deg, rgba(255,255,255,.32), rgba(255,255,255,.12))", border: "1px solid rgba(255,255,255,.4)" }}><Gamepad2 className="h-7 w-7" /></span>
               <div className="min-w-0 flex-1">
                 <p className="font-display text-2xl font-black leading-tight">{t(lang, "gamesCorner")}</p>
-                <p className="mt-1 text-sm leading-relaxed text-white/85">{lang === "ar" ? "العب واتعلم واكسب نقاط وشارات حقيقية على حسابك." : "Play, learn, and earn real points and badges on your account."}</p>
+                <p className="mt-1 text-sm leading-relaxed text-white/85">{lang === "ar" ? "ألعاب لوحية حقيقية تحت على طول: شطرنج وإكس أو والسلم والتعبان — والعب واتعلم واكسب نقاط وشارات على حسابك." : "Real board games right below: chess, tic-tac-toe, snakes & ladders — play, learn, and earn points and badges on your account."}</p>
               </div>
             </div>
           </section>
@@ -1980,6 +1984,32 @@ export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, 
             )}
           </section>
 
+          <section className="mt-5" aria-label={t(lang, "arcadeTitle")}>
+            <h2 className="mb-1 flex items-center gap-2 font-display text-lg font-bold">
+              <Crown className="h-5 w-5 text-accent" /> {t(lang, "arcadeTitle")}
+              <span className="rounded-full bg-accentsoft px-2.5 py-0.5 text-xs font-black text-accent">{nf.format(ARCADE_ORDER.length)} {lang === "ar" ? "لعبة" : "games"}</span>
+            </h2>
+            <p className="mb-2.5 text-sm leading-relaxed text-dim">{t(lang, "arcadeDesc")}</p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {ARCADE_ORDER.map((g) => {
+                const Meta = ARCADE_META[g];
+                return (
+                  <button key={g} type="button" onClick={() => setView({ kind: "arcade", game: g })}
+                    className="flex items-start gap-3 rounded-3xl border-2 p-4 text-start shadow-sm transition active:scale-[0.99]"
+                    style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--accent)" }}>
+                      <Meta.icon className="h-5.5 w-5.5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-display font-bold text-ink">{t(lang, Meta.nameKey)}</span>
+                      <span className="mt-0.5 block text-sm leading-relaxed text-dim">{t(lang, Meta.descKey)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           <button type="button" onClick={() => setView({ kind: "duel" })}
             className="mt-4 flex w-full items-start gap-3 rounded-3xl border-2 p-4 text-start shadow-sm transition active:scale-[0.99]"
             style={{ borderColor: "var(--gold)", background: "var(--gold-soft)" }}>
@@ -2048,31 +2078,6 @@ export function GamesScreen({ lang, theme, onToggleTheme, token, user, onClose, 
                   </span>
                 </button>
               ))}
-            </div>
-          </section>
-
-          <section className="mt-5" aria-label={t(lang, "arcadeTitle")}>
-            <h2 className="mb-1 flex items-center gap-2 font-display text-lg font-bold">
-              <Crown className="h-5 w-5 text-accent" /> {t(lang, "arcadeTitle")}
-            </h2>
-            <p className="mb-2.5 text-sm leading-relaxed text-dim">{t(lang, "arcadeDesc")}</p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {ARCADE_ORDER.map((g) => {
-                const Meta = ARCADE_META[g];
-                return (
-                  <button key={g} type="button" onClick={() => setView({ kind: "arcade", game: g })}
-                    className="flex items-start gap-3 rounded-3xl border-2 p-4 text-start shadow-sm transition active:scale-[0.99]"
-                    style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: "var(--accent)" }}>
-                      <Meta.icon className="h-5.5 w-5.5" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-display font-bold text-ink">{t(lang, Meta.nameKey)}</span>
-                      <span className="mt-0.5 block text-sm leading-relaxed text-dim">{t(lang, Meta.descKey)}</span>
-                    </span>
-                  </button>
-                );
-              })}
             </div>
           </section>
 
