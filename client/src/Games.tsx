@@ -369,6 +369,26 @@ export function recentGameDisplay(lang: Lang, r: RecentGameRow): { Icon: typeof 
       return { Icon: Sparkles, title: lang === "ar" ? "اختبار رائد الأعمال" : "Entrepreneur quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "natureguardian":
       return { Icon: Fish, title: lang === "ar" ? "اختبار حارس الطبيعة" : "Nature guardian quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "liveteacher":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار مدرس يعيش معاك" : "Live teacher quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "virtualschool":
+      return { Icon: Users, title: lang === "ar" ? "اختبار المدرسة الافتراضية" : "Virtual school quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "voiceexam":
+      return { Icon: Mic, title: lang === "ar" ? "اختبار امتحان بصوتك" : "Voice exam quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "talkingbook":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار الكتاب المتكلم" : "Talking book quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "timetravel":
+      return { Icon: Compass, title: lang === "ar" ? "اختبار سفر عبر الزمن" : "Time travel quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "limitlesslab":
+      return { Icon: Sparkles, title: lang === "ar" ? "اختبار معمل بلا حدود" : "Limitless lab quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "thanaweyacoach":
+      return { Icon: Trophy, title: lang === "ar" ? "اختبار مدرب ثانوية عامة" : "Thanaweya coach quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "globaldebate":
+      return { Icon: Globe, title: lang === "ar" ? "اختبار مناظرات عالمية" : "Global debates quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "drawlesson":
+      return { Icon: Film, title: lang === "ar" ? "اختبار ذكاء يرسم الدرس" : "AI draws the lesson quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
+    case "platformhero":
+      return { Icon: Crown, title: lang === "ar" ? "اختبار بطل المنصة" : "Platform hero quiz", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "languages":
       return { Icon: Languages, title: lang === "ar" ? "امتحان تعليم اللغات" : "Languages exam", sub: `${r.localDate} · ${r.correct}/${r.total}` };
     case "airpressure":
